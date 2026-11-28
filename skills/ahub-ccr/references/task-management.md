@@ -42,7 +42,7 @@ Continue in existing sessions for clarification and corrections. When a later st
 ahub-cli session create --project <repository-directory> --task <task-id> --cwd <existing-worktree-directory> --permission-mode auto --json
 ```
 
-Before authorizing modifications, verify the session's actual working directory and give the agent the isolated path. Follow project branch conventions. If Git isolation is unavailable, mark the task blocked; do not initialize Git without authorization.
+Before authorizing modifications, verify the session's actual working directory, give the agent the isolated path, and instruct it to leave the worktree and branch intact for closure rather than cleaning them up. Follow project branch conventions. If Git isolation is unavailable, mark the task blocked; do not initialize Git without authorization.
 
 For work that does not modify a repository, omit `--worktree` and record the reason and actual working directory. Use merge status `not_required` when no merge applies. Original directories are never task-owned cleanup resources.
 
@@ -71,7 +71,7 @@ Track merge status per workspace:
 - `merged`: evidence confirms the delivered changes reached the target.
 - `not_required`: record the user's instruction or a concrete reason, such as no changes or branch-only delivery.
 
-Follow each project's commit, PR, and merge process. If another repository fails, preserve successful merge evidence; do not claim overall completion or automatically roll back partial merges. Verify merges and cleanup already performed by project automation rather than repeating them.
+Follow each project's commit, PR, and merge process, while leaving local worktree and temporary branch cleanup to task closure. If another repository fails, preserve successful merge evidence; do not claim overall completion or automatically roll back partial merges. Verify merges and cleanup already performed by project automation rather than repeating them.
 
 ## 4. Close and Release Resources
 
