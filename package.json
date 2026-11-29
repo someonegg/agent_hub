@@ -1,6 +1,6 @@
 {
   "name": "@someonegg/agent-hub",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "Web hub for Codex, Claude Code, and Antigravity CLI (agy) sessions across one or more nodes",
   "type": "module",
   "engines": {
