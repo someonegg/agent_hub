@@ -111,7 +111,7 @@ ahub-cli session inspect <id> --follow
 停止客户端不会取消已提交操作，且生命周期命令（包括 `delete`）不要求二次确认。
 结果与超时契约见 [CLI 参考（英文）](technical-reference.md#session-cli)。
 
-## 发布网页与差异
+## 发布网页、文件与差异
 
 用 `--hosting` 启动 Hub 以查看发布资源。发布命令读取 Hub 所在机器的本地文件，服务器停止时也可执行。
 命令输出相对 URL 和 Markdown 链接，请在 Hub 服务器地址下打开。
@@ -131,6 +131,17 @@ ahub-cli page publish ./demo --project /path/to/project --name demo --title "Des
 
 在**网页**（`/artifacts`）浏览、复制链接或删除网页，也可使用 `ahub-cli page list` / `page delete <id>`。
 详见[托管参考（英文）](technical-reference.md#optional-hosting)。
+
+### 分享文件
+
+发布任意常规文件（如 `.zip`、`.pdf`、音视频或短文本文档）：
+
+```sh
+ahub-cli file publish ./dist/release.zip --title "Release archive"
+ahub-cli file publish ./notes.md --title "Release notes"
+```
+
+可通过 `--filename <name>` 指定下载文件名。所有已发布文件均返回预览页 `/files/<uuid>/view` 并附带下载按钮：1 MiB 以内的 UTF-8 短文本（`.md`、`.json`、`.txt` 等）直接内联渲染，其余文件展示包含文件信息与下载按钮的兜底预览页。通过 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。详见[托管文件参考（英文）](technical-reference.md#hosted-files)。
 
 ### 分享差异
 
@@ -158,7 +169,7 @@ ahub-cli diff publish /tmp/review.diff --title "Review changes"
 | ------------------------------- | -------------- | -------------------------------------------------------- |
 | `--port <port>`                 | `4173`         | 监听端口，`0` 自动选择空闲端口                           |
 | `--home-dir <path>`             | `~/.agent-hub` | Hub 数据根目录                                           |
-| `--hosting`                     | 关闭           | 提供已发布网页与差异访问                                 |
+| `--hosting`                     | 关闭           | 提供已发布网页、文件与差异访问                           |
 | `--tmux-socket <path>`          | tmux 默认值    | 使用自定义 tmux socket                                   |
 | `--trust-workspace-for-session` | 关闭           | 为本机每次创建或恢复会话临时覆盖 Codex 和 agy 的目录信任 |
 

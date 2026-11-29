@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ArtifactsPage } from "./components/ArtifactsPage";
 import { DiffPage } from "./components/DiffPage";
+import { FilePreviewPage } from "./components/FilePreviewPage";
 import { CreateSession } from "./components/HubManagement";
 import { HubSidebar } from "./components/HubSidebar";
 import { NodeTabs } from "./components/NodeTabs";
@@ -38,6 +39,7 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
   }, [multi]);
   const path = localPagePath();
   if (path.startsWith("/diffs/")) return <DiffPage />;
+  if (/^\/files\/[^/]+\/view$/.test(path)) return <FilePreviewPage />;
   if (path === "/artifacts") return <ArtifactsPage />;
   let cache = caches.current.get(node);
   if (!cache) {

@@ -70,15 +70,14 @@ const MARKDOWN_HANDLERS = {
     return result;
   },
 } satisfies Handlers;
+const FILE_VIEW_LINK =
+  /^\/files\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\/view$/;
 const MARKDOWN_COMPONENTS = {
   a: ({ href, children, node }: ComponentProps<"a"> & ExtraProps) => {
     if (href) {
+      const targetHref = /^\/(?:web|diffs|files)\//.test(href) ? nodePagePath(href) : href;
       return (
-        <a
-          href={/^\/(?:web|diffs)\//.test(href) ? nodePagePath(href) : href}
-          target="_blank"
-          rel="noreferrer noopener"
-        >
+        <a href={targetHref} target="_blank" rel="noreferrer noopener">
           {children}
         </a>
       );
@@ -150,6 +149,7 @@ export function safeUrlTransform(url: string): string {
   if (/^\/web\/[a-f0-9]{32}\/$/.test(url)) return url;
   if (/^\/diffs\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(url))
     return url;
+  if (FILE_VIEW_LINK.test(url)) return url;
   try {
     const parsed = new URL(url);
     return SAFE_PROTOCOLS.has(parsed.protocol) ? defaultUrlTransform(url) : "";
@@ -236,7 +236,7 @@ function PlanMessage({ item, planOpen, onTogglePlan }: MessageItemProps) {
   );
 }
 
-const MarkdownContent = memo(function MarkdownContent({ markdown }: { markdown: string }) {
+export const MarkdownContent = memo(function MarkdownContent({ markdown }: { markdown: string }) {
   useTranslation();
   return (
     <ReactMarkdown

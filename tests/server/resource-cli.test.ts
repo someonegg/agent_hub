@@ -43,6 +43,9 @@ const invalidOptions = [
   { resource: "page", action: "list", option: "project" },
   { resource: "page", action: "delete", option: "name" },
   { resource: "diff", action: "publish", option: "project" },
+  { resource: "diff", action: "publish", option: "filename" },
+  { resource: "file", action: "publish", option: "project" },
+  { resource: "file", action: "list", option: "filename" },
 ];
 it("restricts resource options to their owning actions", () => {
   for (const { resource, action, option } of invalidOptions) {
@@ -58,7 +61,7 @@ it("restricts resource options to their owning actions", () => {
   }
 });
 
-it.each(["page", "diff"])(
+it.each(["page", "diff", "file"] as const)(
   "accepts legal %s options through publish, list and delete",
   async (resource) => {
     const root = await mkdtemp(join(tmpdir(), "resource-cli-"));
@@ -84,32 +87,45 @@ it.each(["page", "diff"])(
       const file = join(root, "test.diff");
       await writeFile(file, "diff --git a/test b/test\n");
       const title = "Example\n中文👩🏽‍💻";
+      const expectations = {
+        page: {
+          publishArgs: ["--project", root, "--name", "example"],
+          header: /^ID +PROJECT +TITLE +URL$/,
+          empty: "ID  PROJECT  TITLE  URL\nNo pages.\n",
+        },
+        file: {
+          publishArgs: ["--filename", "archive.zip"],
+          header: /^ID +FILENAME +SIZE +TITLE +URL$/,
+          empty: "ID  FILENAME  SIZE  TITLE  URL\nNo files.\n",
+        },
+        diff: {
+          publishArgs: [],
+          header: /^ID +TITLE +URL$/,
+          empty: "ID  TITLE  URL\nNo diffs.\n",
+        },
+      }[resource];
       const published = await run(
         "publish",
         resource === "page" ? source : file,
-        ...(resource === "page" ? ["--project", root, "--name", "example"] : []),
+        ...expectations.publishArgs,
         "--title",
         title,
       );
       expect(published.title).toBe(title);
       if (resource === "page") expect(published.name).toBe("example");
+      if (resource === "file") expect(published.filename).toBe("archive.zip");
       expect(await run("list")).toEqual([published]);
       // The output unit tests own Unicode cell widths; this smoke checks resource field wiring.
       const lines = (await runText("list")).trimEnd().split("\n");
       expect(lines).toHaveLength(2);
-      expect(lines[0]).toMatch(
-        resource === "page" ? /^ID +PROJECT +TITLE +URL$/ : /^ID +TITLE +URL$/,
-      );
+      expect(lines[0]).toMatch(expectations.header);
       expect(lines[1]).toContain("Example 中文👩🏽‍💻");
       expect(lines[1]!.endsWith(published.url)).toBe(true);
       if (resource === "page") expect(lines[1]).toContain(root);
+      if (resource === "file") expect(lines[1]).toContain("archive.zip");
       expect(await run("delete", published.id)).toEqual({ id: published.id, deleted: true });
       expect(await run("list")).toEqual([]);
-      expect(await runText("list")).toBe(
-        resource === "page"
-          ? "ID  PROJECT  TITLE  URL\nNo pages.\n"
-          : "ID  TITLE  URL\nNo diffs.\n",
-      );
+      expect(await runText("list")).toBe(expectations.empty);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

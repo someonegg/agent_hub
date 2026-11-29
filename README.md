@@ -62,7 +62,7 @@ configuration.
 - Follow conversation updates while browsing their history.
 - Create sessions with optional worktrees, send input, and preview their terminals.
 - View live sessions, resume exited sessions, stop session execution, and archive or delete history.
-- [Publish static pages and review diffs](docs/usage.md#publish-pages-and-diffs) with optional local hosting.
+- [Publish static pages, files, and review diffs](docs/usage.md#publish-pages-files-and-diffs) with optional local hosting.
 - Switch the interface between English, Simplified Chinese, and Traditional Chinese.
 
 ## Session interaction

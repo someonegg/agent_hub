@@ -1,11 +1,11 @@
 ---
 name: ahub-link
-description: Share static pages or review diffs as links through an existing Agent Hub. Use only when the user explicitly requests `ahub-link` by name.
+description: Share static pages, downloadable files, or review diffs as links through an existing Agent Hub. Use only when the user explicitly requests `ahub-link` by name.
 ---
 
 # Publish to Agent Hub
 
-Publish static pages and review diffs using an existing Hub. Do not manage or probe services, or configure network access.
+Publish static pages, files, and review diffs using an existing Hub. Do not manage or probe services, or configure network access.
 
 ## Check the environment
 
@@ -27,6 +27,24 @@ Publish static pages and review diffs using an existing Hub. Do not manage or pr
    For custom storage, append the confirmed `--home-dir` option. Both the source and project directories must exist. For deliverables generated in a worktree, pass the original project path as `--project`, rather than the worktree path. Project association uses the project's canonical real path.
 
 5. When updating the same deliverable, reuse the project and `--name`, even if the output directory changes. This preserves the page URL and creates a new snapshot. Omitting `--title` preserves the previous title. To check an existing resource's identity, use `ahub-cli page list --json` to read storage metadata without probing the service.
+
+## Publish files
+
+Use `ahub-cli file publish` to share any regular file (such as `.zip`, `.pdf`, media, binaries, or short text documents like `.md`, `.json`, `.txt`, `.yaml`, `.csv`) without wrapping documents into static HTML pages. Directories and special files are rejected; archive directories first if needed.
+
+1. Inspect the file before publishing to exclude secrets or other content that should not be shared. The source file must not reside inside hosting storage.
+2. Publish the file and read the JSON result:
+
+   ```bash
+   ahub-cli file publish /absolute/path/to/archive.zip --title "Build archive" --json
+   ```
+
+   Use `--filename <name>` to set the download filename when publishing a temporary file or renaming the download. For custom storage, append `--home-dir`.
+
+3. All published files return a preview URL (`/files/<uuid>/view`) as `url` and a direct forced-download URL (`/files/<uuid>`) as `downloadUrl`. Share the preview `url` by default. Inline preview classification happens at publish time and is stored in metadata:
+   - Short UTF-8 text files (up to 1 MiB, `.md`/`.markdown`, `.json`, `.txt`/`.log`/`.csv`/`.tsv`/`.yaml`/`.yml`/`.toml`/`.ini`/`.cfg`/`.conf`) render formatted content inline with a download button.
+   - All other files (`.zip`, `.pdf`, images, media, `.html`, `.svg`, larger files, or binary files) render a fallback preview view with file details and a download button.
+4. Each file publication creates an independent resource; it does not use the project-and-name update semantics of pages. After success, removing the source or temporary file does not affect the published copy.
 
 ## Publish review diffs
 
@@ -50,5 +68,5 @@ Each diff publication creates an independent resource; it does not use the proje
 - Retain the returned resource `id` when needed for management.
 - Describe the published scope and note that the copy survives source removal and does not expire automatically.
 - Treat published diffs as temporary review artifacts. Once the user confirms the review is complete with no remaining questions, proactively delete the relevant diff without asking for separate cleanup approval. Keep it while review questions remain open or if the user requests retention.
-- Retain published pages unless the user requests deletion or an agreed cleanup scope applies.
-- To delete authorized published resources, use `ahub-cli page delete <id> --json` or `ahub-cli diff delete <id> --json`. Continue using the same `--home-dir` for custom storage. Deleting a page also deletes all its snapshots; verify the target and authorization scope first.
+- Retain published pages and files unless the user requests deletion or an agreed cleanup scope applies.
+- To delete authorized published resources, use `ahub-cli page delete <id> --json`, `ahub-cli file delete <id> --json`, or `ahub-cli diff delete <id> --json`. Continue using the same `--home-dir` for custom storage. Deleting a page also deletes all its snapshots; verify the target and authorization scope first.

@@ -175,3 +175,25 @@ export interface DiffResponse {
   url: string;
   raw: string;
 }
+
+export type FilePreviewKind = "markdown" | "json" | "text";
+
+export interface HostedFileInfo {
+  id: string;
+  filename: string;
+  title: string;
+  size: number;
+  createdAt: string;
+  url: string;
+  downloadUrl: string;
+}
+
+export type FilePreviewResponse =
+  | (HostedFileInfo & {
+      preview: FilePreviewKind;
+      content: string;
+    })
+  | (HostedFileInfo & {
+      preview: null;
+      content: null;
+    });

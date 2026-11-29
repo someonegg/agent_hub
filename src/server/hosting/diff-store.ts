@@ -38,7 +38,7 @@ export class DiffStore {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "ENOENT") return null;
-      if (code) throw error;
+      if (code && code !== "ENOTDIR") throw error;
       console.warn(`Skipping damaged diff entry ${this.directory(id)}: ${String(error)}`);
       return null;
     }

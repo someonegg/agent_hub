@@ -15,6 +15,7 @@ it("serves diff, session and artifact pages directly while preserving queries", 
     const origin = `http://127.0.0.1:${address.port}`;
     for (const path of [
       "/diffs/12345678-1234-1234-1234-123456789abc",
+      "/files/12345678-1234-1234-1234-123456789abc/view",
       "/sessions/12345678-1234-1234-1234-123456789abc",
       "/artifacts",
       "/",
@@ -26,6 +27,7 @@ it("serves diff, session and artifact pages directly while preserving queries", 
       expect(await response.text()).toContain("/src/client/main.tsx");
     }
     expect((await fetch(origin + "/diffs/invalid")).status).toBe(404);
+    expect((await fetch(origin + "/files/invalid/view")).status).toBe(404);
   } finally {
     await server.close();
   }

@@ -4,6 +4,7 @@ import type {
   CapabilitiesResponse,
   CreateSessionRequest,
   DiffResponse,
+  FilePreviewResponse,
   HubOperation,
   InteractionKey,
   SessionListQuery,
@@ -95,6 +96,8 @@ export const api = {
     request<void>(`/api/v1/artifacts/${encodeURIComponent(id)}`, signal, { method: "DELETE" }),
   diff: (id: string, signal?: AbortSignal) =>
     request<DiffResponse>(`/api/v1/diffs/${encodeURIComponent(id)}`, signal),
+  filePreview: (id: string, signal?: AbortSignal) =>
+    request<FilePreviewResponse>(`/api/v1/files/${encodeURIComponent(id)}`, signal),
   upload: (file: File, signal: AbortSignal, sessionId: string) =>
     request<UploadAttachment>(
       `/api/v1/uploads?sessionId=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(file.name)}`,

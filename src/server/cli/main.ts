@@ -4,6 +4,7 @@ import { CommandError } from "./command-error.js";
 import { outputFailure } from "./output.js";
 const help = `Usage: ahub-cli <command> [options]
   page      Publish, list, or delete local hosted pages
+  file      Publish, list, or delete local hosted files
   diff      Publish, list, or delete local review diffs
   skill     Locate bundled skills
   project   List known project directories
@@ -30,7 +31,7 @@ async function main(): Promise<void> {
   } else if (command === "session") {
     const { runSessionCommand } = await import("./session.js");
     await runSessionCommand(args);
-  } else if (command === "page" || command === "diff") {
+  } else if (command === "page" || command === "diff" || command === "file") {
     const { runResourceCommand } = await import("./resource.js");
     await runResourceCommand(command, args[0], args.slice(1));
   } else {

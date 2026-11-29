@@ -1,0 +1,321 @@
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { expect, it, vi } from "vitest";
+
+import { FileStore, MAX_PREVIEW_BYTES } from "../../src/server/hosting/file-store.js";
+import { createServer, listenServer } from "../../src/server/http/create-server.js";
+import { createNodeProxy } from "../../src/server/http/node-proxy.js";
+import { cleanupAfterEach } from "../helpers/cleanup.js";
+import { createTempDirectory } from "../helpers/temp-directories.js";
+
+async function fixture() {
+  const root = await createTempDirectory("hub-files-");
+  const hosting = join(root, "hosting");
+  return { root, hosting, store: new FileStore(hosting) };
+}
+
+async function startTestServer(
+  config: Parameters<typeof createServer>[0],
+  ...rest: Parameters<typeof createServer> extends [unknown, ...infer Rest] ? Rest : never
+) {
+  const server = createServer(config, ...rest);
+  await listenServer(server, 0, "127.0.0.1");
+  cleanupAfterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("No address");
+  return `http://127.0.0.1:${address.port}`;
+}
+
+it("classifies files at publish time and persists preview decision in metadata", async () => {
+  const { root, hosting, store } = await fixture();
+
+  const md = join(root, "notes.md");
+  await writeFile(md, "# Hello\n\nWorld\n");
+  const mdEntry = await store.publish(md, { title: "Notes" });
+  expect(mdEntry).toMatchObject({
+    filename: "notes.md",
+    title: "Notes",
+    preview: "markdown",
+    url: `/files/${mdEntry.id}/view`,
+    downloadUrl: `/files/${mdEntry.id}`,
+  });
+
+  const json = join(root, "data.json");
+  await writeFile(json, '{"ok":true}');
+  const jsonEntry = await store.publish(json);
+  expect(jsonEntry).toMatchObject({
+    filename: "data.json",
+    preview: "json",
+    url: `/files/${jsonEntry.id}/view`,
+  });
+
+  const txt = join(root, "output.log");
+  await writeFile(txt, "line 1\nline 2\n");
+  const txtEntry = await store.publish(txt);
+  expect(txtEntry.preview).toBe("text");
+
+  const zip = join(root, "bundle.zip");
+  await writeFile(zip, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x01]));
+  const zipEntry = await store.publish(zip);
+  expect(zipEntry).toMatchObject({
+    filename: "bundle.zip",
+    preview: null,
+    url: `/files/${zipEntry.id}/view`,
+    downloadUrl: `/files/${zipEntry.id}`,
+  });
+
+  const pdf = join(root, "report.pdf");
+  await writeFile(pdf, "%PDF-1.7\n");
+  const pdfEntry = await store.publish(pdf);
+  expect(pdfEntry.preview).toBeNull();
+  expect(pdfEntry.url).toBe(`/files/${pdfEntry.id}/view`);
+
+  const html = join(root, "evil.html");
+  await writeFile(html, "<script>alert(1)</script>");
+  const htmlEntry = await store.publish(html);
+  expect(htmlEntry.preview).toBeNull();
+
+  const binaryTxt = join(root, "fake.txt");
+  await writeFile(binaryTxt, Buffer.from([0x61, 0x00, 0x62]));
+  expect((await store.publish(binaryTxt)).preview).toBeNull();
+
+  const invalidUtf8 = join(root, "bad.md");
+  await writeFile(invalidUtf8, Buffer.from([0xff, 0xfe, 0xfd]));
+  expect((await store.publish(invalidUtf8)).preview).toBeNull();
+
+  const largeTxt = join(root, "large.txt");
+  await writeFile(largeTxt, "a".repeat(MAX_PREVIEW_BYTES + 1));
+  expect((await store.publish(largeTxt)).preview).toBeNull();
+
+  const renamed = await store.publish(txt, { filename: "custom.md", title: "Custom" });
+  expect(renamed).toMatchObject({
+    filename: "custom.md",
+    title: "Custom",
+    preview: "markdown",
+    url: `/files/${renamed.id}/view`,
+  });
+
+  // Verify persisted metadata on disk matches returned classification.
+  const persisted = JSON.parse(
+    await readFile(join(hosting, "files", mdEntry.id, "metadata.json"), "utf8"),
+  );
+  expect(persisted.preview).toBe("markdown");
+  expect(persisted.url).toBe(`/files/${mdEntry.id}/view`);
+});
+
+it("rejects directories, storage overlap, invalid filenames, and handles damaged entries and idempotent delete", async () => {
+  const { root, hosting, store } = await fixture();
+  await expect(store.publish(root)).rejects.toThrow("File source must be a regular file");
+  const source = join(root, "sample.bin");
+  await writeFile(source, "payload");
+  await expect(store.publish(source, { filename: "../escape.bin" })).rejects.toThrow(
+    "Filename must be a valid single filename",
+  );
+  await expect(store.publish(source, { filename: "a/b.bin" })).rejects.toThrow(
+    "Filename must be a valid single filename",
+  );
+
+  const published = await store.publish(source);
+  const insideHosting = join(hosting, "files", published.id, "content");
+  await expect(store.publish(insideHosting)).rejects.toThrow(
+    "Source must not overlap hosting storage",
+  );
+
+  const damaged = await store.publish(source);
+  await writeFile(join(hosting, "files", damaged.id, "metadata.json"), "{broken");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  expect(await store.list()).toEqual([published]);
+  expect(await store.getDownload(damaged.id)).toBeNull();
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining("Skipping damaged file entry"));
+
+  await rm(source);
+  expect(await store.getDownload(published.id)).not.toBeNull();
+  await store.delete(published.id);
+  await store.delete(published.id);
+  expect(await store.getDownload(published.id)).toBeNull();
+  await expect(store.delete("../invalid")).rejects.toThrow(/UUID/);
+});
+
+it("serves forced downloads with sandbox headers and preview pages for all published files", async () => {
+  const { root, hosting, store } = await fixture();
+  const client = join(root, "client");
+  await mkdir(client);
+  await writeFile(join(client, "index.html"), "<!doctype html><title>Hub</title>");
+
+  const zipPath = join(root, "报告 2026.zip");
+  const zipBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x99]);
+  await writeFile(zipPath, zipBytes);
+  const zipEntry = await store.publish(zipPath);
+
+  const mdPath = join(root, "summary.md");
+  await writeFile(mdPath, "# Summary\n\nAll good.\n");
+  const mdEntry = await store.publish(mdPath, { title: "Summary" });
+
+  // Hosting disabled returns 404 for all file routes.
+  const disabledOrigin = await startTestServer({
+    agents: [],
+    host: "127.0.0.1",
+    port: 0,
+    clientDirectory: client,
+    tls: { enabled: false },
+    interactionEnabled: false,
+  });
+  for (const path of [
+    zipEntry.url,
+    mdEntry.url,
+    mdEntry.downloadUrl,
+    `/api/v1/files/${mdEntry.id}`,
+  ])
+    expect((await fetch(disabledOrigin + path)).status).toBe(404);
+
+  const origin = await startTestServer({
+    agents: [],
+    host: "127.0.0.1",
+    port: 0,
+    clientDirectory: client,
+    tls: { enabled: false },
+    interactionEnabled: false,
+    hostingDirectory: hosting,
+  });
+
+  // Binary download route.
+  const downloadRes = await fetch(origin + zipEntry.downloadUrl);
+  expect(downloadRes.status).toBe(200);
+  expect(downloadRes.headers.get("content-type")).toBe("application/octet-stream");
+  expect(downloadRes.headers.get("content-disposition")).toContain("attachment;");
+  expect(downloadRes.headers.get("content-disposition")).toContain(
+    `filename*=UTF-8''${encodeURIComponent("报告 2026.zip")}`,
+  );
+  expect(downloadRes.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(downloadRes.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(downloadRes.headers.get("cache-control")).toBe("private, no-store");
+  expect(Buffer.from(await downloadRes.arrayBuffer())).toEqual(zipBytes);
+
+  // HEAD on download route.
+  const headDownload = await fetch(origin + zipEntry.downloadUrl, { method: "HEAD" });
+  expect(headDownload.status).toBe(200);
+  expect(headDownload.headers.get("content-length")).toBe(String(zipBytes.byteLength));
+  expect(await headDownload.text()).toBe("");
+
+  // Binary file serves the fallback preview page and metadata without reading file content.
+  const zipView = await fetch(origin + zipEntry.url);
+  expect(zipView.status).toBe(200);
+  expect(zipView.headers.get("cache-control")).toBe("private, no-store");
+  expect(await zipView.text()).toContain("<title>Hub</title>");
+
+  const zipApi = await fetch(origin + `/api/v1/files/${zipEntry.id}`);
+  expect(zipApi.status).toBe(200);
+  expect(await zipApi.json()).toMatchObject({
+    id: zipEntry.id,
+    filename: "报告 2026.zip",
+    preview: null,
+    url: `/files/${zipEntry.id}/view`,
+    downloadUrl: `/files/${zipEntry.id}`,
+    content: null,
+  });
+
+  // Missing file still returns 404 for both preview page and preview API.
+  const missingId = "00000000-0000-4000-8000-000000000000";
+  expect((await fetch(origin + `/files/${missingId}/view`)).status).toBe(404);
+  expect((await fetch(origin + `/api/v1/files/${missingId}`)).status).toBe(404);
+
+  // Short markdown file has both preview page, preview API, and forced download URL.
+  const viewRes = await fetch(origin + mdEntry.url);
+  expect(viewRes.status).toBe(200);
+  expect(viewRes.headers.get("content-security-policy")).toBeTruthy();
+  expect(viewRes.headers.get("cache-control")).toBe("private, no-store");
+  expect(await viewRes.text()).toContain("<title>Hub</title>");
+
+  const apiRes = await fetch(origin + `/api/v1/files/${mdEntry.id}`);
+  expect(apiRes.status).toBe(200);
+  expect(await apiRes.json()).toMatchObject({
+    id: mdEntry.id,
+    filename: "summary.md",
+    title: "Summary",
+    preview: "markdown",
+    content: "# Summary\n\nAll good.\n",
+  });
+
+  const mdDownload = await fetch(origin + mdEntry.downloadUrl);
+  expect(mdDownload.status).toBe(200);
+  expect(mdDownload.headers.get("content-type")).toBe("application/octet-stream");
+  expect(mdDownload.headers.get("content-disposition")).toContain("attachment;");
+  expect(await mdDownload.text()).toBe("# Summary\n\nAll good.\n");
+});
+
+it("proxies file downloads and preview status across Hub and Node", async () => {
+  const { root, hosting, store } = await fixture();
+  const client = join(root, "client");
+  await mkdir(client);
+  await writeFile(join(client, "index.html"), "<!doctype html><head></head><body>Hub</body>");
+
+  const zipPath = join(root, "pkg.zip");
+  await writeFile(zipPath, "PKZIP");
+  const zipEntry = await store.publish(zipPath);
+
+  const mdPath = join(root, "doc.md");
+  await writeFile(mdPath, "# Doc");
+  const mdEntry = await store.publish(mdPath);
+
+  const nodeOrigin = await startTestServer({
+    agents: [],
+    host: "127.0.0.1",
+    port: 0,
+    clientDirectory: client,
+    tls: { enabled: false },
+    interactionEnabled: false,
+    hostingDirectory: hosting,
+    mode: { kind: "node" },
+  });
+
+  const hubMode = { kind: "hub" as const, nodes: [{ id: "n1", url: new URL(nodeOrigin) }] };
+  const proxy = createNodeProxy(hubMode);
+  cleanupAfterEach(() => proxy.close());
+  const hubOrigin = await startTestServer(
+    {
+      agents: [],
+      host: "127.0.0.1",
+      port: 0,
+      clientDirectory: client,
+      tls: { enabled: false },
+      interactionEnabled: false,
+      mode: hubMode,
+    },
+    proxy.route,
+    () => {},
+    proxy,
+    { diffPageStatus: proxy.diffPageStatus, filePreviewStatus: proxy.filePreviewStatus },
+  );
+
+  // Proxied forced download preserves sandbox CSP and attachment header.
+  const download = await fetch(`${hubOrigin}/nodes/n1${zipEntry.downloadUrl}`);
+  expect(download.status).toBe(200);
+  expect(download.headers.get("content-type")).toBe("application/octet-stream");
+  expect(download.headers.get("content-disposition")).toContain("attachment;");
+  expect(download.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(await download.text()).toBe("PKZIP");
+
+  // Proxied preview page returns Hub SPA with multi-node meta for all files, 404 when missing.
+  const view = await fetch(`${hubOrigin}/nodes/n1${mdEntry.url}`);
+  expect(view.status).toBe(200);
+  expect(await view.text()).toContain('<meta name="ahub-multi-node">');
+  const zipView = await fetch(`${hubOrigin}/nodes/n1${zipEntry.url}`);
+  expect(zipView.status).toBe(200);
+  expect(await zipView.text()).toContain('<meta name="ahub-multi-node">');
+  expect(
+    (await fetch(`${hubOrigin}/nodes/n1/files/00000000-0000-4000-8000-000000000000/view`)).status,
+  ).toBe(404);
+
+  // Proxied preview API returns content for text previews and null content for fallback previews.
+  const api = await fetch(`${hubOrigin}/api/nodes/n1/v1/files/${mdEntry.id}`);
+  expect(api.status).toBe(200);
+  expect(await api.json()).toMatchObject({ id: mdEntry.id, content: "# Doc" });
+  const zipApi = await fetch(`${hubOrigin}/api/nodes/n1/v1/files/${zipEntry.id}`);
+  expect(zipApi.status).toBe(200);
+  expect(await zipApi.json()).toMatchObject({
+    id: zipEntry.id,
+    preview: null,
+    content: null,
+  });
+});

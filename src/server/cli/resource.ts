@@ -3,15 +3,18 @@ import { parseArgs } from "node:util";
 
 import { resolveHomeDirectory, resolvePathOption } from "../config.js";
 import { DiffStore } from "../hosting/diff-store.js";
+import { FileStore } from "../hosting/file-store.js";
 import { HostingStore } from "../hosting/store.js";
 import { CommandError } from "./command-error.js";
 import { formatTable, output } from "./output.js";
 
+const PUBLISH_USAGE: Record<string, string> = {
+  page: "page publish <directory> --project <directory> [--name <name>]",
+  file: "file publish <file> [--filename <name>]",
+};
+
 function resourceHelp(resource: string): string {
-  const publishUsage =
-    resource === "page"
-      ? "page publish <directory> --project <directory> [--name <name>]"
-      : `${resource} publish <file>`;
+  const publishUsage = PUBLISH_USAGE[resource] ?? `${resource} publish <file>`;
   return `Usage: ahub-cli ${resource} <command> [options]
   ${publishUsage} [--title <title>]
   ${resource} list
@@ -33,25 +36,38 @@ export async function runResourceCommand(
   const directory = join(resolveHomeDirectory(values["home-dir"]), "hosting");
   const pages = new HostingStore(directory);
   const diffs = new DiffStore(directory);
+  const files = new FileStore(directory);
   if (action === "publish") {
     validateResourcePublish(resource, values.project);
-    const entry =
-      resource === "page"
-        ? await pages.publish(positionals[0], values.project!, values.name, values.title)
-        : await diffs.publish(positionals[0], values.title);
+    let entry: { title: string; url: string };
+    if (resource === "page") {
+      entry = await pages.publish(positionals[0], values.project!, values.name, values.title);
+    } else if (resource === "file") {
+      entry = await files.publish(positionals[0], {
+        filename: values.filename,
+        title: values.title,
+      });
+    } else {
+      entry = await diffs.publish(positionals[0], values.title);
+    }
     const title = entry.title.replace(/[\\[\]]/g, "\\$&").replace(/[\r\n]/g, " ");
     console.log(values.json ? JSON.stringify(entry) : `${entry.url}\n[${title}](${entry.url})`);
     return;
   }
   if (action === "list") {
-    const entries =
-      resource === "page"
-        ? (await pages.entries()).map(({ artifact }) => artifact)
-        : await diffs.list();
+    let entries: ResourceListEntry[];
+    if (resource === "page") {
+      entries = (await pages.entries()).map(({ artifact }) => artifact);
+    } else if (resource === "file") {
+      entries = await files.list();
+    } else {
+      entries = await diffs.list();
+    }
     output(entries, values.json ?? false, formatResourceList(resource, entries));
     return;
   }
   if (resource === "page") await pages.delete(positionals[0]);
+  else if (resource === "file") await files.delete(positionals[0]);
   else await diffs.delete(positionals[0]);
   output(
     { id: positionals[0], deleted: true },
@@ -60,20 +76,51 @@ export async function runResourceCommand(
   );
 }
 
-function formatResourceList(
-  resource: string,
-  entries: Array<{ id: string; project?: string; title: string; url: string }>,
-): string {
-  const table = formatTable(
-    resource === "page" ? ["ID", "PROJECT", "TITLE", "URL"] : ["ID", "TITLE", "URL"],
-    entries.map((entry) => [
-      entry.id,
-      ...(resource === "page" ? [entry.project ?? ""] : []),
-      entry.title,
-      entry.url,
-    ]),
-  );
-  return table + (entries.length ? "" : `\nNo ${resource === "page" ? "pages" : "diffs"}.`);
+interface ResourceListEntry {
+  id: string;
+  project?: string;
+  filename?: string;
+  size?: number;
+  title: string;
+  url: string;
+}
+
+function listColumns(resource: string): {
+  headers: string[];
+  row: (entry: ResourceListEntry) => string[];
+  empty: string;
+} {
+  if (resource === "page") {
+    return {
+      headers: ["ID", "PROJECT", "TITLE", "URL"],
+      row: (entry) => [entry.id, entry.project ?? "", entry.title, entry.url],
+      empty: "pages",
+    };
+  }
+  if (resource === "file") {
+    return {
+      headers: ["ID", "FILENAME", "SIZE", "TITLE", "URL"],
+      row: (entry) => [
+        entry.id,
+        entry.filename ?? "",
+        String(entry.size ?? 0),
+        entry.title,
+        entry.url,
+      ],
+      empty: "files",
+    };
+  }
+  return {
+    headers: ["ID", "TITLE", "URL"],
+    row: (entry) => [entry.id, entry.title, entry.url],
+    empty: "diffs",
+  };
+}
+
+function formatResourceList(resource: string, entries: ResourceListEntry[]): string {
+  const { headers, row, empty } = listColumns(resource);
+  const table = formatTable(headers, entries.map(row));
+  return table + (entries.length ? "" : `\nNo ${empty}.`);
 }
 
 function parseResourceArgs(args: string[]) {
@@ -84,6 +131,7 @@ function parseResourceArgs(args: string[]) {
       options: {
         project: { type: "string" },
         name: { type: "string" },
+        filename: { type: "string" },
         title: { type: "string" },
         "home-dir": { type: "string" },
         json: { type: "boolean" },
@@ -113,7 +161,7 @@ export function parseResourceArguments(
   )
     throw new CommandError(
       "invalid_arguments",
-      "Expected page/diff publish <source>, list, or delete <id>",
+      "Expected page/file/diff publish <source>, list, or delete <id>",
     );
   const allowed = new Set(["home-dir", "json", "help"]);
   if (action === "publish") {
@@ -121,6 +169,8 @@ export function parseResourceArguments(
     if (resource === "page") {
       allowed.add("project");
       allowed.add("name");
+    } else if (resource === "file") {
+      allowed.add("filename");
     }
   }
   for (const option of Object.keys(values)) {
