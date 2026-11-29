@@ -30,7 +30,7 @@ beforeAll(() => {
 });
 
 describe("tmux interaction integration", () => {
-  it("delivers interrupt Ctrl+U then Escape separately through a real terminal", async () => {
+  it("delivers Ctrl+E and Ctrl+U before sending Escape separately through a real terminal", async () => {
     const directory = await createTempDirectory("codex-interrupt-tmux-");
     const socketPath = join(directory, "server.sock");
     const script = join(directory, "read.cjs");
@@ -67,7 +67,7 @@ describe("tmux interaction integration", () => {
       let events: { bytes: number[]; at: number }[] = [];
       await vi.waitFor(async () => {
         events = JSON.parse(await readFile(output, "utf8"));
-        expect(events.flatMap((event) => event.bytes)).toEqual([21, 27]);
+        expect(events.flatMap((event) => event.bytes)).toEqual([5, 21, 27]);
       });
       const clearInput = events.find((event) => event.bytes.includes(21))!;
       const escape = events.at(-1)!;
