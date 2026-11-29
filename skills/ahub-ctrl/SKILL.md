@@ -1,6 +1,6 @@
 ---
-name: ahub-control
-description: Manage agent sessions through an existing Agent Hub using ahub-cli session. Use when the user explicitly requests `ahub-control` by name or when ahub-ccr requires session control.
+name: ahub-ctrl
+description: Manage agent sessions through an existing Agent Hub using ahub-cli session. Use when the user explicitly requests `ahub-ctrl` by name or when ahub-task requires session control.
 ---
 
 # Coordinate sessions through Agent Hub
@@ -19,7 +19,7 @@ The CLI reports runtime state, replies, input requests, and diagnostics. The cal
 - For an absolute project path, verify that it exists as a directory and use it directly, even if it is not in the known project list. Otherwise, ask for the correct path; do not fall back to name matching.
 - For a non-absolute project value, run `ahub-cli project list --json` and match its directory name (for example `agent_hub`) against known project directory names. Use the known absolute path only for a unique match. Resolve this in the skill before invoking create, not against the current working directory.
 - For multiple project matches, show the candidate absolute paths and ask the user to choose. For no match, show the known project list and ask for the correct path. Do not pass an unresolved relative path to create.
-- Omit `--agent` to use Hub's default Agent. If the user specifies an agent, run `ahub-cli agent list --json` and match known nicknames and runtime names. Pass the nickname with `--agent` only for a unique match; otherwise show the matching or available agents and ask the user to choose.
+- If the user specifies an agent, run `ahub-cli agent list --json` and match known nicknames and runtime names. Pass the nickname with `--agent` only for a unique match; otherwise show the matching or available agents and ask the user to choose.
 
 ## Suggested assignment framing
 
@@ -37,7 +37,7 @@ Describe specifications rather than prescribed steps or file-by-file edits. Trus
 
 - `create --project <directory>` sets project association and the default launch directory. Add `--cwd <directory>` to change the launch location while retaining the project association.
 - Add `--task <name>` when creating a session to assign an optional task name. Use `list --task <name>` to find matching sessions across projects.
-- Creation accepts `--agent <nickname>`, defaulting to the first configured Agent, and optional `--worktree`.
+- `create` accepts optional `--agent <nickname>` (omit it to use Hub's default Agent) and optional `--worktree`.
 - `resume <id>` retains the original Agent and uses an available original working or project directory; it accepts no directory overrides.
 - Both accept `--permission-mode <default|auto|yolo>`: `default` preserves native configuration, `auto` uses native automatic approval, and `yolo` bypasses native approval checks. Use `auto` unless the user specifies otherwise.
 - Successful create/resume means the session was observed live, connected, and idle. Save `sessionId` and `tmux` (`socketPath`, `sessionName`); diagnostics may be null.

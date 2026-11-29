@@ -1,16 +1,16 @@
 ---
-name: ahub-ccr
-description: Orchestrate durable tasks through Agent Hub using ahub-control for execution sessions. Use only when the user explicitly requests `ahub-ccr` by name.
+name: ahub-task
+description: Orchestrate durable tasks through Agent Hub using ahub-ctrl for execution sessions. Use only when the user explicitly requests `ahub-task` by name.
 ---
 
-# CCR for Agent Hub
+# Task orchestration for Agent Hub
 
 Orchestrate tasks: clarify goals, delegate execution, track progress, correct course, verify acceptance, and report results. Execution agents do research, coding, testing, and other task work. Respect user instructions about delegation, scope, and authorization.
 
 ## Runtime and storage
 
-- Read and use the `ahub-control` skill to manage execution sessions. If the skill or Hub is unavailable, record the blocker; do not take over execution.
-- Keep durable task state under `~/.agent-hub/ccr/tasks/<task-id>/`, outside the skill and target repositories. See the lifecycle for storage and recovery rules.
+- Read and use the `ahub-ctrl` skill to manage execution sessions. If the skill or Hub is unavailable, record the blocker; do not take over execution.
+- Keep durable task state under `~/.agent-hub/tasks/<task-id>/`, outside the skill and target repositories. See the lifecycle for storage and recovery rules.
 
 ## Manage the goal
 

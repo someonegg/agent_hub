@@ -184,8 +184,8 @@ Open the returned `/diffs/<uuid>` URL. Diffs do not expire: manage them with
 
 ### Publish with an agent
 
-Install the bundled [`ahub-publish` skill](../skills/ahub-publish) and request it
-by name. Run `ahub-cli skill path ahub-publish` to locate it.
+Install the bundled [`ahub-link` skill](../skills/ahub-link) and request it
+by name. Run `ahub-cli skill path ahub-link` to locate it.
 
 ## Configure the server
 

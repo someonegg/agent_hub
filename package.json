@@ -86,9 +86,9 @@
     "ahub-cli": "dist/server/server/cli/main.js"
   },
   "files": [
-    "skills/ahub-publish",
-    "skills/ahub-control",
-    "skills/ahub-ccr",
+    "skills/ahub-link",
+    "skills/ahub-ctrl",
+    "skills/ahub-task",
     "dist/client",
     "dist/server",
     "!dist/**/*.map"

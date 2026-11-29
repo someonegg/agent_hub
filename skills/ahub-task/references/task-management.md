@@ -4,7 +4,7 @@ Each task represents one coherent goal and may span repositories and execution s
 
 ## 1. Create or Recover the Record
 
-Before substantive work, copy [the template](../assets/task/) to `~/.agent-hub/ccr/tasks/<task-id>/`. Resolve `~` against the current user's home directory. Use a UTC timestamp plus a random suffix, such as `20261031T060000Z-a8c41f20`; never overwrite an existing directory.
+Before substantive work, copy [the template](../assets/task/) to `~/.agent-hub/tasks/<task-id>/`. Resolve `~` against the current user's home directory. Use a UTC timestamp plus a random suffix, such as `20261031T060000Z-a8c41f20`; never overwrite an existing directory.
 
 - `task.yaml` holds current state. Follow its field definitions and use absolute paths for original repositories and workspaces.
 - `progress.md` holds append-only decisions, progress, evidence, and corrections with UTC timestamps.
@@ -14,7 +14,7 @@ Preserve task history through cleanup, skill updates, and skill removal. Do not 
 
 Record the resolved Hub origin in `hub_url` and reuse it throughout the task. Use `task.yaml.id` as `--task` for every execution session, across repositories.
 
-To recover a task, find its record through `~/.agent-hub/ccr/tasks/*/task.yaml`, read both files, and verify workspaces, branches, and merge states.
+To recover a task, find its record through `~/.agent-hub/tasks/*/task.yaml`, read both files, and verify workspaces, branches, and merge states.
 
 On recovery, before retrying an uncertain startup, and before closure, reconcile Hub sessions with the record:
 
@@ -26,7 +26,7 @@ Continue existing sessions before creating replacements. Mark unknown facts and 
 
 ## 2. Start Isolated Execution
 
-Use the `ahub-control` skill to manage execution sessions. Omit `--agent` unless the user or project specifies an Agent.
+Use the `ahub-ctrl` skill to manage execution sessions. Omit `--agent` unless the user or project specifies an Agent.
 
 Record the assignment before startup and actual identifiers immediately afterward. Add each workspace once to `workspaces`, and reference it from sessions through `workspace_ids`. Record actual paths and Git state, including the target branch when merging is required; use `null` for unavailable values and note what needs verification.
 

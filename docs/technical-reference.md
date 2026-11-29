@@ -531,7 +531,7 @@ and current interaction, with `tmux: { socketPath, sessionName } | null`.
 Items retain message Markdown and user-input content. Plans and input requests
 include `inputHint`; answered responses flatten selections into `answers: string[]`
 in question/answer order. Text output preserves full content, flattening whitespace
-only in summaries/tables. See [ahub-control](../skills/ahub-control/SKILL.md#choose-actions-by-session-state)
+only in summaries/tables. See [ahub-ctrl](../skills/ahub-ctrl/SKILL.md#choose-actions-by-session-state)
 for the input workflow.
 
 ### CLI continuous inspection

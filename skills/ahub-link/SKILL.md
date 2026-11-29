@@ -1,6 +1,6 @@
 ---
-name: ahub-publish
-description: Publish static pages or review diffs to an existing Agent Hub. Use only when the user explicitly requests `ahub-publish` by name.
+name: ahub-link
+description: Share static pages or review diffs as links through an existing Agent Hub. Use only when the user explicitly requests `ahub-link` by name.
 ---
 
 # Publish to Agent Hub

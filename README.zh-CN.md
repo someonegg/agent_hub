@@ -84,8 +84,8 @@ agent-hub
 命令与示例见[会话 CLI 使用说明](docs/usage.zh-CN.md#会话命令)。
 
 如需智能体协助管理会话，可使用 npm 包附带的
-[`ahub-control` skill](skills/ahub-control)。运行
-`ahub-cli skill path ahub-control` 查看目录。
+[`ahub-ctrl` skill](skills/ahub-ctrl)。运行
+`ahub-cli skill path ahub-ctrl` 查看目录。
 
 ## 安全
 
