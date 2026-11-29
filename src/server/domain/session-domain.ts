@@ -61,6 +61,7 @@ export type TmuxKey =
   | "Right"
   | "C-d"
   | "C-c"
+  | "C-e"
   | "C-u"
   | "BTab"
   | "End"

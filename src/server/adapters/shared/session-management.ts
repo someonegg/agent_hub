@@ -30,7 +30,7 @@ export const DEFAULT_KEY_BINDINGS = {
 } as const satisfies InteractionKeyBindings;
 export function interruptSteps() {
   return [
-    { keys: ["C-u"], delayMs: 0 },
+    { keys: ["C-e", "C-u"], delayMs: 0 },
     { keys: ["Escape"], delayMs: 100 },
   ] as const;
 }

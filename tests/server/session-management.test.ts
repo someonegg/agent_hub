@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 
 import { exitSteps, interruptSteps } from "../../src/server/adapters/shared/session-management.js";
 
-it("interrupts with Ctrl+U then Escape after the configured delay", () => {
+it("moves to the end of the input and clears it before sending Escape", () => {
   expect(interruptSteps()).toEqual([
-    { keys: ["C-u"], delayMs: 0 },
+    { keys: ["C-e", "C-u"], delayMs: 0 },
     { keys: ["Escape"], delayMs: 100 },
   ]);
 });
