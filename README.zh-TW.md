@@ -84,8 +84,8 @@ agent-hub
 命令與範例見[工作階段 CLI 使用說明](docs/usage.zh-TW.md#工作階段命令)。
 
 如需智慧體協助管理工作階段，可使用 npm 套件附帶的
-[`ahub-control` skill](skills/ahub-control)。執行
-`ahub-cli skill path ahub-control` 查看目錄。
+[`ahub-ctrl` skill](skills/ahub-ctrl)。執行
+`ahub-cli skill path ahub-ctrl` 查看目錄。
 
 ## 安全
 

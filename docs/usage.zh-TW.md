@@ -147,8 +147,8 @@ ahub-cli diff publish /tmp/review.diff --title "Review changes"
 
 ### 透過智慧體發布
 
-安裝附帶的 [`ahub-publish` skill](../skills/ahub-publish)，並按名稱請求使用。
-執行 `ahub-cli skill path ahub-publish` 定位目錄。
+安裝附帶的 [`ahub-link` skill](../skills/ahub-link)，並按名稱請求使用。
+執行 `ahub-cli skill path ahub-link` 定位目錄。
 
 ## 設定伺服器
 

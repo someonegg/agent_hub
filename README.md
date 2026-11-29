@@ -90,8 +90,8 @@ output in scripts and agent workflows.
 See [session CLI usage](docs/usage.md#session-commands) for commands and examples.
 
 For agent-assisted session workflows, use the bundled
-[`ahub-control` skill](skills/ahub-control). Run
-`ahub-cli skill path ahub-control` to locate it.
+[`ahub-ctrl` skill](skills/ahub-ctrl). Run
+`ahub-cli skill path ahub-ctrl` to locate it.
 
 ## Security
 
