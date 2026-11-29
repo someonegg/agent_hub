@@ -111,7 +111,7 @@ ahub-cli session inspect <id> --follow
 停止用戶端不會取消已提交操作，且生命週期命令（包括 `delete`）不要求二次確認。
 結果與逾時契約見 [CLI 參考（英文）](technical-reference.md#session-cli)。
 
-## 發布網頁與差異
+## 發布網頁、檔案與差異
 
 用 `--hosting` 啟動 Hub 以檢視發布資源。發布命令讀取 Hub 所在機器的本機檔案，伺服器停止時也可執行。
 命令輸出相對 URL 和 Markdown 連結，請在 Hub 伺服器位址下開啟。
@@ -131,6 +131,17 @@ ahub-cli page publish ./demo --project /path/to/project --name demo --title "Des
 
 在**網頁**（`/artifacts`）瀏覽、複製連結或刪除網頁，也可使用 `ahub-cli page list` / `page delete <id>`。
 詳見[託管參考（英文）](technical-reference.md#optional-hosting)。
+
+### 分享檔案
+
+發布任意常規檔案（如 `.zip`、`.pdf`、影音或短文字文件）：
+
+```sh
+ahub-cli file publish ./dist/release.zip --title "Release archive"
+ahub-cli file publish ./notes.md --title "Release notes"
+```
+
+可透過 `--filename <name>` 指定下載檔名。所有已發布檔案均傳回預覽頁 `/files/<uuid>/view` 並附帶下載按鈕：1 MiB 以內的 UTF-8 短文字（`.md`、`.json`、`.txt` 等）直接內嵌渲染，其餘檔案顯示包含檔案資訊與下載按鈕的備援預覽頁。透過 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。詳見[託管檔案參考（英文）](technical-reference.md#hosted-files)。
 
 ### 分享差異
 
@@ -158,7 +169,7 @@ ahub-cli diff publish /tmp/review.diff --title "Review changes"
 | ------------------------------- | -------------- | ------------------------------------------------------------ |
 | `--port <port>`                 | `4173`         | 監聽連接埠，`0` 自動選擇閒置連接埠                           |
 | `--home-dir <path>`             | `~/.agent-hub` | Hub 資料根目錄                                               |
-| `--hosting`                     | 關閉           | 提供已發布網頁與差異存取                                     |
+| `--hosting`                     | 關閉           | 提供已發布網頁、檔案與差異存取                               |
 | `--tmux-socket <path>`          | tmux 預設值    | 使用自訂 tmux socket                                         |
 | `--trust-workspace-for-session` | 關閉           | 為本機每次建立或恢復工作階段暫時覆寫 Codex 和 agy 的目錄信任 |
 

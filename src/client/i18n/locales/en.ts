@@ -68,6 +68,10 @@ export const messages = {
 
   diff: "Diff",
   diffNotFoundOrAlreadyCleanedUp: "Diff not found or already cleaned up.",
+  filePreview: "File",
+  loadingFile: "Loading file…",
+  fileNotFoundOrAlreadyCleanedUp: "File not found or already cleaned up.",
+  unableToLoadFile: "Unable to load file.",
 
   disconnected: "Disconnected",
   dismiss: "Dismiss",
@@ -75,11 +79,6 @@ export const messages = {
   dismissTerminalPreviewError: "Dismiss terminal error",
   dismissUploadError: "Dismiss upload error",
   down: "Down",
-  preparingFile: "Preparing file…",
-  saveFile: "Save file",
-  saveFileHint: "Tap Save file, then choose Save to Files or a sharing destination.",
-  fileSaveUnsupported: "This file cannot be saved here. Open Agent Hub in Safari to download it.",
-  fileDownloadFailed: "Unable to download the file. Please try again.",
   download: "Download",
   dropFilesToUpload: "Drop files to upload",
   permissionMode: "Permission mode",

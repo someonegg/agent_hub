@@ -638,6 +638,28 @@ rewritten. Pages execute trusted same-origin code with Hub authority, without th
 Hub UI's restrictive CSP; external resources require connectivity/provider permission.
 Session Markdown accepts canonical `/web/<id>/` links; copied URLs use browser origin.
 
+### Hosted files
+
+| Endpoint                           | Contract                                                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET` / `HEAD /files/:uuid`        | Stream `content` as forced download (`application/octet-stream`, `attachment`, `nosniff`, `sandbox` CSP)                   |
+| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page (inline preview or fallback file info card, with `/files/:uuid` download link); `404` when missing    |
+| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns file metadata and UTF-8 `content` (or `content: null` for fallback preview); `HEAD` checks file availability |
+
+Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
+the shared lock, copying a regular file to `content` and writing `metadata.json`
+(`id`, `filename`, `title`, `size`, `preview`, `createdAt`, `url`, `downloadUrl`).
+Directories, special files, and hosting overlap are rejected; damaged metadata is
+diagnosed/treated as missing. Files have no project association or HTTP list
+endpoint; manage them with `file list` and `file delete`.
+
+CLI output uses the preview page as `url` and `/files/<uuid>` as `downloadUrl`.
+At publish time, UTF-8 files up to 1 MiB without NUL bytes get inline `preview`
+by extension (`markdown`: `.md`/`.markdown`; `json`: `.json`; `text`: `.txt`,
+`.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`); all
+others use `preview: null` (metadata and download card). Responses use
+`private, no-store`, and session Markdown opens `/files/<uuid>/view` in a new tab.
+
 ### Temporary diffs
 
 Each `diff publish <file>` atomically creates `<hosting>/diffs/<UUID-v4>/` under
@@ -703,13 +725,15 @@ query, fragment, or path beyond the root.
 
 ### Hub routes
 
-| Hub route                                | Behavior                                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /api/nodes`                         | Lists Node IDs in configuration order.                                                                 |
-| `/api/nodes/<id>/v1/…`                   | Proxies `/api/v1/…` on the Node, including terminal WebSocket upgrades.                                |
-| `/nodes/<id>/web/…`                      | Proxies `/web/…` on the Node and rewrites `/web/` redirects under the Node prefix.                     |
-| `GET` or `HEAD /nodes/<id>/diffs/<uuid>` | Checks `HEAD /api/v1/diffs/<uuid>` on the Node and uses the resulting status for the Hub viewer route. |
-| `/nodes/<id>/…`                          | Scopes the session list, session deep links, upload history, and Pages to the Node.                    |
+| Hub route                                     | Behavior                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /api/nodes`                              | Lists Node IDs in configuration order.                                                                  |
+| `/api/nodes/<id>/v1/…`                        | Proxies `/api/v1/…` on the Node, including terminal WebSocket upgrades.                                 |
+| `/nodes/<id>/web/…`                           | Proxies `/web/…` on the Node and rewrites `/web/` redirects under the Node prefix.                      |
+| `/nodes/<id>/files/<uuid>`                    | Proxies `/files/<uuid>` on the Node, streaming forced downloads with the Node's sandbox CSP intact.     |
+| `GET` or `HEAD /nodes/<id>/files/<uuid>/view` | Checks `HEAD /api/v1/files/<uuid>` on the Node and uses the resulting status for the Hub preview route. |
+| `GET` or `HEAD /nodes/<id>/diffs/<uuid>`      | Checks `HEAD /api/v1/diffs/<uuid>` on the Node and uses the resulting status for the Hub viewer route.  |
+| `/nodes/<id>/…`                               | Scopes the session list, session deep links, upload history, and Pages to the Node.                     |
 
 The Hub root opens the first configured Node. Tabs restore each Node’s last
 session list, session, or upload history URL during the current page load.

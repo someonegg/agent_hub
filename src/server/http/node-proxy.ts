@@ -19,6 +19,7 @@ import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 
 const API_PATH = new RegExp(`^/api/nodes/(${NODE_ID_PATTERN})(/v1(?:/.*)?)$`);
 const WEB_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/web(?:/.*)?)$`);
+const FILE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/files/[^/]+)$`);
 const TERMINAL_PATH = new RegExp(`^${SESSION_ROOT}/${SESSION_ID_PATTERN}/terminal-preview$`);
 const HOP_HEADERS = [
   "connection",
@@ -45,6 +46,7 @@ export function createNodeProxy(
 ): ServerUpgradeHandler & {
   route: ApiRouter;
   diffPageStatus: (nodeId: string, diffId: string, signal: AbortSignal) => Promise<number>;
+  filePreviewStatus: (nodeId: string, fileId: string, signal: AbortSignal) => Promise<number>;
 } {
   const nodes = new Map(config.nodes.map((node) => [node.id, node]));
   const identity = config.clientIdentity && {
@@ -87,42 +89,44 @@ export function createNodeProxy(
     return requestNode(node, path, request.method, headers);
   }
 
-  return {
-    async diffPageStatus(nodeId, diffId, signal) {
-      const node = nodes.get(nodeId);
-      if (!node) return 404;
-      if (signal.aborted) return 502;
-      return new Promise<number>((resolve) => {
-        const upstream = requestNode(
-          node,
-          `/api/v1/diffs/${encodeURIComponent(diffId)}`,
-          "HEAD",
-          {},
-        );
-        const abort = () => {
-          finish(502);
-          upstream.destroy();
-        };
-        const finish = (status: number) => {
-          clearTimeout(timer);
-          active.delete(abort);
-          signal.removeEventListener("abort", abort);
-          resolve(status);
-        };
-        const timer = setTimeout(() => {
-          finish(504);
-          upstream.destroy();
-        }, timeoutMs);
-        active.add(abort);
-        signal.addEventListener("abort", abort, { once: true });
-        upstream.once("error", () => finish(502));
-        upstream.once("response", (incoming) => {
-          incoming.resume();
-          const status = incoming.statusCode;
-          finish(status === 200 || status === 404 ? status : 502);
-        });
-        upstream.end();
+  async function headResourceStatus(nodeId: string, path: string, signal: AbortSignal) {
+    const node = nodes.get(nodeId);
+    if (!node) return 404;
+    if (signal.aborted) return 502;
+    return new Promise<number>((resolve) => {
+      const upstream = requestNode(node, path, "HEAD", {});
+      const abort = () => {
+        finish(502);
+        upstream.destroy();
+      };
+      const finish = (status: number) => {
+        clearTimeout(timer);
+        active.delete(abort);
+        signal.removeEventListener("abort", abort);
+        resolve(status);
+      };
+      const timer = setTimeout(() => {
+        finish(504);
+        upstream.destroy();
+      }, timeoutMs);
+      active.add(abort);
+      signal.addEventListener("abort", abort, { once: true });
+      upstream.once("error", () => finish(502));
+      upstream.once("response", (incoming) => {
+        incoming.resume();
+        const status = incoming.statusCode;
+        finish(status === 200 || status === 404 ? status : 502);
       });
+      upstream.end();
+    });
+  }
+
+  return {
+    diffPageStatus(nodeId, diffId, signal) {
+      return headResourceStatus(nodeId, `/api/v1/diffs/${encodeURIComponent(diffId)}`, signal);
+    },
+    filePreviewStatus(nodeId, fileId, signal) {
+      return headResourceStatus(nodeId, `/api/v1/files/${encodeURIComponent(fileId)}`, signal);
     },
     route(request, response) {
       const url = requestUrl(request);
@@ -136,7 +140,8 @@ export function createNodeProxy(
       }
       const api = API_PATH.exec(pathname);
       const web = WEB_PATH.exec(pathname);
-      const match = api ?? web;
+      const file = FILE_PATH.exec(pathname);
+      const match = api ?? web ?? file;
       if (!match) return emptyApiRouter(request, response);
       const node = nodes.get(match[1]);
       if (!node) {

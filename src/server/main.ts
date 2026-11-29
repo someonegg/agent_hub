@@ -23,6 +23,7 @@ async function main(): Promise<void> {
   const server = proxy
     ? await startServer(config, proxy.route, () => {}, proxy, {
         diffPageStatus: proxy.diffPageStatus,
+        filePreviewStatus: proxy.filePreviewStatus,
       })
     : await startNode(config);
   const address = server.address();

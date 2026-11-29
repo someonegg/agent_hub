@@ -13,6 +13,7 @@ import { pipeline } from "node:stream";
 import { NODE_ID_PATTERN } from "../../shared/node-id.js";
 import { LOOPBACK_HOST, type ServerConfig } from "../config.js";
 import { DiffStore } from "../hosting/diff-store.js";
+import { FileStore } from "../hosting/file-store.js";
 import { hostingRoutes } from "../hosting/routes.js";
 import type { ApiRouterOptions } from "./api-router.js";
 import {
@@ -41,6 +42,7 @@ const CONTENT_TYPES: Record<string, string> = {
 
 type ServerOptions = ApiRouterOptions & {
   diffPageStatus?: (nodeId: string, diffId: string, signal: AbortSignal) => Promise<number>;
+  filePreviewStatus?: (nodeId: string, fileId: string, signal: AbortSignal) => Promise<number>;
 };
 
 function sendText(
@@ -99,6 +101,7 @@ export function createServer(
   const clientRoot = standalone ? "" : realpathSync(config.clientDirectory);
   const hosting = hostingRoutes(config.hostingDirectory, options);
   const diffs = config.hostingDirectory ? new DiffStore(config.hostingDirectory) : undefined;
+  const files = config.hostingDirectory ? new FileStore(config.hostingDirectory) : undefined;
   const clientRootPrefix = `${clientRoot}${sep}`;
   const requestListener: RequestListener = async (request, response) => {
     applySecurityHeaders(response, request);
@@ -127,15 +130,15 @@ export function createServer(
       const decodedPath = decodePath(nodePage ? (nodePage[2] ?? "/") : url.pathname);
       const sessionPage = /^\/sessions\/[A-Za-z0-9_-]{20,100}(?:\/uploads)?\/?$/.test(decodedPath);
       const diffPage = /^\/diffs\/([a-f0-9-]{36})$/.exec(decodedPath);
+      const fileViewPage = /^\/files\/([a-f0-9-]{36})\/view$/.exec(decodedPath);
+      const hostingPage = decodedPath === "/artifacts" || diffPage || fileViewPage;
+      const sessionAppPage = decodedPath === "/" || sessionPage;
       const appPage = hub
         ? url.pathname === "/" ||
           (!nodePage && decodedPath === "/index.html") ||
-          (nodePage &&
-            (decodedPath === "/" || sessionPage || decodedPath === "/artifacts" || diffPage))
-        : decodedPath === "/" ||
-          sessionPage ||
-          ((decodedPath === "/artifacts" || diffPage) && config.hostingDirectory);
-      if (diffPage) response.setHeader("Cache-Control", "private, no-store");
+          (nodePage && (sessionAppPage || hostingPage))
+        : sessionAppPage || (hostingPage && config.hostingDirectory);
+      if (diffPage || fileViewPage) response.setHeader("Cache-Control", "private, no-store");
       const relativePath = appPage
         ? "index.html"
         : (nodePage ? decodePath(url.pathname) : decodedPath).slice(1);
@@ -153,13 +156,23 @@ export function createServer(
         const index = await readFile(canonicalPath, "utf8");
         if (response.destroyed) return;
         let status = 200;
-        if (nodePage && diffPage) {
+        if (nodePage && (diffPage || fileViewPage)) {
           const controller = new AbortController();
           const abort = () => controller.abort();
           response.once("close", abort);
           try {
-            status =
-              (await options.diffPageStatus?.(nodePage[1], diffPage[1], controller.signal)) ?? 502;
+            if (diffPage) {
+              status =
+                (await options.diffPageStatus?.(nodePage[1], diffPage[1], controller.signal)) ??
+                502;
+            } else if (fileViewPage) {
+              status =
+                (await options.filePreviewStatus?.(
+                  nodePage[1],
+                  fileViewPage[1],
+                  controller.signal,
+                )) ?? 502;
+            }
           } finally {
             response.off("close", abort);
           }
@@ -174,7 +187,11 @@ export function createServer(
         );
         return;
       }
-      const pageStatus = diffPage && diffs && !(await diffs.exists(diffPage[1])) ? 404 : 200;
+      const pageStatus =
+        (diffPage && diffs && !(await diffs.exists(diffPage[1]))) ||
+        (fileViewPage && files && !(await files.previewExists(fileViewPage[1])))
+          ? 404
+          : 200;
       if (
         canonicalPath.startsWith(clientRootPrefix) &&
         (await serveFile(response, canonicalPath, headOnly, pageStatus, (error) =>

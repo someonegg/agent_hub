@@ -68,6 +68,10 @@ export const messages: Record<keyof typeof english, string> = {
 
   diff: "差異",
   diffNotFoundOrAlreadyCleanedUp: "差異不存在或已被清理。",
+  filePreview: "檔案",
+  loadingFile: "正在載入檔案…",
+  fileNotFoundOrAlreadyCleanedUp: "檔案不存在或已被清理。",
+  unableToLoadFile: "無法載入檔案。",
 
   disconnected: "已斷開",
   dismiss: "關閉提示",
@@ -75,11 +79,6 @@ export const messages: Record<keyof typeof english, string> = {
   dismissTerminalPreviewError: "關閉終端錯誤提示",
   dismissUploadError: "關閉上傳錯誤提示",
   down: "向下",
-  preparingFile: "正在準備檔案…",
-  saveFile: "儲存檔案",
-  saveFileHint: "點擊「儲存檔案」，然後選擇「儲存到檔案」或其他分享目標。",
-  fileSaveUnsupported: "目前環境無法儲存此檔案，請在 Safari 中開啟 Agent Hub 後下載。",
-  fileDownloadFailed: "檔案下載失敗，請重試。",
   download: "下載",
   dropFilesToUpload: "拖放檔案以上傳",
   permissionMode: "權限模式",

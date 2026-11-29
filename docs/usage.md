@@ -142,7 +142,7 @@ Stopping the client does not cancel a submitted operation, and lifecycle command
 (including `delete`) run without a confirmation prompt. See the
 [CLI reference](technical-reference.md#session-cli) for result and timeout contracts.
 
-## Publish pages and diffs
+## Publish pages, files, and diffs
 
 Start Hub with `--hosting` to view published resources. Publishing commands read
 local files on the Hub machine and work even while the server is stopped.
@@ -167,6 +167,22 @@ directory name; for worktrees, pass the original project to `--project`).
 Browse, copy links, or delete pages in **Pages** (`/artifacts`), or via
 `ahub-cli page list` / `page delete <id>`. See the
 [hosting reference](technical-reference.md#optional-hosting) for details.
+
+### Share a file
+
+Publish any regular file (such as `.zip`, `.pdf`, media, or short text documents):
+
+```sh
+ahub-cli file publish ./dist/release.zip --title "Release archive"
+ahub-cli file publish ./notes.md --title "Release notes"
+```
+
+Pass `--filename <name>` to override the download filename. Published files
+return a `/files/<uuid>/view` preview page with a download button: short UTF-8
+text files (`.md`, `.json`, `.txt`, etc. up to 1 MiB) render inline, and all
+other files show a fallback view with file details and download. Manage files
+with `ahub-cli file list` and `ahub-cli file delete <uuid>`. See the
+[hosted files reference](technical-reference.md#hosted-files) for details.
 
 ### Share a diff
 
@@ -196,7 +212,7 @@ for the full list.
 | ------------------------------- | -------------- | ---------------------------------------------------------------------- |
 | `--port <port>`                 | `4173`         | Listen port; `0` selects a free port                                   |
 | `--home-dir <path>`             | `~/.agent-hub` | Hub data root                                                          |
-| `--hosting`                     | Disabled       | Serve published pages and diffs                                        |
+| `--hosting`                     | Disabled       | Serve published pages, files, and diffs                                |
 | `--tmux-socket <path>`          | tmux default   | Use a custom tmux socket                                               |
 | `--trust-workspace-for-session` | Disabled       | Override Codex and agy workspace trust for each local Create or Resume |
 
