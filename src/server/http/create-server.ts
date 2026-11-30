@@ -11,6 +11,13 @@ import { extname, resolve, sep } from "node:path";
 import { pipeline } from "node:stream";
 
 import { NODE_ID_PATTERN } from "../../shared/node-id.js";
+import {
+  isWorkspaceEntryAlias,
+  parseNodeWorkspaceAlias,
+  parseUploadsPath,
+  parseWorkspacePath,
+  WORKSPACE_HOME,
+} from "../../shared/workspace-path.js";
 import { LOOPBACK_HOST, type ServerConfig } from "../config.js";
 import { DiffStore } from "../hosting/diff-store.js";
 import { FileStore } from "../hosting/file-store.js";
@@ -121,27 +128,40 @@ export function createServer(
         });
         return;
       }
-      const url = requestUrl(request);
-      const nodePage = hub && NODE_PAGE_PATH.exec(url.pathname);
-      if (nodePage && !hub.nodes.some(({ id }) => id === nodePage[1])) {
+      const { pathname, search } = requestUrl(request);
+      if (isWorkspaceEntryAlias(pathname)) {
+        response.writeHead(302, { Location: WORKSPACE_HOME + search });
+        response.end();
+        return;
+      }
+      const nodeAlias = hub ? parseNodeWorkspaceAlias(pathname) : null;
+      const workspace = parseWorkspacePath(pathname);
+      const nodePage = hub ? NODE_PAGE_PATH.exec(pathname) : null;
+      const node = nodeAlias ?? workspace?.node ?? nodePage?.[1];
+      if (hub && node && !hub.nodes.some(({ id }) => id === node)) {
         sendText(response, 404, "Not found", headOnly);
         return;
       }
-      const decodedPath = decodePath(nodePage ? (nodePage[2] ?? "/") : url.pathname);
-      const sessionPage = /^\/sessions\/[A-Za-z0-9_-]{20,100}(?:\/uploads)?\/?$/.test(decodedPath);
+      if (nodeAlias) {
+        response.writeHead(302, { Location: `${WORKSPACE_HOME}nodes/${nodeAlias}/${search}` });
+        response.end();
+        return;
+      }
+      const decodedPath = decodePath(nodePage ? (nodePage[2] ?? "/") : pathname);
       const diffPage = /^\/diffs\/([a-f0-9-]{36})$/.exec(decodedPath);
       const fileViewPage = /^\/files\/([a-f0-9-]{36})\/view$/.exec(decodedPath);
       const hostingPage = decodedPath === "/artifacts" || diffPage || fileViewPage;
-      const sessionAppPage = decodedPath === "/" || sessionPage;
-      const appPage = hub
-        ? url.pathname === "/" ||
-          (!nodePage && decodedPath === "/index.html") ||
-          (nodePage && (sessionAppPage || hostingPage))
-        : sessionAppPage || (hostingPage && config.hostingDirectory);
+      const workspacePage =
+        workspace &&
+        (hub ? workspace.node !== undefined || pathname === WORKSPACE_HOME : !workspace.node);
+      const uploads = parseUploadsPath(pathname);
+      const uploadsPage = uploads && (hub ? uploads.node !== undefined : !uploads.node);
+      const appPage =
+        workspacePage || uploadsPage || (hostingPage && (hub ? nodePage : config.hostingDirectory));
       if (diffPage || fileViewPage) response.setHeader("Cache-Control", "private, no-store");
       const relativePath = appPage
         ? "index.html"
-        : (nodePage ? decodePath(url.pathname) : decodedPath).slice(1);
+        : (nodePage ? decodePath(pathname) : decodedPath).slice(1);
       const requestedPath = resolve(clientRoot, relativePath);
       let canonicalPath: string;
       try {

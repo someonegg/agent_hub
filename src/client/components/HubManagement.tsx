@@ -8,7 +8,7 @@ import type { PermissionMode } from "../../shared/permission-mode";
 
 import { api } from "../api/client";
 import { t } from "../i18n";
-import { currentNode, nodePagePath } from "../node-path";
+import { currentNode, workspaceHome } from "../node-path";
 import { browserStorage } from "../state/browser-storage";
 import { usePreferences } from "../state/preferences";
 import { useHubOperation } from "../state/use-hub-operation";
@@ -331,7 +331,7 @@ function StandaloneManageSession({
   const controller = useHubOperation(session.id, (operation) => {
     if (operation.type === "delete") {
       if (onDeleted) onDeleted();
-      else window.location.assign(nodePagePath("/"));
+      else window.location.assign(workspaceHome());
     } else onChanged();
   });
   return (

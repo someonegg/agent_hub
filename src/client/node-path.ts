@@ -1,9 +1,22 @@
 import { NODE_ID_PATTERN } from "../shared/node-id";
+import { parseWorkspacePath, WORKSPACE_HOME } from "../shared/workspace-path";
 
 const NODE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(?=/|$)`);
 
 export function currentNode() {
-  return NODE_PATH.exec(window.location.pathname)?.[1];
+  return currentWorkspace()?.node ?? NODE_PATH.exec(window.location.pathname)?.[1];
+}
+
+export function currentWorkspace() {
+  return parseWorkspacePath(window.location.pathname);
+}
+
+export function workspaceHome(node = currentNode()) {
+  return node ? `${WORKSPACE_HOME}nodes/${node}/` : WORKSPACE_HOME;
+}
+
+export function sessionPath(sessionId: string) {
+  return `${workspaceHome()}sessions/${encodeURIComponent(sessionId)}`;
 }
 
 export function nodePagePath(path: string, node = currentNode()) {

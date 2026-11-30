@@ -332,7 +332,7 @@ it("shows takeover beside the status, preserves drafts, and navigates to the rep
   expect(screen.queryByText(/Connection unavailable/)).not.toBeInTheDocument();
   const link = screen.getByRole("link", { name: "Go to bound session" });
   expect(link.parentElement).toBe(status.parentElement);
-  expect(link).toHaveAttribute("href", "/sessions/replacement");
+  expect(link).toHaveAttribute("href", "/app/sessions/replacement");
   fireEvent.click(link);
   expect(onNavigate).toHaveBeenCalledWith("replacement");
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();

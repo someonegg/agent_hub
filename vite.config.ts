@@ -2,19 +2,37 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
 
+import {
+  isWorkspaceEntryAlias,
+  parseUploadsPath,
+  parseWorkspacePath,
+  WORKSPACE_HOME,
+} from "./src/shared/workspace-path.js";
+
 export default defineConfig({
   plugins: [
     react(),
     {
       name: "session-page-route",
       configureServer(server) {
-        server.middlewares.use((request, _response, next) => {
-          const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+        server.middlewares.use((request, response, next) => {
+          const { pathname, search } = new URL(request.url ?? "/", "http://localhost");
           if (
+            isWorkspaceEntryAlias(pathname) &&
+            (request.method === "GET" || request.method === "HEAD")
+          ) {
+            response.writeHead(302, { Location: WORKSPACE_HOME + search });
+            response.end();
+            return;
+          }
+          const workspace = parseWorkspacePath(pathname);
+          const uploads = parseUploadsPath(pathname);
+          if (
+            (uploads && !uploads.node) ||
             pathname === "/artifacts" ||
             /^\/diffs\/[a-f0-9-]{36}$/.test(pathname) ||
             /^\/files\/[a-f0-9-]{36}\/view$/.test(pathname) ||
-            /^\/sessions\/[A-Za-z0-9_-]{20,100}(?:\/uploads)?\/?$/.test(pathname)
+            (workspace && !workspace.node)
           ) {
             request.url = `/index.html${(request.url ?? "").slice(pathname.length)}`;
           }

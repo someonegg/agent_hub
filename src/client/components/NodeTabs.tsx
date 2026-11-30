@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { listNodes } from "../api/client";
 import { t } from "../i18n";
-import { currentNode, navigateNode, nodePagePath } from "../node-path";
+import { currentNode, navigateNode, workspaceHome } from "../node-path";
 import { InternalLink } from "./InternalLink";
 import { RequestError } from "./RequestError";
 
@@ -99,7 +99,10 @@ export function NodeTabs({
   }, [attempt]);
 
   useEffect(() => {
-    if (!node && nodes[0]) navigateNode(nodePagePath("/", nodes[0].id), "replace");
+    if (!node && nodes[0]) {
+      const { search, hash } = window.location;
+      navigateNode(workspaceHome(nodes[0].id) + search + hash, "replace");
+    }
   }, [node, nodes]);
 
   return (
@@ -122,7 +125,7 @@ export function NodeTabs({
           <div className="hub-node-labels" ref={labelsRef}>
             {nodes.map(({ id }) => {
               const active = id === node;
-              const href = active ? activeUrl : (recentPaths.get(id) ?? nodePagePath("/", id));
+              const href = active ? activeUrl : (recentPaths.get(id) ?? workspaceHome(id));
               return (
                 <InternalLink
                   key={id}

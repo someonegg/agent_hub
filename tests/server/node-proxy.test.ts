@@ -241,17 +241,49 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     expect(await (await fetch(url + "/api/nodes")).json()).toEqual({
       nodes: [{ id: "local" }, { id: "Remote" }, { id: "offline" }],
     });
-    for (const path of ["/", "/index.html", "/nodes/local/", `/nodes/Remote/sessions/${session}`]) {
+    for (const alias of ["/", "/index.html", "/app"]) {
+      const response = await fetch(url + alias + "?tag=a%2Fb", { redirect: "manual" });
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/app/?tag=a%2Fb");
+    }
+    for (const id of ["local", "Remote"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const response = await fetch(url + `/app/nodes/${id}?tag=a%2Fb`, {
+          method,
+          redirect: "manual",
+        });
+        expect(response.status).toBe(302);
+        expect(response.headers.get("location")).toBe(`/app/nodes/${id}/?tag=a%2Fb`);
+      }
+    }
+    for (const path of [
+      "/app/",
+      "/app/nodes/local/",
+      `/app/nodes/Remote/sessions/${session}`,
+      `/nodes/Remote/uploads/${session}`,
+    ]) {
       const response = await fetch(url + path);
       expect(response.status).toBe(200);
+      expect(response.url).toBe(url + path);
       expect(await response.text()).toContain("ahub-multi-node");
     }
     for (const path of [
       "/api/v1/capabilities",
       "/api/nodes/missing/v1/sessions",
       "/api/nodes/remote/v1/sessions",
-      "/nodes/remote/",
-      "/nodes/missing/",
+      "/app/nodes/remote",
+      "/app/nodes/remote/",
+      "/app/nodes/missing",
+      "/app/nodes/missing/",
+      "/nodes/local/",
+      `/nodes/Remote/sessions/${session}`,
+      `/nodes/Remote/sessions/${session}/uploads`,
+      `/app/nodes/Remote/sessions/${session}/uploads`,
+      `/nodes/missing/uploads/${session}`,
+      `/nodes/remote/uploads/${session}`,
+      `/uploads/${session}`,
+      `/app/sessions/${session}`,
+      `/app/sessions/${session}/uploads`,
     ])
       expect((await fetch(url + path)).status).toBe(404);
     expect((await fetch(url + "/api/nodes/offline/v1/sessions")).status).toBe(502);

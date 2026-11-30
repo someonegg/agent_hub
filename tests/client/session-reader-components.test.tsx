@@ -162,7 +162,7 @@ describe("session reader components", () => {
 
   it("keeps encoded HTTPS URLs and node-scoped artifact links clickable", () => {
     const pathname = window.location.pathname;
-    window.history.replaceState(null, "", "/nodes/remote/sessions/demo");
+    window.history.replaceState(null, "", "/app/nodes/remote/sessions/session-00000000000001");
     try {
       const web = `/web/${"a".repeat(32)}/`;
       const diff = "/diffs/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

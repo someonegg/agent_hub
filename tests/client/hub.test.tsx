@@ -65,7 +65,7 @@ describe("unified hub", () => {
   it.each([503, 400])(
     "keeps catalog errors visible with retry status matching HTTP %s",
     async (status) => {
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", "/app/");
       vi.mocked(api.sessions)
         .mockReset()
         .mockRejectedValueOnce(new ApiClientError(status, "request_failed", "Catalog unavailable"))
@@ -79,7 +79,7 @@ describe("unified hub", () => {
   );
 
   it("offers a home link below a missing session error without redirecting automatically", async () => {
-    window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+    window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
     vi.mocked(api.messages).mockRejectedValue(
       new ApiClientError(404, "session_not_found", "Session missing"),
     );
@@ -89,22 +89,22 @@ describe("unified hub", () => {
     const error = screen.getByRole("alert");
     expect(error).toHaveTextContent("Session not found");
     const link = screen.getByRole("link", { name: "Back to home" });
-    expect(link).toHaveAttribute("href", "/");
+    expect(link).toHaveAttribute("href", "/app/");
     expect(error.nextElementSibling).toBe(link);
-    expect(window.location.pathname).toBe(`/sessions/${SESSION_ID}`);
+    expect(window.location.pathname).toBe(`/app/sessions/${SESSION_ID}`);
     expect(screen.queryByRole("button", { name: "Retry opening session" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Retry session deletion/ })).toBeNull();
 
     fireEvent.click(link);
     await flush();
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe("/app/");
     expect(
       screen.getByRole("heading", { name: "Select a session from the sidebar" }),
     ).toBeInTheDocument();
   });
 
   it("keeps retry available for other session loading errors", async () => {
-    window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+    window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
     vi.mocked(api.messages).mockRejectedValueOnce(
       new ApiClientError(500, "internal_error", "Load failed"),
     );
@@ -175,14 +175,14 @@ describe("unified hub", () => {
       });
       if (dismiss) {
         expect(query).not.toHaveBeenCalled();
-        expect(window.location.pathname).toBe(`/sessions/${SESSION_ID}`);
+        expect(window.location.pathname).toBe(`/app/sessions/${SESSION_ID}`);
         expect(screen.getByRole("heading", { name: "Reader work" })).toBeInTheDocument();
       } else {
         expect(screen.getByRole("button", { name: /^reader.*1/ })).toHaveAttribute(
           "aria-expanded",
           "true",
         );
-        expect(window.location.pathname).toBe(`/sessions/${OTHER_SESSION_ID}`);
+        expect(window.location.pathname).toBe(`/app/sessions/${OTHER_SESSION_ID}`);
         expect(screen.getByRole("heading", { name: "Another trace" })).toBeInTheDocument();
       }
       expect(screen.queryByRole("link", { name: "Open session" })).toBeNull();
@@ -199,7 +199,7 @@ describe("unified hub", () => {
         ],
         projects: [...catalog.projects, { directory: "/destination" }],
       });
-    window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+    window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
     vi.mocked(api.messages).mockImplementation(async (id, query) =>
       query.wait
         ? new Promise(() => {})
@@ -225,7 +225,7 @@ describe("unified hub", () => {
     );
     fireEvent.click(screen.getByRole("link", { name: "Go to bound session" }));
     await flush();
-    expect(window.location.pathname).toBe(`/sessions/${OTHER_SESSION_ID}`);
+    expect(window.location.pathname).toBe(`/app/sessions/${OTHER_SESSION_ID}`);
     expect(screen.getByRole("button", { name: /^destination.*1/ })).toHaveAttribute(
       "aria-expanded",
       "true",
@@ -243,7 +243,7 @@ describe("unified hub", () => {
     expect(within(nav).getAllByRole("link")).toHaveLength(2);
     fireEvent.click(within(nav).getByRole("link", { name: /Reader work/ }));
     await flush();
-    expect(window.location.pathname).toBe(`/sessions/${SESSION_ID}`);
+    expect(window.location.pathname).toBe(`/app/sessions/${SESSION_ID}`);
     expect(screen.getByRole("heading", { name: "Reader work" })).toBeInTheDocument();
     expect(
       within(document.querySelector(".hub-topbar")!).getByRole("button", {
@@ -252,13 +252,13 @@ describe("unified hub", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Back to list/ }));
     await flush();
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe("/app/");
     expect(screen.getByRole("button", { name: "Show archived sessions" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     act(() => {
-      window.history.replaceState(null, "", `/sessions/${archiveId}`);
+      window.history.replaceState(null, "", `/app/sessions/${archiveId}`);
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     await flush();
@@ -302,7 +302,7 @@ describe("unified hub", () => {
 
 describe("hub link entry points", () => {
   it("preserves modified session clicks and navigates on primary click", async () => {
-    window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+    window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
     vi.mocked(api.sessions)
       .mockReset()
       .mockResolvedValueOnce({
@@ -317,14 +317,14 @@ describe("hub link entry points", () => {
     const other = screen.getByRole("link", { name: /Another trace/ });
     expect(fireEvent.click(other, { metaKey: true })).toBe(true);
     expect(fireEvent.click(other, { button: 2 })).toBe(true);
-    expect(window.location.pathname).toBe(`/sessions/${SESSION_ID}`);
+    expect(window.location.pathname).toBe(`/app/sessions/${SESSION_ID}`);
     fireEvent.click(other);
-    expect(window.location.pathname).toBe(`/sessions/${OTHER_SESSION_ID}`);
+    expect(window.location.pathname).toBe(`/app/sessions/${OTHER_SESSION_ID}`);
   });
 });
 
 it("feeds displayed session updatedAt back into sidebar ordering without refreshing the catalog", async () => {
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
   vi.mocked(api.sessions)
     .mockReset()
     .mockResolvedValueOnce({
@@ -347,10 +347,10 @@ it("feeds displayed session updatedAt back into sidebar ordering without refresh
     within(sidebar)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-  expect(order()).toEqual(["/sessions/other", `/sessions/${SESSION_ID}`]);
+  expect(order()).toEqual(["/app/sessions/other", `/app/sessions/${SESSION_ID}`]);
   fireEvent.click(within(sidebar).getByRole("link", { name: "Reader work" }));
   await flush();
-  expect(order()).toEqual([`/sessions/${SESSION_ID}`, "/sessions/other"]);
+  expect(order()).toEqual([`/app/sessions/${SESSION_ID}`, "/app/sessions/other"]);
   expect(
     within(sidebar)
       .getByRole("link", { name: /Reader work/ })
@@ -379,7 +379,7 @@ function multiAgentCatalog(): SessionListResponse {
   };
 }
 it("aggregates and filters merged projects, remembers the agent and keeps a direct-linked reader open", async () => {
-  window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+  window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
   vi.mocked(api.sessions)
     .mockReset()
     .mockResolvedValueOnce(multiAgentCatalog())
@@ -415,7 +415,7 @@ it("aggregates and filters merged projects, remembers the agent and keeps a dire
   ).toHaveValue("work");
 });
 it("ignores a removed agent filter and restores a valid stored filter", async () => {
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
   browserStorage.setItem("ahub.agent", "removed-source");
   vi.mocked(api.sessions)
     .mockReset()
@@ -436,7 +436,7 @@ it("ignores a removed agent filter and restores a valid stored filter", async ()
 });
 
 it("preselects the default creation agent and respects an explicit agent filter", async () => {
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
   const list = multiAgentCatalog();
   list.agents[2] = { nickname: "default", runtimeName: "Codex" };
   vi.mocked(api.sessions)
@@ -465,7 +465,7 @@ it.each(["succeeded", "rejected"] as const)(
   "discards a late creation %s result after switching Nodes",
   async (outcome) => {
     vi.spyOn(client, "listNodes").mockResolvedValue({ nodes: [{ id: "remote" }, { id: "local" }] });
-    window.history.replaceState(null, "", "/nodes/local/");
+    window.history.replaceState(null, "", "/app/nodes/local/");
     vi.mocked(api.sessions)
       .mockReset()
       .mockImplementation(async (query) =>
@@ -489,8 +489,8 @@ it.each(["succeeded", "rejected"] as const)(
     };
     openForm();
     fireEvent.click(screen.getByRole("button", { name: "Create session" }));
-    act(() => navigateNode("/nodes/remote/"));
-    act(() => navigateNode("/nodes/local/"));
+    act(() => navigateNode("/app/nodes/remote/"));
+    act(() => navigateNode("/app/nodes/local/"));
     await flush();
     expect(screen.queryByRole("dialog", { name: "New session" })).toBeNull();
     openForm();
@@ -517,7 +517,7 @@ it.each(["succeeded", "rejected"] as const)(
     expect(sessionStorage.getItem("ahub.operation.create.node.local")).toBeNull();
     expect(screen.getByRole("dialog", { name: "New session" })).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(window.location.pathname).toBe("/nodes/local/");
+    expect(window.location.pathname).toBe("/app/nodes/local/");
     create.mockResolvedValue({ ...result, status: "failed", error: "New submission failed" });
     fireEvent.click(screen.getByRole("button", { name: "Create session" }));
     await flush();
@@ -525,13 +525,14 @@ it.each(["succeeded", "rejected"] as const)(
   },
 );
 
-it("opens the first node and restores upload history after switching nodes", async () => {
+it("opens upload history in a new tab and restores the session after switching nodes", async () => {
   vi.spyOn(client, "listNodes").mockResolvedValue({ nodes: [{ id: "Remote" }, { id: "local" }] });
-  window.history.replaceState(null, "", "/");
-  vi.spyOn(api, "uploads").mockResolvedValue({ items: [] });
+  window.history.replaceState(null, "", "/app/?tag=a%2Fb&tag=c+d#latest");
   render(<App multi />);
   await flush();
-  expect(location.pathname).toBe("/nodes/Remote/");
+  expect(location.pathname + location.search + location.hash).toBe(
+    "/app/nodes/Remote/?tag=a%2Fb&tag=c+d#latest",
+  );
   const tabs = screen.getByRole("navigation", { name: "Nodes" });
   expect(within(tabs).getByRole("link", { name: "Remote" })).toHaveAttribute(
     "aria-current",
@@ -541,21 +542,23 @@ it("opens the first node and restores upload history after switching nodes", asy
   fireEvent.click(screen.getByRole("link", { name: /^Reader work/ }));
   await flush();
   fireEvent.click(screen.getByText("Session information"));
-  fireEvent.click(screen.getByRole("link", { name: "Upload history" }));
-  expect(location.pathname).toBe(`/nodes/Remote/sessions/${SESSION_ID}/uploads`);
+  const historyLink = screen.getByRole("link", { name: "Upload history" });
+  expect(historyLink).toHaveAttribute("href", `/nodes/Remote/uploads/${SESSION_ID}`);
+  expect(historyLink).toHaveAttribute("target", "_blank");
+  expect(location.pathname).toBe(`/app/nodes/Remote/sessions/${SESSION_ID}`);
   fireEvent.click(within(tabs).getByRole("link", { name: "local" }));
-  expect(location.pathname).toBe("/nodes/local/");
+  expect(location.pathname).toBe("/app/nodes/local/");
   fireEvent.click(within(tabs).getByRole("link", { name: "Remote" }));
-  expect(location.pathname).toBe(`/nodes/Remote/sessions/${SESSION_ID}/uploads`);
-  expect(screen.getByRole("heading", { name: "Upload history" })).toBeVisible();
+  expect(location.pathname).toBe(`/app/nodes/Remote/sessions/${SESSION_ID}`);
+  expect(screen.queryByRole("heading", { name: "Upload history" })).not.toBeInTheDocument();
 });
 
 it("restores a node's catalog and messages while syncing from their saved cursors", async () => {
   vi.spyOn(client, "listNodes").mockResolvedValue({ nodes: [{ id: "local" }, { id: "Remote" }] });
   const suffix = `/sessions/${SESSION_ID}`;
-  window.history.replaceState(null, "", `/nodes/local${suffix}`);
+  window.history.replaceState(null, "", `/app/nodes/local${suffix}`);
   const remoteList = { ...listBody, revision: "r".repeat(43) };
-  const isLocal = () => location.pathname.startsWith("/nodes/local/");
+  const isLocal = () => location.pathname.startsWith("/app/nodes/local/");
   const sessionRequests = vi
     .mocked(api.sessions)
     .mockReset()
@@ -587,7 +590,7 @@ it("restores a node's catalog and messages while syncing from their saved cursor
 
   sessionRequests.mockClear();
   messageRequests.mockClear();
-  act(() => navigateNode(`/nodes/Remote${suffix}`));
+  act(() => navigateNode(`/app/nodes/Remote${suffix}`));
   await flush();
   expect(screen.getByRole("heading", { name: "Remote trace" })).toBeInTheDocument();
   expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ after: undefined });
@@ -595,7 +598,7 @@ it("restores a node's catalog and messages while syncing from their saved cursor
 
   sessionRequests.mockClear();
   messageRequests.mockClear();
-  act(() => navigateNode(`/nodes/local${suffix}`));
+  act(() => navigateNode(`/app/nodes/local${suffix}`));
   expect(screen.getByRole("heading", { name: "Local trace" })).toBeInTheDocument();
   expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ after: listBody.revision });
   expect(messageRequests.mock.calls[0]?.[1]).toMatchObject({
@@ -606,7 +609,7 @@ it("restores a node's catalog and messages while syncing from their saved cursor
 });
 
 it("scrolls the message region to top only when clicking blank space in .hub-topbar", async () => {
-  window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+  window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
   const { container } = render(<App />);
   await flush();
 

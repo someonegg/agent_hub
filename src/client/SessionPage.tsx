@@ -8,7 +8,7 @@ import { ManageSession, OperationStatus, ResumeSession } from "./components/HubM
 import { InternalLink } from "./components/InternalLink";
 import { SessionReader } from "./components/SessionReader";
 import { t } from "./i18n";
-import { nodePagePath } from "./node-path";
+import { workspaceHome } from "./node-path";
 import type { SessionCache } from "./state/session-cache";
 import { useHubOperation } from "./state/use-hub-operation";
 import { useSessionReader } from "./state/use-session-reader";
@@ -139,7 +139,7 @@ export function SessionPage({
           />
           {reader.missing ? (
             <InternalLink
-              href={nodePagePath("/")}
+              href={workspaceHome()}
               onNavigate={onNavigate ? () => onNavigate(null) : undefined}
             >
               {t("backToHome")}

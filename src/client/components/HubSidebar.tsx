@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
 import { formatDate, t } from "../i18n";
-import { nodePagePath } from "../node-path";
+import { nodePagePath, sessionPath } from "../node-path";
 import { catalogGroups } from "../state/catalog-groups";
 import type { useHubNavigation } from "../state/use-hub-navigation";
 import type { useSessionList } from "../state/use-session-list";
@@ -174,7 +174,7 @@ export function HubSidebar({
                     return (
                       <li key={session.id}>
                         <InternalLink
-                          href={nodePagePath(`/sessions/${session.id}`)}
+                          href={sessionPath(session.id)}
                           aria-current={sessionId === session.id ? "page" : undefined}
                           title={session.title}
                           onNavigate={() => navigate(session.id)}

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { createServer } from "vite";
 import { expect, it } from "vitest";
 
-it("serves diff, session and artifact pages directly while preserving queries", async () => {
+it("serves diff, session, upload history and artifact pages directly while preserving queries", async () => {
   const server = await createServer({
     configFile: resolve("vite.config.ts"),
     server: { port: 0, strictPort: false, watch: null },
@@ -13,21 +13,34 @@ it("serves diff, session and artifact pages directly while preserving queries", 
     const address = server.httpServer!.address();
     if (!address || typeof address === "string") throw new Error("No address");
     const origin = `http://127.0.0.1:${address.port}`;
+    const sessionId = "12345678-1234-1234-1234-123456789abc";
+    const query = "?mode=preview&tag=a%2Fb&tag=c+d";
     for (const path of [
       "/diffs/12345678-1234-1234-1234-123456789abc",
       "/files/12345678-1234-1234-1234-123456789abc/view",
-      "/sessions/12345678-1234-1234-1234-123456789abc",
+      `/app/sessions/${sessionId}`,
+      `/uploads/${sessionId}`,
       "/artifacts",
-      "/",
+      "/app/",
     ]) {
-      const query = "?mode=preview&tag=a%2Fb&tag=c+d";
       const response = await fetch(origin + path + query);
       expect(response.status).toBe(200);
       expect(response.url).toBe(origin + path + query);
       expect(await response.text()).toContain("/src/client/main.tsx");
     }
-    expect((await fetch(origin + "/diffs/invalid")).status).toBe(404);
-    expect((await fetch(origin + "/files/invalid/view")).status).toBe(404);
+    for (const alias of ["/", "/index.html", "/app"]) {
+      const redirect = await fetch(origin + alias + "?mode=test", { redirect: "manual" });
+      expect(redirect.status).toBe(302);
+      expect(redirect.headers.get("location")).toBe("/app/?mode=test");
+    }
+    for (const path of [
+      `/sessions/${sessionId}`,
+      `/app/sessions/${sessionId}/uploads`,
+      "/diffs/invalid",
+      "/files/invalid/view",
+    ]) {
+      expect((await fetch(origin + path)).status).toBe(404);
+    }
   } finally {
     await server.close();
   }

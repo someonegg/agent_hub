@@ -9,7 +9,6 @@ import { api, ApiClientError } from "../api/client";
 import { copyText } from "../copy-text";
 import type { PlainMessageKey } from "../i18n";
 import { t } from "../i18n";
-import { downloadLinkProps } from "../ios-standalone";
 import { localPagePath, nodePagePath } from "../node-path";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 import { MarkdownContent } from "./MessageItem";
@@ -130,7 +129,7 @@ export function FilePreviewPage() {
   } else {
     const fileActions = (
       <div className="file-preview-actions">
-        <a className="file-preview-download" {...downloadLinkProps(downloadHref, entry.filename)}>
+        <a className="file-preview-download" href={downloadHref} download={entry.filename}>
           {t("download")}
         </a>
         <button type="button" className="file-preview-copy" onClick={() => void handleCopyLink()}>

@@ -23,6 +23,7 @@ limits, and exact runtime behavior.
 | Why does Normal or disconnected not authorize Resume?                  | [ADR-113](0113-separate-runtime-status-from-resume-permission.md)     |
 | Why share runtime evidence within a reader response?                   | [ADR-114](0114-share-runtime-observations-per-reader-response.md)     |
 | Why can a replaced excluded Codex file remain hidden?                  | [ADR-115](0115-retain-codex-path-exclusions.md)                       |
+| Why is the session workspace scoped to `/app/`?                        | [ADR-116](0116-scope-the-session-workspace-to-app.md)                 |
 
 ## Decision index
 
@@ -43,6 +44,7 @@ limits, and exact runtime behavior.
 | [ADR-113: Separate runtime status from resume permission](0113-separate-runtime-status-from-resume-permission.md)                 | accepted |
 | [ADR-114: Share runtime observations within each reader response](0114-share-runtime-observations-per-reader-response.md)         | accepted |
 | [ADR-115: Retain Codex path exclusions until disappearance](0115-retain-codex-path-exclusions.md)                                 | accepted |
+| [ADR-116: Scope the session workspace to /app/](0116-scope-the-session-workspace-to-app.md)                                       | accepted |
 
 ## Provenance and maintenance
 
@@ -58,7 +60,7 @@ commit-pinned source links, and their mapping to the current set. The old record
 are available in Git rather than duplicated in this directory. References to
 ADR-0001 through ADR-0026 always mean those frozen records, never the new set.
 
-- Use `ADR-116` next, with filename `0116-<slug>.md`; never reuse numbers.
+- Use `ADR-117` next, with filename `0117-<slug>.md`; never reuse numbers.
 - Record one independently changeable choice, including its boundary and accepted
   costs. Keep implementation detail in the technical reference.
 - Use `proposed` until acceptance is established. For a full replacement, mark the

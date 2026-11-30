@@ -19,18 +19,15 @@ machines from one Hub, see [Use multiple nodes](#use-multiple-nodes).
 
 ## Read conversations
 
-Choose a project and session in the sidebar. Messages load from the beginning as you scroll, then update
-automatically at the end. Toggle **Show archived sessions** in the sidebar to browse read-only archived sessions.
-You can bookmark a session URL.
-
-The latest loaded plan opens automatically. Use **Show** and **Hide** to control
-individual plans, including opening several at once.
+Messages load from the beginning as you scroll and update automatically at the
+end. Toggle **Show archived sessions** in the sidebar to browse read-only
+archived sessions.
 
 ## Create and manage sessions
 
-Click a project's **+**, or the global **+** to select an existing project directory.
-Choose **Other directory…** to enter the absolute path of an existing directory on the Hub server.
-Choose an [Agent](#multiple-agents) and optional launch settings:
+Use **+** to start a session (choose **Other directory…** to enter an existing
+absolute path on the Hub server) with an [Agent](#multiple-agents) and optional
+launch settings:
 
 - **Worktree:** start in a separate Git worktree for isolated changes.
 - **Permission mode:** **Default** uses native configuration; **Auto** uses native automatic approval; **YOLO** skips approval prompts and also disables the Codex sandbox.
@@ -57,28 +54,25 @@ See [tmux requirements](technical-reference.md#tmux-interaction) for details.
 
 ## Send prompts and files
 
-A green **Live** badge indicates a connected terminal. Send prompts from the
-message input. By default, **Shift+Enter** sends and **Enter** inserts a newline.
-Enable **Enter to send** in [Settings](#browser-settings) to reverse this.
+A green **Live** badge indicates a connected terminal. By default, **Shift+Enter**
+sends and **Enter** inserts a newline; enable **Enter to send** in
+[Settings](#browser-settings) to reverse this.
 
-Expand **Terminal** to inspect the CLI, and use **Interrupt** in the preview's
-top-right corner to stop the current operation.
+Expand **Terminal** to inspect the CLI or interrupt the current operation.
 **Working** and **Idle** reflect terminal output, not task completion.
 
 Sent prompts appear as **Pending** until conversation messages update; pure slash
-commands skip this preview. Failed sends retain your draft. Draft text and
-attachment selections survive session navigation but reset on page refresh.
+commands skip this preview. Draft text and attachment selections survive session
+navigation but reset on page refresh.
 
 If an agent switches sessions in the same terminal after `/clear`, `/resume`, or
-running a plan, open the top bar's **…** menu and click **Handoff** on the old
-session's connected page. When it shows **Superseded**, follow **Go to bound session**.
-Unsent drafts stay on the old page.
+running a plan, use **Handoff** from the old session's **…** menu; unsent drafts
+stay on the old page.
 
 ### File uploads
 
-Use the attachment button (**Take photo**, **Choose images**, **Choose files**),
-paste images, or drop files (multiple files supported; no folders; up to **20 MiB**
-each). You can preview or remove attachments before sending, with or without text.
+Attach files from the composer, by pasting images, or by dropping files (multiple
+files supported; no folders; up to **20 MiB** each).
 
 Open **Session information → Upload history** to preview, download, or delete
 uploaded files (including unsent uploads).
@@ -91,13 +85,10 @@ or [preview upload history](images/ahub-uploads.png).
 
 ## Browser settings
 
-Open **Settings** at the bottom of the sidebar to choose language, theme, the
-default Agent for new sessions, Worktree and permission mode defaults, and
-**Enter to send**. Changes save automatically in this browser. Permission mode
-defaults also apply to resume; launch dialogs allow overrides.
-
-The interface starts in English. Language changes take effect immediately
-and do not translate conversation or terminal content.
+**Settings** stores language, theme, default Agent, Worktree, permission mode,
+and **Enter to send** preferences in the current browser. Permission mode
+defaults also apply to resume. Language settings do not translate conversation
+or terminal content.
 
 ## Use the CLI
 
@@ -164,7 +155,7 @@ Hub, so publish only content you trust. Republish with the same project and name
 to update in place while keeping the URL (`--name` defaults to the source
 directory name; for worktrees, pass the original project to `--project`).
 
-Browse, copy links, or delete pages in **Pages** (`/artifacts`), or via
+Manage published pages in **Pages** (`/artifacts`), or via
 `ahub-cli page list` / `page delete <id>`. See the
 [hosting reference](technical-reference.md#optional-hosting) for details.
 
@@ -178,10 +169,10 @@ ahub-cli file publish ./notes.md --title "Release notes"
 ```
 
 Pass `--filename <name>` to override the download filename. Published files
-return a `/files/<uuid>/view` preview page with a download button: short UTF-8
-text files (`.md`, `.json`, `.txt`, etc. up to 1 MiB) render inline, and all
-other files show a fallback view with file details and download. Manage files
-with `ahub-cli file list` and `ahub-cli file delete <uuid>`. See the
+return a `/files/<uuid>/view` preview page: short UTF-8 text files (`.md`,
+`.json`, `.txt`, etc. up to 1 MiB) render inline, and all other files show a
+download page. Manage files with `ahub-cli file list` and
+`ahub-cli file delete <uuid>`. See the
 [hosted files reference](technical-reference.md#hosted-files) for details.
 
 ### Share a diff
@@ -231,10 +222,10 @@ agent-hub \
 ```
 
 Repeat or combine these options as needed. Explicit agents replace **all**
-defaults; the first is the default for creation.
-Use the sidebar Agent filter to narrow sessions. For web creation, an active Agent
-filter or valid default Agent preference takes priority over the first Agent.
-See [Agent routing](technical-reference.md#agent-identity-and-routing) for exact rules.
+defaults; the first is the default for creation. For web creation, an active
+sidebar Agent filter or default Agent preference takes priority over the first
+Agent. See [Agent routing](technical-reference.md#agent-identity-and-routing)
+for exact rules.
 
 Override an agent's executable with `--agent-command 'nickname=executable'`,
 for example `--agent-command 'work=/opt/bin/codex'`. See `agent-hub --help` for details.
@@ -294,10 +285,9 @@ agent-hub --node Mac=http://192.168.1.10:4174 --node Linux=http://192.168.1.11:4
 ```
 
 Add one `--node id=origin` per Node in display order. The Hub opens the first
-Node. Use the tabs at the top to switch Nodes. Run copied tmux commands on the
-selected Node. For `ahub-cli session`, `project`, or `agent` commands, pass a
-Node's origin with `--url` or `AGENT_HUB_URL` rather than the multi-node Hub
-address.
+Node. Run copied tmux commands on the selected Node. For `ahub-cli session`,
+`project`, or `agent` commands, pass a Node's origin with `--url` or
+`AGENT_HUB_URL` rather than the multi-node Hub address.
 
 Replace the example IPs with addresses the Hub can reach.
 For HTTPS, see
@@ -314,7 +304,6 @@ For HTTPS, see
 - **Create/resume status unclear:** inspect tmux and refresh the session list before
   retrying to avoid duplicates. Closing the page does not stop an operation;
   restarting the server loses its progress tracking.
-- **Camera unavailable:** use the file picker instead.
 - **Upload interrupted:** check that the session is connected and retry.
 
 For runtime and recovery details, see the [technical reference](technical-reference.md).

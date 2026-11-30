@@ -2,29 +2,23 @@ import { useTranslation } from "react-i18next";
 
 import { t } from "../i18n";
 import { nodePagePath } from "../node-path";
-import { InternalLink } from "./InternalLink";
 
-interface UploadHistoryLinkProps {
+export function UploadHistoryLink({
+  sessionId,
+  className,
+}: {
   sessionId: string;
   className?: string;
-  role?: "menuitem";
-  onNavigate?: () => void;
-}
-
-export function UploadHistoryLink({ sessionId, onNavigate, ...props }: UploadHistoryLinkProps) {
+}) {
   useTranslation();
-  const href = nodePagePath(`/sessions/${encodeURIComponent(sessionId)}/uploads`);
   return (
-    <InternalLink
-      {...props}
-      href={href}
-      onNavigate={() => {
-        window.history.pushState(null, "", href);
-        window.dispatchEvent(new PopStateEvent("popstate"));
-        onNavigate?.();
-      }}
+    <a
+      className={className}
+      href={nodePagePath(`/uploads/${encodeURIComponent(sessionId)}`)}
+      target="_blank"
+      rel="noopener noreferrer"
     >
       {t("uploadHistory")}
-    </InternalLink>
+    </a>
   );
 }

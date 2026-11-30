@@ -594,9 +594,8 @@ blocking service. Confirmed session deletion schedules cleanup; exit, archive,
 and unconfirmed deletion retain uploads.
 
 Attachment messages prepend absolute paths as Markdown list items, separated from
-optional text by a blank line; paths count toward message limits. Failed sends
-retain drafts; success clears unchanged drafts. Removing draft attachments retains
-stored files. See [Usage](usage.md#file-uploads).
+optional text by a blank line; paths count toward message limits. Removing draft
+attachments retains stored files. See [Usage](usage.md#file-uploads).
 
 ## Optional hosting
 
@@ -636,14 +635,14 @@ Serving reads disk metadata, so offline changes are visible. Responses use
 `private, no-store`; redirects preserve queries and root-relative assets are not
 rewritten. Pages execute trusted same-origin code with Hub authority, without the
 Hub UI's restrictive CSP; external resources require connectivity/provider permission.
-Session Markdown accepts canonical `/web/<id>/` links; copied URLs use browser origin.
+Session Markdown accepts canonical `/web/<id>/` links.
 
 ### Hosted files
 
 | Endpoint                           | Contract                                                                                                                   |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `GET` / `HEAD /files/:uuid`        | Stream `content` as forced download (`application/octet-stream`, `attachment`, `nosniff`, `sandbox` CSP)                   |
-| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page (inline preview or fallback file info card, with `/files/:uuid` download link); `404` when missing    |
+| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                   |
 | `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns file metadata and UTF-8 `content` (or `content: null` for fallback preview); `HEAD` checks file availability |
 
 Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
@@ -657,8 +656,7 @@ CLI output uses the preview page as `url` and `/files/<uuid>` as `downloadUrl`.
 At publish time, UTF-8 files up to 1 MiB without NUL bytes get inline `preview`
 by extension (`markdown`: `.md`/`.markdown`; `json`: `.json`; `text`: `.txt`,
 `.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`); all
-others use `preview: null` (metadata and download card). Responses use
-`private, no-store`, and session Markdown opens `/files/<uuid>/view` in a new tab.
+others use `preview: null`. Responses use `private, no-store`.
 
 ### Temporary diffs
 
@@ -668,11 +666,10 @@ creation time, URL). CLI list reads metadata; delete is idempotent and preserves
 the source. Diffs have no project/session association or HTTP list endpoint.
 Damaged metadata is diagnosed/treated as missing; other filesystem errors propagate.
 
-`/diffs/<uuid>` serves the HTML viewer with the Hub CSP. The viewer renders diff
-content as text and opens Markdown links in new tabs. `GET /api/v1/diffs/:uuid`
-returns metadata and `raw` as JSON. `HEAD` checks existence without reading the
-raw diff, and `DELETE` returns `204`. Missing diffs and disabled hosting return
-`404`. Responses use `private, no-store`.
+`/diffs/<uuid>` serves the HTML viewer with the Hub CSP and renders diff content
+as text. `GET /api/v1/diffs/:uuid` returns metadata and `raw` as JSON. `HEAD`
+checks existence without reading the raw diff, and `DELETE` returns `204`.
+Missing diffs and disabled hosting return `404`. Responses use `private, no-store`.
 The viewer supports Git unified diffs, renames, modes, binary markers, and C-quoted
 paths; unsupported/incomplete input warns and retains raw-text access.
 
@@ -688,23 +685,21 @@ Sorting uses best-effort `updatedAt`, retaining newer catalog/reader timestamps
 in memory. Projects follow their latest visible session; IDs break ties and
 invalid times sort last.
 
-The reader starts at `after=0`, loading up to 300 items per page on scroll.
-History and tail waiting share one request slot; unarchived sessions tail at EOF.
-Session changes, hiding, or unmount cancel reads; appends preserve reading position.
+The reader starts at `after=0`, loading up to 300 items per page. History and
+tail waiting share one request slot; unarchived sessions tail at EOF. Session
+changes, hiding, or unmount cancel reads.
 
 Management polls one second after query completion. Hidden pages pause reads
 while submitted writes continue. Creation tracking ends when the dialog closes.
 Retrying a failed submission with the same parameters in the open dialog reuses
 the request ID. Other operations recover stored IDs after reload. Terminal
-results and `404` clear recovery markers. Nonretryable query errors need manual
-retry.
+results and `404` clear recovery markers.
 
 ### Interface localization
 
 `ahub.preferences.v1.language` selects `en` (default), `zh-CN`, or `zh-TW` (Taiwan).
-Invalid/missing values use English. Changes apply immediately across tabs without
-resetting operations, drafts, or conversations. Dates use device time zone;
-documentation captures use UTC. Locale affects presentation only; API values,
+Invalid/missing values use English. Language changes do not reset operations,
+drafts, or conversations. Locale affects presentation only; API values,
 identities, native diagnostics, conversation/terminal text, paths, and commands
 remain unchanged.
 
@@ -725,34 +720,32 @@ query, fragment, or path beyond the root.
 
 ### Hub routes
 
-| Hub route                                     | Behavior                                                                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `GET /api/nodes`                              | Lists Node IDs in configuration order.                                                                  |
-| `/api/nodes/<id>/v1/…`                        | Proxies `/api/v1/…` on the Node, including terminal WebSocket upgrades.                                 |
-| `/nodes/<id>/web/…`                           | Proxies `/web/…` on the Node and rewrites `/web/` redirects under the Node prefix.                      |
-| `/nodes/<id>/files/<uuid>`                    | Proxies `/files/<uuid>` on the Node, streaming forced downloads with the Node's sandbox CSP intact.     |
-| `GET` or `HEAD /nodes/<id>/files/<uuid>/view` | Checks `HEAD /api/v1/files/<uuid>` on the Node and uses the resulting status for the Hub preview route. |
-| `GET` or `HEAD /nodes/<id>/diffs/<uuid>`      | Checks `HEAD /api/v1/diffs/<uuid>` on the Node and uses the resulting status for the Hub viewer route.  |
-| `/nodes/<id>/…`                               | Scopes the session list, session deep links, upload history, and Pages to the Node.                     |
+| Hub route                         | Behavior                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/nodes`                  | Lists Node IDs in configuration order.                                           |
+| `/api/nodes/<id>/v1/…`            | Proxies `/api/v1/…`, including terminal WebSocket upgrades.                      |
+| `/app/nodes/<id>/…`               | Serves the Node workspace (catalog and session reader).                          |
+| `/nodes/<id>/web/…`               | Proxies `/web/…` and rewrites `/web/` redirects under `/nodes/<id>`.             |
+| `/nodes/<id>/files/<uuid>`        | Proxies `/files/<uuid>` downloads with the Node's sandbox CSP intact.            |
+| `/nodes/<id>/files/<uuid>/view`   | Serves the preview page; status mirrors `HEAD /api/v1/files/<uuid>` on the Node. |
+| `/nodes/<id>/diffs/<uuid>`        | Serves the diff viewer; status mirrors `HEAD /api/v1/diffs/<uuid>` on the Node.  |
+| `/nodes/<id>/uploads/<sessionId>` | Serves the Node's upload history for a session.                                  |
+| `/nodes/<id>/artifacts`           | Serves the Node's published Pages list.                                          |
 
-The Hub root opens the first configured Node. Tabs restore each Node’s last
-session list, session, or upload history URL during the current page load.
-Drafts and staged attachments survive in-app Node changes within the loaded tab.
-Operation IDs, tab-local navigation state, and the default Agent are scoped per
-Node. Other browser preferences (language, theme, worktree, permission mode, and
-Enter to send) are shared.
+The Hub root opens the first configured Node. Tabs restore each Node's last
+workspace URL, drafts, and staged attachments during the current page load.
+Operation IDs, tab-local navigation, and the default Agent are scoped per Node;
+other browser preferences are shared.
 
-The Hub streams HTTP bodies and WebSocket traffic. Unknown Nodes return `404`.
-Upstream connection failures return `502` and timeouts return `504`. The
-35-second response-header deadline starts after the Hub forwards the request
-body, allowing the Node's 25-second long poll. Uploads and response streams
-have a separate 35-second inactivity limit. Downstream disconnects cancel
-upstream requests. The Hub never retries writes.
+The Hub streams HTTP bodies and WebSocket traffic without retrying writes.
+Unknown Nodes return `404`, upstream connection failures `502`, and timeouts
+`504`. A 35-second response-header deadline starts after forwarding the request
+body (allowing the 25-second long poll), with a separate 35-second stream
+inactivity limit; downstream disconnects cancel upstream requests.
 
-For proxied API and hosted requests other than `GET` and `HEAD`, and for
-WebSocket upgrades, a supplied `Origin` must match the incoming socket protocol
-and `Host`. The Hub sends the configured Node's `Host` upstream and strips
-`Origin`.
+Non-`GET`/`HEAD` proxied requests and WebSocket upgrades require any supplied
+`Origin` to match the incoming protocol and `Host`. The Hub sends the Node's
+`Host` upstream and strips `Origin`.
 
 ### TLS
 

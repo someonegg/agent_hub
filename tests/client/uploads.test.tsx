@@ -38,7 +38,7 @@ function Draft() {
     </>
   );
 }
-it("preserves failed deletion, supports inline retry, and removes the matching draft in StrictMode", async () => {
+it("preserves failed deletion, supports inline retry, and keeps the matching draft in StrictMode", async () => {
   vi.spyOn(api, "uploads").mockResolvedValue({ items: [item] });
   const remove = vi
     .spyOn(api, "deleteUpload")
@@ -48,7 +48,7 @@ it("preserves failed deletion, supports inline retry, and removes the matching d
     <StrictMode>
       <SessionDraftProvider>
         <Draft />
-        <UploadsPage sessionId={item.sessionId} onBack={() => {}} />
+        <UploadsPage sessionId={item.sessionId} />
       </SessionDraftProvider>
     </StrictMode>,
   );
@@ -72,7 +72,7 @@ it("preserves failed deletion, supports inline retry, and removes the matching d
   expect(remove.mock.calls[0]![2].aborted).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
   await screen.findByText("No uploads yet.");
-  expect(screen.getByTestId("draft-count")).toHaveTextContent("0");
+  expect(screen.getByTestId("draft-count")).toHaveTextContent("1");
 });
 it("retries initial errors, loads the full history, and aborts requests on unmount", async () => {
   const list = vi
@@ -81,7 +81,7 @@ it("retries initial errors, loads the full history, and aborts requests on unmou
     .mockResolvedValue({
       items: [item, { ...item, id: "file-2", filename: "other.txt", type: "text/plain" }],
     });
-  const view = render(<UploadsPage sessionId={item.sessionId} onBack={() => {}} />);
+  const view = render(<UploadsPage sessionId={item.sessionId} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("Session not found");
   fireEvent.click(screen.getByText("Retry"));
   await screen.findByText(item.filename);
@@ -101,7 +101,7 @@ it("shows the same unavailable label for BMP without requesting a thumbnail and 
   vi.spyOn(api, "uploads").mockResolvedValue({
     items: [{ ...item, filename: "photo.bmp", type: "image/bmp" }],
   });
-  render(<UploadsPage sessionId={item.sessionId} onBack={() => {}} />);
+  render(<UploadsPage sessionId={item.sessionId} />);
   await screen.findByText("photo.bmp");
   expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();

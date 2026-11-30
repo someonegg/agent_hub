@@ -232,7 +232,6 @@ export const messages: Record<keyof typeof english, string> = {
   workingDirectory: "工作目录 ·",
 
   backToList: "返回列表",
-  backToSession: "← 返回会话",
 
   filesChanged_other: "{{count, number}} 个文件变更",
   projectSessions: "{{project}}，{{count, number}} 个会话",

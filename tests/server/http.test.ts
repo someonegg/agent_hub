@@ -100,6 +100,7 @@ async function rawStatus(base: string, headers: Record<string, string>): Promise
       {
         host: url.hostname,
         port: url.port,
+        path: "/app/",
         headers: { Connection: "close", ...headers },
       },
       (response) => {
@@ -118,7 +119,7 @@ async function secureStatus(
 ): Promise<number> {
   return await new Promise<number>((resolve, reject) => {
     const outgoing = secureRequest(
-      base,
+      new URL("/app/", base),
       {
         ca: TEST_CA,
         cert: client?.certificate,
@@ -186,7 +187,12 @@ describe("secure HTTP foundation", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/manifest+json; charset=utf-8");
     const manifest = await response.json();
-    expect(manifest).toMatchObject({ id: "/", start_url: "/", scope: "/", display: "standalone" });
+    expect(manifest).toMatchObject({
+      id: "/",
+      start_url: "/app/",
+      scope: "/app/",
+      display: "standalone",
+    });
     const assets = [
       ["/favicon.svg", "image/svg+xml"],
       ["/favicon.ico", "image/vnd.microsoft.icon"],
@@ -224,14 +230,34 @@ describe("secure HTTP foundation", () => {
 
   it("serves the unified hub with restrictive headers and no CORS", async () => {
     const base = await start();
-    const response = await fetch(`${base}/sessions/abcdefghijklmnopqrstuvwx`);
+    const sessionId = "abcdefghijklmnopqrstuvwx";
+    const query = "?tag=a%2Fb&tag=c+d";
+    for (const alias of ["/", "/index.html", "/app"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const redirect = await fetch(base + alias + query, { method, redirect: "manual" });
+        expect(redirect.status).toBe(302);
+        expect(redirect.headers.get("location")).toBe("/app/" + query);
+      }
+    }
+    for (const path of [
+      `/sessions/${sessionId}`,
+      `/sessions/${sessionId}/uploads`,
+      `/app/sessions/${sessionId}/uploads`,
+      `/app/sessions/${sessionId}/uploads/`,
+      `/nodes/local/uploads/${sessionId}`,
+      "/app/nodes/local",
+      "/app/nodes/local/",
+    ]) {
+      expect((await fetch(base + path)).status).toBe(404);
+    }
+    const response = await fetch(`${base}/app/sessions/${sessionId}`);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("trace notebook");
-    for (const suffix of ["/uploads", "/uploads/"]) {
-      const uploadsPage = await fetch(`${base}/sessions/abcdefghijklmnopqrstuvwx${suffix}`);
-      expect(uploadsPage.status).toBe(200);
-      expect(await uploadsPage.text()).toContain("trace notebook");
-    }
+    const uploadsUrl = `${base}/uploads/${sessionId}`;
+    const uploadsPage = await fetch(uploadsUrl);
+    expect(uploadsPage.url).toBe(uploadsUrl);
+    expect(uploadsPage.status).toBe(200);
+    expect(await uploadsPage.text()).toContain("trace notebook");
     const contentSecurityPolicy = response.headers.get("content-security-policy");
     expect(contentSecurityPolicy).toContain("default-src 'self'");
     expect(contentSecurityPolicy).toContain("font-src 'self' data:");

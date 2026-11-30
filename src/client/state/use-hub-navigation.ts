@@ -2,7 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { SessionListResponse } from "../../shared/api-contract";
 
-import { currentNode, localPagePath, navigateNode, nodePagePath } from "../node-path";
+import {
+  currentNode,
+  currentWorkspace,
+  navigateNode,
+  sessionPath,
+  workspaceHome,
+} from "../node-path";
 import { browserStorage } from "./browser-storage";
 import { projectForSession } from "./catalog-groups";
 
@@ -32,10 +38,7 @@ function saveNavigation(navigation: NavigationState, node: string | null) {
 }
 export function useHubNavigation(list: SessionListResponse | null) {
   const node = currentNode() ?? null;
-  const [uploadsOpen, setUploadsOpen] = useState(() =>
-    /\/uploads\/?$/.test(window.location.pathname),
-  );
-  const [sessionId, setSessionId] = useState(() => sessionIdFromPath(localPagePath()));
+  const [sessionId, setSessionId] = useState(() => currentWorkspace()?.sessionId ?? null);
   const [navigation, setNavigation] = useState(readNavigation);
   const navigationRef = useRef(navigation);
   const scrollSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -43,23 +46,22 @@ export function useHubNavigation(list: SessionListResponse | null) {
   const sidebar = useRef<HTMLElement>(null);
   const projectNav = useRef<HTMLElement>(null);
   const navigate = (id: string | null) => {
-    const path = nodePagePath(id === null ? "/" : `/sessions/${id}`);
+    const path = id === null ? workspaceHome() : sessionPath(id);
     if (window.location.pathname !== path) navigateNode(path);
     else window.scrollTo(0, 0);
-    setUploadsOpen(false);
     setSessionId(id);
-    if (id === null) {
+    if (id === null && sessionId !== null) {
       const target = sidebar.current?.querySelector<HTMLAnchorElement>(
-        `a[href="${nodePagePath(`/sessions/${sessionId}`)}"]`,
+        `a[href="${sessionPath(sessionId)}"]`,
       );
       requestAnimationFrame(() => target?.focus({ preventScroll: true }));
     }
   };
   useEffect(() => {
     const pop = () => {
-      if ((currentNode() ?? null) !== node) return;
-      setSessionId(sessionIdFromPath(localPagePath()));
-      setUploadsOpen(/\/uploads\/?$/.test(window.location.pathname));
+      const workspace = currentWorkspace();
+      if ((workspace?.node ?? null) !== node) return;
+      setSessionId(workspace?.sessionId ?? null);
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -132,7 +134,6 @@ export function useHubNavigation(list: SessionListResponse | null) {
   };
   return {
     sessionId,
-    uploadsOpen,
     navigation,
     setIncludeArchived,
     toggleProject,
@@ -142,9 +143,4 @@ export function useHubNavigation(list: SessionListResponse | null) {
     navigate,
     selectedProject,
   };
-}
-
-function sessionIdFromPath(pathname: string): string | null {
-  const match = /^\/sessions\/([A-Za-z0-9_-]{20,100})(?:\/uploads)?\/?$/.exec(pathname);
-  return match?.[1] ?? null;
 }
