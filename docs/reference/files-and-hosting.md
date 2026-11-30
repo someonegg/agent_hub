@@ -14,7 +14,8 @@ Upload returns `201` with `path`, `id`, `sessionId`, `filename`, `size`, `type`,
 and `uploadedAt`; unique paths prevent overwrites. Oversize is `413`, storage
 failure `500`. Mutations reject cross-origin requests. Content/deletion are
 session-scoped; non-preview types (including HTML/SVG) download. Originals use
-`nosniff`, sandbox CSP, and `no-store`.
+`nosniff` and sandbox CSP. Inline image previews use `private, max-age=86400`;
+downloads use `no-store`.
 
 PNG/JPEG/GIF/WebP/AVIF thumbnails are static, auto-oriented WebP images up to
 360 × 280 without enlargement (40-million-pixel input limit), cached with
@@ -22,6 +23,8 @@ PNG/JPEG/GIF/WebP/AVIF thumbnails are static, auto-oriented WebP images up to
 in the background without delaying or failing uploads (and on demand for older
 uploads; unavailable or decode failures return `404`). History loads thumbnails
 lazily and never falls back to downloading originals automatically.
+Previously cached originals and thumbnails may remain accessible by URL until
+their browser cache entries expire, even after server-side deletion.
 
 Storage is `<home-dir>/uploads/<Hub session ID>/` with absolute content paths and
 atomic metadata replacement. HTTP/storage validate Hub IDs, UUID-v4 attachment IDs,
