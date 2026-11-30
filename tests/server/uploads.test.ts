@@ -638,7 +638,9 @@ it("generates small thumbnails after upload and serves cached WebP without chang
   const bytes = Buffer.from(await thumbnail.arrayBuffer());
   expect(await sharp(bytes).metadata()).toMatchObject({ width: 360, height: 270, format: "webp" });
   expect(bytes.length).toBeLessThan(original.length);
-  expect(Buffer.from(await (await fetch(url + "/content")).arrayBuffer())).toEqual(original);
+  const content = await fetch(url + "/content");
+  expect(content.headers.get("cache-control")).toBe(thumbnail.headers.get("cache-control"));
+  expect(Buffer.from(await content.arrayBuffer())).toEqual(original);
   expect(await readFile(thumbnailPath)).toEqual(bytes);
   await store.delete(attachment.sessionId, attachment.id);
   expect(await readdir(join(attachment.path, ".."))).toEqual([]);
@@ -771,8 +773,8 @@ it("skips BMP thumbnail generation while preserving inline originals and downloa
   expect(content.headers.get("content-type")).toBe("image/bmp");
   expect(Buffer.from(await content.arrayBuffer())).toEqual(bmp);
   expect((await fetch(url + "/thumbnail")).status).toBe(404);
-  expect((await fetch(url + "/content?download=1")).headers.get("content-disposition")).toMatch(
-    /^attachment/,
-  );
+  const download = await fetch(url + "/content?download=1");
+  expect(download.headers.get("content-disposition")).toMatch(/^attachment/);
+  expect(download.headers.get("cache-control")).toBe("no-store");
   expect(await readdir(join(attachment.path, ".."))).toHaveLength(2);
 });

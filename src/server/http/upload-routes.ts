@@ -14,6 +14,7 @@ import { isOpaqueId } from "./session-path.js";
 
 const SESSION_UPLOAD_PATH =
   /^\/api\/v1\/sessions\/([^/]+)\/uploads(?:\/([^/]+)(\/(?:content|thumbnail))?)?$/;
+const UPLOAD_PREVIEW_CACHE_CONTROL = "private, max-age=86400";
 
 async function* uploadChunks(request: IncomingMessage): AsyncIterable<Uint8Array> {
   let size = 0;
@@ -93,7 +94,7 @@ export function createUploadRoutes(
         if (!data) throw new RequestBodyError(404, "not_found", "Thumbnail unavailable");
         response.setHeader("Content-Type", "image/webp");
         response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("Cache-Control", "private, max-age=86400");
+        response.setHeader("Cache-Control", UPLOAD_PREVIEW_CACHE_CONTROL);
         response.end(data);
       } else {
         const content = await (async () => {
@@ -113,7 +114,7 @@ export function createUploadRoutes(
         response.setHeader("Content-Type", preview ? attachment.type : "application/octet-stream");
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Cache-Control", preview ? UPLOAD_PREVIEW_CACHE_CONTROL : "no-store");
         response.setHeader(
           "Content-Disposition",
           `${preview ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(attachment.filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
