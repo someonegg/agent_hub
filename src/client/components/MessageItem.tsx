@@ -77,7 +77,7 @@ const MARKDOWN_COMPONENTS = {
     if (href) {
       const targetHref = /^\/(?:web|diffs|files)\//.test(href) ? nodePagePath(href) : href;
       return (
-        <a href={targetHref} target="_blank" rel="noreferrer noopener">
+        <a href={targetHref} target="_blank" rel="noreferrer">
           {children}
         </a>
       );

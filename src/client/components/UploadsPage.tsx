@@ -14,7 +14,6 @@ import { formatDate, formatNumber, t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
 import { nodeApiPath } from "../node-path";
 import { RequestError } from "./RequestError";
-import { UploadDownload } from "./UploadDownload";
 
 export function UploadsPage({ sessionId }: { sessionId: string }) {
   const { i18n } = useTranslation();
@@ -143,7 +142,9 @@ function UploadEntry({ item, onDeleted }: { item: UploadAttachment; onDeleted: (
       ) : null}
       {broken ? <p>{t("previewUnavailableDownloadTheFileBelow")}</p> : null}
       <div className="upload-actions">
-        <UploadDownload item={item} href={`${contentUrl}?download=1`} />
+        <a href={`${contentUrl}?download=1`} download={item.filename}>
+          {t("download")}
+        </a>
         {!confirming ? (
           <button type="button" onClick={() => setConfirming(true)}>
             {t("delete")}

@@ -89,10 +89,7 @@ describe("session reader components", () => {
     expect(document.querySelector("script")).toBeNull();
     expect(document.querySelector("img")).toBeNull();
     expect(screen.getByText("[Image omitted: remote]")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "good" })).toHaveAttribute(
-      "rel",
-      "noreferrer noopener",
-    );
+    expect(screen.getByRole("link", { name: "good" })).toHaveAttribute("rel", "noreferrer");
     expect(screen.queryByRole("link", { name: "bad" })).toBeNull();
     expect(safeUrlTransform("data:text/html,boom")).toBe("");
     expect(safeUrlTransform("file:///tmp/secret")).toBe("");
@@ -188,7 +185,7 @@ describe("session reader components", () => {
         const link = screen.getByRole("link", { name });
         expect(link).toHaveAttribute("href", href);
         expect(link).toHaveAttribute("target", "_blank");
-        expect(link).toHaveAttribute("rel", "noreferrer noopener");
+        expect(link).toHaveAttribute("rel", "noreferrer");
       }
     } finally {
       window.history.replaceState(null, "", pathname);
