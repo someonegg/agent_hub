@@ -90,6 +90,13 @@ try {
   await listenServer(server, 0, config.host);
   servers.push(server);
   const origin = `http://127.0.0.1:${server.address().port}`;
+  const multi = createServer({
+    ...config,
+    mode: { kind: "hub", nodes: [{ id: "demo", url: new URL(origin) }] },
+  });
+  await listenServer(multi, 0, config.host);
+  servers.push(multi);
+  const multiOrigin = `http://127.0.0.1:${multi.address().port}`;
   const cookieProxy = createProxy((incoming, outgoing) => {
     if (!incoming.headers.cookie?.includes("hub-test=allowed")) {
       outgoing.writeHead(401);
@@ -182,6 +189,26 @@ try {
       }
       await route.fulfill({ response, json: data });
     });
+    const history = await context.newPage();
+    for (const [origin, pagePrefix, apiPrefix] of [
+      [settings.origin, "", "/api/v1"],
+      [settings.multiOrigin, "/nodes/demo", "/api/nodes/demo/v1"],
+    ]) {
+      const url = origin + pagePrefix + "/uploads/" + docsSession.id;
+      await history.route(
+        origin + apiPrefix + "/sessions/" + docsSession.id + "/uploads",
+        (route) => route.fulfill({ json: { items: [] } }),
+      );
+      for (const open of [() => history.goto(url), () => history.reload()]) {
+        if ((await open()).status() !== 200 || history.url() !== url)
+          throw new Error("Upload history direct navigation or reload failed: " + url);
+        await history
+          .getByRole("heading", { name: label("Upload history"), exact: true })
+          .waitFor();
+        await history.getByText(label("No uploads yet."), { exact: true }).waitFor();
+      }
+    }
+    await history.close();
     await verifyAssets(context, settings.origin, settings.url);
     const review = await context.newPage();
     await review.goto(settings.origin + settings.diffUrl);
@@ -227,8 +254,10 @@ try {
     await review.getByRole("link", { name: label("greeting.ts"), exact: true }).click();
     if (!review.url().endsWith("#file-0")) throw new Error("Tree file navigation failed");
     const hub = await context.newPage();
-    await hub.goto(settings.origin + "/");
+    await hub.goto(settings.origin + "/index.html?tag=a%2Fb&tag=c+d#latest");
     const originalUrl = hub.url();
+    if (originalUrl !== settings.origin + "/app/?tag=a%2Fb&tag=c+d#latest")
+      throw new Error("Workspace redirect lost the query or fragment");
     const [demo] = await Promise.all([
       context.waitForEvent("page"),
       hub.getByRole("link", { name: label("Published pages"), exact: true }).click(),
@@ -290,10 +319,17 @@ try {
           : snapshot,
       });
     });
-    await demo.goto(settings.origin + "/sessions/" + docsSession.id);
+    const sessionUrl = settings.origin + "/app/sessions/" + docsSession.id + "?view=reader#latest";
+    await demo.goto(sessionUrl);
+    await demo.getByRole("link", { name: label("Published page"), exact: true }).waitFor();
+    await demo.reload();
+    if (demo.url() !== sessionUrl) throw new Error("Reload changed the session URL");
     const link = demo.getByRole("link", { name: label("Published page") });
     await link.waitFor();
-    if ((await link.getAttribute("href")) !== settings.url)
+    if (
+      (await link.getAttribute("href")) !== settings.url ||
+      (await link.getAttribute("target")) !== "_blank"
+    )
       throw new Error("Markdown link was filtered");
     const diffLink = demo.getByRole("link", { name: label("Review diff"), exact: true });
     if (
@@ -351,6 +387,7 @@ try {
   const code = join(directory, "browser.js");
   const settings = {
     origin,
+    multiOrigin,
     diffUrl: diff.url,
     secureDiffUrl: secureDiff.url,
     diffScreenshot: diffScreenshot,
@@ -371,7 +408,7 @@ try {
   const result = await cli("run-code", "--filename", code);
   if (/### Error/.test(result.stdout)) throw new Error(result.stdout);
   console.log(
-    "Hosting browser checks passed: desktop/mobile management, Markdown, resources, cookie proxy and mTLS",
+    "Hosting browser checks passed: desktop/mobile management, Markdown, upload history, resources, cookie proxy and mTLS",
   );
 } finally {
   await cli("close").catch(() => {});

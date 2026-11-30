@@ -233,7 +233,6 @@ export const messages = {
   workingDirectory: "Working Directory ·",
 
   backToList: "Back to list",
-  backToSession: "← Back to session",
 
   filesChanged_other: "{{count, number}} files changed",
   projectSessions: "{{project}}, {{count, number}} sessions",

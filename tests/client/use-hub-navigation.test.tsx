@@ -10,7 +10,7 @@ import { listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fixtures";
 
 beforeEach(() => {
   sessionStorage.clear();
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 
@@ -56,7 +56,7 @@ it("debounces sidebar scroll saves and flushes pending positions when hidden or 
 });
 
 it("expands a directly opened session once its catalog arrives, and allows manual collapse", () => {
-  window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+  window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
   const { result, rerender } = renderHook(
     ({ list }: { list: SessionListResponse | null }) => useHubNavigation(list),
     { initialProps: { list: null as SessionListResponse | null } },
@@ -110,7 +110,7 @@ it("reopens the destination project on browser history navigation", () => {
   act(() => result.current.navigate(null));
   expect(result.current.navigation.expanded).toEqual([]);
   act(() => {
-    window.history.replaceState(null, "", `/sessions/${SESSION_ID}`);
+    window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   expect(result.current.navigation.expanded).toEqual(["/project/reader"]);

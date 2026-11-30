@@ -269,6 +269,18 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
     mode: { kind: "node" },
   });
 
+  for (const path of [
+    "/",
+    "/index.html",
+    "/app",
+    "/app/",
+    "/app/nodes/n1/",
+    "/uploads/abcdefghijklmnopqrstuvwx",
+    "/nodes/n1/uploads/abcdefghijklmnopqrstuvwx",
+  ]) {
+    expect((await fetch(nodeOrigin + path, { redirect: "manual" })).status).toBe(404);
+  }
+
   const hubMode = { kind: "hub" as const, nodes: [{ id: "n1", url: new URL(nodeOrigin) }] };
   const proxy = createNodeProxy(hubMode);
   cleanupAfterEach(() => proxy.close());

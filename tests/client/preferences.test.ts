@@ -20,20 +20,20 @@ it.each(["unavailable", "write-failure"])(
     };
     const { result } = renderHook(usePreferences);
     const check = () => {
-      act(() => navigateNode("/nodes/local/"));
+      act(() => navigateNode("/app/nodes/local/"));
       act(() =>
         updatePreferences({ language: "zh-TW", theme: "warm", defaultAgent: "local-agent" }),
       );
-      act(() => navigateNode("/nodes/remote/"));
+      act(() => navigateNode("/app/nodes/remote/"));
       expect(result.current).toMatchObject({ language: "zh-TW", theme: "warm", defaultAgent: "" });
       act(() => updatePreferences({ defaultAgent: "remote-agent" }));
-      act(() => navigateNode("/nodes/local/"));
+      act(() => navigateNode("/app/nodes/local/"));
       expect(result.current).toMatchObject({
         language: "zh-TW",
         theme: "warm",
         defaultAgent: "local-agent",
       });
-      act(() => navigateNode("/nodes/remote/"));
+      act(() => navigateNode("/app/nodes/remote/"));
       expect(result.current.defaultAgent).toBe("remote-agent");
     };
     try {
@@ -43,7 +43,7 @@ it.each(["unavailable", "write-failure"])(
       });
     } finally {
       act(() => updatePreferences({ defaultAgent: "" }));
-      act(() => navigateNode("/nodes/local/"));
+      act(() => navigateNode("/app/nodes/local/"));
       act(() => updatePreferences({ defaultAgent: "", language: "en", theme: "mist" }));
       localStorage.clear();
       act(() => navigateNode("/"));

@@ -110,7 +110,6 @@ export const namespaceKeys = {
   interaction: [
     "allSuccessfulUploadsAreRetainedIncludingFilesRemovedFromDrafts",
     "attachFiles",
-    "backToSession",
     "capturingTerminalPane",
     "chooseFiles",
     "chooseImages",

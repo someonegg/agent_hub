@@ -10,7 +10,7 @@ const SAMPLE_ID = "11111111-2222-4333-8444-555555555555";
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
 });
 
 describe("hosted file links and preview page", () => {
@@ -20,7 +20,7 @@ describe("hosted file links and preview page", () => {
     expect(safeUrlTransform(`/files/${SAMPLE_ID}/other`)).toBe("");
     expect(safeUrlTransform("/files/not-a-uuid")).toBe("");
 
-    window.history.replaceState(null, "", "/nodes/n1/sessions/session-1");
+    window.history.replaceState(null, "", "/app/nodes/n1/sessions/session-00000000000001");
     render(
       <MessageItem
         item={{
@@ -150,9 +150,9 @@ describe("hosted file links and preview page", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
-  it("uses standalone download handling on the preview page while keeping preview links standard", async () => {
+  it("uses native downloads and keeps preview links standard in iOS standalone mode", async () => {
     vi.stubGlobal("navigator", { userAgent: "iPhone", standalone: true });
-    window.history.replaceState(null, "", "/nodes/n1/sessions/session-1");
+    window.history.replaceState(null, "", "/app/nodes/n1/sessions/session-00000000000001");
     const { unmount } = render(
       <MessageItem
         item={{
@@ -197,6 +197,6 @@ describe("hosted file links and preview page", () => {
     );
     const download = screen.getByRole("link", { name: "Download" });
     expect(download).toHaveAttribute("href", `/nodes/n1/files/${SAMPLE_ID}`);
-    expect(download).not.toHaveAttribute("download");
+    expect(download).toHaveAttribute("download", "notes.md");
   });
 });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
+import { parseUploadsPath } from "../shared/workspace-path";
+
 import { ArtifactsPage } from "./components/ArtifactsPage";
 import { DiffPage } from "./components/DiffPage";
 import { FilePreviewPage } from "./components/FilePreviewPage";
@@ -11,7 +13,7 @@ import { isBlankRegionClick, scrollToEdge } from "./components/scroll-position";
 import { SidebarToggle } from "./components/SidebarToggle";
 import { UploadsPage } from "./components/UploadsPage";
 import { t } from "./i18n";
-import { currentNode, localPagePath, subscribeNode } from "./node-path";
+import { currentNode, currentWorkspace, localPagePath, subscribeNode } from "./node-path";
 import { SessionPage } from "./SessionPage";
 import { browserStorage } from "./state/browser-storage";
 import { SessionCache, SessionMessageCache } from "./state/session-cache";
@@ -27,9 +29,8 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
   useEffect(() => {
     if (!multi) return;
     const remember = () => {
-      const active = currentNode();
-      const path = localPagePath();
-      if (active && (path === "/" || path.startsWith("/sessions/"))) {
+      const active = currentWorkspace()?.node;
+      if (active) {
         const { pathname, search, hash } = window.location;
         recentPaths.current.set(active, pathname + search + hash);
       }
@@ -37,6 +38,15 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
     remember();
     return subscribeNode(remember);
   }, [multi]);
+  const uploads = parseUploadsPath(window.location.pathname);
+  if (uploads) {
+    return (
+      <UploadsPage
+        key={`${uploads.node ?? ""}:${uploads.sessionId}`}
+        sessionId={uploads.sessionId}
+      />
+    );
+  }
   const path = localPagePath();
   if (path.startsWith("/diffs/")) return <DiffPage />;
   if (/^\/files\/[^/]+\/view$/.test(path)) return <FilePreviewPage />;
@@ -178,28 +188,18 @@ function SessionHub({ cache }: { cache: SessionCache }) {
         </div>
         {sessionId ? <div className="hub-topbar-status" ref={setTopbarStatusTarget} /> : null}
         {sessionId ? (
-          <>
-            {hub.uploadsOpen ? (
-              <UploadsPage
-                key={sessionId}
-                sessionId={sessionId}
-                onBack={() => navigate(sessionId)}
-              />
-            ) : (
-              <SessionPage
-                cache={cache}
-                key={sessionId}
-                sessionId={sessionId}
-                agents={agents}
-                topbarActionsTarget={topbarActionsTarget}
-                topbarStatusTarget={topbarStatusTarget}
-                onNavigate={navigate}
-                onMessageScrollChange={handleMessageScrollChange}
-                onCatalogChanged={catalog.refresh}
-                onUpdatedAt={catalog.reportUpdatedAt}
-              />
-            )}
-          </>
+          <SessionPage
+            cache={cache}
+            key={sessionId}
+            sessionId={sessionId}
+            agents={agents}
+            topbarActionsTarget={topbarActionsTarget}
+            topbarStatusTarget={topbarStatusTarget}
+            onNavigate={navigate}
+            onMessageScrollChange={handleMessageScrollChange}
+            onCatalogChanged={catalog.refresh}
+            onUpdatedAt={catalog.reportUpdatedAt}
+          />
         ) : (
           <section className="hub-welcome">
             <p className="eyebrow">{t("projectHub")}</p>

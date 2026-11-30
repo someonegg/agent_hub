@@ -43,17 +43,20 @@ async function record(
   }, language);
   const demo = await context.newPage();
   // Serve the real client in Hub mode even when recording against Vite.
-  await context.route(/^https?:\/\/[^/]+\/(?:nodes\/mac\/sessions\/[^/]+)?$/, async (route) => {
-    if (!route.request().isNavigationRequest()) return route.fallback();
-    const response = await route.fetch({ url: new URL("/", origin).href });
-    const html = await response.text();
-    return route.fulfill({
-      response,
-      body: html.includes('name="ahub-multi-node"')
-        ? html
-        : html.replace("</head>", '<meta name="ahub-multi-node"></head>'),
-    });
-  });
+  await context.route(
+    /^https?:\/\/[^/]+\/app\/(?:nodes\/mac\/sessions\/[^/]+)?$/,
+    async (route) => {
+      if (!route.request().isNavigationRequest()) return route.fallback();
+      const response = await route.fetch({ url: new URL("/app/", origin).href });
+      const html = await response.text();
+      return route.fulfill({
+        response,
+        body: html.includes('name="ahub-multi-node"')
+          ? html
+          : html.replace("</head>", '<meta name="ahub-multi-node"></head>'),
+      });
+    },
+  );
   demo.setDefaultTimeout(10000);
   const errors = [];
   demo.on("pageerror", (error) => errors.push(error.message));
@@ -64,7 +67,7 @@ async function record(
   const macProject = "/projects/atlas-dashboard";
   const linuxProject = "/srv/projects/relay-service";
   const newSessionId = "docs-demo-intro-session-000001";
-  const newSessionPath = `/nodes/mac/sessions/${newSessionId}`;
+  const newSessionPath = `/app/nodes/mac/sessions/${newSessionId}`;
   const linuxTitle = label("Review relay deployment");
   const linuxReply = label("The relay is ready for a staging deployment.");
   const resumableSession = {
@@ -240,7 +243,7 @@ async function record(
     });
   };
   try {
-    await demo.goto(origin);
+    await demo.goto(new URL("/app/", origin).href);
     const nodeTab = (id) =>
       demo.locator(".hub-node-tabs").getByRole("link", { name: id, exact: true });
     const project = (directory) => demo.locator(`.hub-project[data-project="${directory}"]`);
@@ -254,20 +257,20 @@ async function record(
       if (visible.length !== 1 || visible[0] !== directory)
         throw new Error(`Unexpected project list on ${id}: ${visible.join(", ")}`);
     };
-    await checkNode("mac", "/nodes/mac/", macProject);
+    await checkNode("mac", "/app/nodes/mac/", macProject);
     await capture(1300);
     await nodeTab("linux").click();
-    await checkNode("linux", "/nodes/linux/", linuxProject);
+    await checkNode("linux", "/app/nodes/linux/", linuxProject);
     const linuxSessionLink = project(linuxProject).getByRole("link", { name: linuxTitle });
     const linuxProjectToggle = project(linuxProject).locator("button[aria-expanded]");
     if ((await linuxProjectToggle.getAttribute("aria-expanded")) === "false")
       await linuxProjectToggle.click();
     await linuxSessionLink.click();
-    await checkNode("linux", `/nodes/linux/sessions/${linuxSession.id}`, linuxProject);
+    await checkNode("linux", `/app/nodes/linux/sessions/${linuxSession.id}`, linuxProject);
     await demo.getByText(linuxReply, { exact: true }).waitFor();
     await capture(2100);
     await nodeTab("mac").click();
-    await checkNode("mac", "/nodes/mac/", macProject);
+    await checkNode("mac", "/app/nodes/mac/", macProject);
     await capture(1000);
     const createTrigger = demo
       .getByRole("button", { name: label("New session"), exact: true })

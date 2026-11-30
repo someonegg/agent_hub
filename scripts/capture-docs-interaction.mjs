@@ -13,7 +13,12 @@ import {
   mockDocsTerminal,
 } from "./docs-fixtures.mjs";
 
-const { origin, output, language } = docsOptions("docs/images/ahub-session-interaction.png");
+const {
+  origin: inputOrigin,
+  output,
+  language,
+} = docsOptions("docs/images/ahub-session-interaction.png");
+const origin = new URL(inputOrigin).origin;
 const directory = await mkdtemp(join(tmpdir(), "ahub-interaction-"));
 const browserSession = `interaction-${language}-${Date.now()}`;
 
@@ -39,10 +44,14 @@ async function capture(
       deviceScaleFactor: 1,
       colorScheme: "light",
     });
-  await context.addInitScript((value) => {
-    if (!localStorage.getItem("ahub.preferences.v1"))
-      localStorage.setItem("ahub.preferences.v1", JSON.stringify({ language: value }));
-  }, language);
+  await context.addInitScript(
+    ({ language, origin }) => {
+      if (location.origin !== origin) return;
+      if (!localStorage.getItem("ahub.preferences.v1"))
+        localStorage.setItem("ahub.preferences.v1", JSON.stringify({ language }));
+    },
+    { language, origin },
+  );
   const demo = await context.newPage();
   const previewToggle = demo.getByRole("button", { name: label("Terminal"), exact: true });
   const composerToggle = demo.getByRole("button", { name: label("Message Input"), exact: true });
@@ -638,14 +647,14 @@ async function capture(
     const previewWasExpanded = (await previewToggle.getAttribute("aria-expanded")) === "true";
     await composer.fill("Draft survives switching sessions");
     await demo.evaluate(() => {
-      history.pushState(null, "", "/sessions/docs-demo-session-keyboard");
+      history.pushState(null, "", "/app/sessions/docs-demo-session-keyboard");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     await openComposer();
     await demo.getByRole("textbox", { name: label("Message to agent") }).waitFor();
     if (await composer.inputValue()) throw new Error("Draft leaked into another session");
     await demo.evaluate((id) => {
-      history.pushState(null, "", `/sessions/${id}`);
+      history.pushState(null, "", `/app/sessions/${id}`);
       window.dispatchEvent(new PopStateEvent("popstate"));
     }, session.id);
     await demo.waitForFunction(
@@ -672,9 +681,9 @@ async function capture(
     await image.evaluate((element) => element.decode());
   }
 
-  async function verifyUnavailableUploadPreviews() {
+  async function verifyUnavailableUploadPreviews(history) {
     // Finish the current history thumbnail before measuring reload requests.
-    await demo
+    await history
       .getByRole("img", { name: historyAttachment.filename, exact: true })
       .evaluate((image) => image.decode());
     const original = { ...historyAttachment };
@@ -686,21 +695,23 @@ async function capture(
         Object.assign(historyAttachment, { type, filename });
         thumbnailMissing = missing;
         const requestsBefore = thumbnailRequests;
-        await demo.reload();
-        await demo.getByText(label("Preview unavailable"), { exact: true }).waitFor();
-        if (await demo.locator(".upload-preview img").count())
+        await history.reload();
+        await history.getByText(label("Preview unavailable"), { exact: true }).waitFor();
+        if (await history.locator(".upload-preview img").count())
           throw new Error(`${type} loaded an image instead of the unavailable label`);
         if (thumbnailRequests - requestsBefore !== requests)
           throw new Error(`${type} made unexpected thumbnail requests`);
-        await demo.getByRole("button", { name: label(`Expand ${filename}`), exact: true }).click();
-        const image = demo.getByRole("img", { name: filename, exact: true });
+        await history
+          .getByRole("button", { name: label(`Expand ${filename}`), exact: true })
+          .click();
+        const image = history.getByRole("img", { name: filename, exact: true });
         await image.evaluate((element) => element.decode());
         if (!(await image.getAttribute("src")).endsWith("/content"))
           throw new Error(`${type} did not expand the original`);
-        await demo
+        await history
           .getByRole("button", { name: label(`Collapse ${filename}`), exact: true })
           .click();
-        await demo.getByText(label("Preview unavailable"), { exact: true }).waitFor();
+        await history.getByText(label("Preview unavailable"), { exact: true }).waitFor();
         if (thumbnailRequests - requestsBefore !== requests)
           throw new Error(`${type} retried its unavailable thumbnail on collapse`);
       }
@@ -716,85 +727,77 @@ async function capture(
     await stageAttachment();
     const info = demo.locator(".session-information");
     if ((await info.getAttribute("open")) === null) await info.locator("summary").click();
+    await info.getByText(interaction.attachCommand, { exact: true }).waitFor();
+    await settle();
     if (await info.evaluate((element) => element.scrollWidth > element.clientWidth))
       throw new Error("Session information horizontal overflow");
-    await info.getByRole("link", { name: label("Upload history"), exact: true }).click();
-    await demo.getByRole("heading", { name: label("Upload history"), exact: true }).waitFor();
-    const historyImage = demo.getByRole("img", { name: label("dashboard.png"), exact: true });
+    const messageScroll = demo.locator(".message-scroll");
+    const historyLink = info.getByRole("link", { name: label("Upload history"), exact: true });
+    await messageScroll.evaluate((element) => element.scrollTo({ top: 120, behavior: "instant" }));
+    // Activate the focused link without Playwright scrolling it into view.
+    await historyLink.evaluate((link) => link.focus({ preventScroll: true }));
+    const messagePosition = await messageScroll.evaluate((element) => element.scrollTop);
+    if (!messagePosition) throw new Error("Could not set a message scroll position");
+    const sessionUrl = demo.url();
+    const [history] = await Promise.all([demo.waitForEvent("popup"), demo.keyboard.press("Enter")]);
+    history.on("pageerror", (error) => errors.push(error.message));
+    await history.setViewportSize(demo.viewportSize());
+    await history.getByRole("heading", { name: label("Upload history"), exact: true }).waitFor();
+    const historyUrl = origin + "/uploads/" + session.id;
+    if (history.url() !== historyUrl || (await history.locator(".hub-with-header").count()))
+      throw new Error("Upload history did not open as a standalone page");
+    const historyImage = history.getByRole("img", { name: label("dashboard.png"), exact: true });
     await historyImage.evaluate((element) => element.decode());
     if (!(await historyImage.getAttribute("src")).endsWith("/thumbnail"))
       throw new Error("History did not load the thumbnail");
-    await demo.getByRole("button", { name: label("Expand dashboard.png"), exact: true }).click();
+    await history.getByRole("button", { name: label("Expand dashboard.png"), exact: true }).click();
     await historyImage.evaluate((element) => element.decode());
     if (!(await historyImage.getAttribute("src")).endsWith("/content"))
       throw new Error("Expansion did not load the original");
-    await demo
+    await history
       .getByRole("button", { name: label("Collapse dashboard.png"), exact: true })
       .waitFor();
-    if (await demo.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+    if (await history.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw new Error("Upload history horizontal overflow");
-    if (demo.viewportSize().width > 600) {
-      await demo.screenshot({
+    if (history.viewportSize().width > 600) {
+      await history.getByRole("main").screenshot({
         path: output.replace(/[^/]+$/, "ahub-uploads.png"),
         animations: "disabled",
       });
     }
-    await demo.evaluate(() => {
-      window.restoreDownloadNavigator = Object.fromEntries(
-        ["userAgent", "standalone", "share", "canShare"].map((key) => [
-          key,
-          Object.getOwnPropertyDescriptor(navigator, key),
-        ]),
+    await history
+      .getByRole("button", { name: label("Collapse dashboard.png"), exact: true })
+      .click();
+    const downloadLink = history.getByRole("link", { name: label("Download"), exact: true });
+    if ((await downloadLink.getAttribute("download")) !== "dashboard.png")
+      throw new Error("History download did not use the native download link");
+    const [download] = await Promise.all([history.waitForEvent("download"), downloadLink.click()]);
+    if (history.url() !== historyUrl || download.suggestedFilename() !== "dashboard.png")
+      throw new Error("Download navigated away or used the wrong filename");
+    await verifyUnavailableUploadPreviews(history);
+    await history.reload();
+    await history.getByRole("button", { name: label("Delete"), exact: true }).click();
+    await history.getByRole("button", { name: label("Cancel"), exact: true }).click();
+    await history.getByRole("button", { name: label("Delete"), exact: true }).click();
+    await history.getByRole("button", { name: label("Confirm delete"), exact: true }).click();
+    await history.getByRole("alert").waitFor();
+    await history.getByRole("button", { name: label("Confirm delete"), exact: true }).click();
+    await history.getByText(label("No uploads yet."), { exact: true }).waitFor();
+    await history.close();
+    if (demo.url() !== sessionUrl) throw new Error("Upload history changed the session URL");
+    const restoredPosition = await messageScroll.evaluate((element) => element.scrollTop);
+    if (restoredPosition !== messagePosition)
+      throw new Error(
+        `Upload history moved the session messages from ${messagePosition} to ${restoredPosition}`,
       );
-      Object.defineProperties(navigator, {
-        userAgent: { configurable: true, value: "iPhone" },
-        standalone: { configurable: true, value: true },
-        canShare: { configurable: true, value: () => true },
-        share: {
-          configurable: true,
-          value: async ({ files }) => {
-            if (files[0].name !== "dashboard.png" || files[0].type !== "image/png")
-              throw new Error("Incorrect shared file metadata");
-            window.sharedDownloadFile = true;
-          },
-        },
-      });
-    });
-    // Re-render with standalone detection, then exercise both explicit user gestures.
-    await demo.getByRole("button", { name: label("Collapse dashboard.png"), exact: true }).click();
-    const historyUrl = demo.url();
-    await demo.getByRole("button", { name: label("Download"), exact: true }).click();
-    await demo.getByRole("button", { name: label("Save file"), exact: true }).click();
-    await demo.getByRole("button", { name: label("Download"), exact: true }).waitFor();
-    if (demo.url() !== historyUrl || !(await demo.evaluate(() => window.sharedDownloadFile)))
-      throw new Error("Standalone download navigated away or failed to share");
-    await demo.evaluate(() => {
-      for (const [key, descriptor] of Object.entries(window.restoreDownloadNavigator)) {
-        if (descriptor) Object.defineProperty(navigator, key, descriptor);
-        else delete navigator[key];
-      }
-      delete window.restoreDownloadNavigator;
-      delete window.sharedDownloadFile;
-    });
-    await demo.goBack();
-    await composer.waitFor();
     if ((await composer.inputValue()) !== "Keep this draft while browsing uploads")
-      throw new Error("History lost draft text");
-    await demo.getByRole("button", { name: label("Remove dashboard.png"), exact: true }).waitFor();
-    await demo.goForward();
-    await demo.getByRole("heading", { name: label("Upload history"), exact: true }).waitFor();
-    await verifyUnavailableUploadPreviews();
-    await demo.reload();
-    await demo.getByRole("button", { name: label("Delete"), exact: true }).click();
-    await demo.getByRole("button", { name: label("Cancel"), exact: true }).click();
-    await demo.getByRole("button", { name: label("Delete"), exact: true }).click();
-    await demo.getByRole("button", { name: label("Confirm delete"), exact: true }).click();
-    await demo.getByRole("alert").waitFor();
-    await demo.getByRole("button", { name: label("Confirm delete"), exact: true }).click();
-    await demo.getByText(label("No uploads yet."), { exact: true }).waitFor();
-    await demo.getByRole("link", { name: label("← Back to session"), exact: true }).click();
-    await openComposer();
-    await composer.waitFor();
+      throw new Error("Upload history changed the draft text");
+    const stagedAttachment = demo.getByRole("button", {
+      name: label("Remove dashboard.png"),
+      exact: true,
+    });
+    await stagedAttachment.waitFor();
+    await stagedAttachment.click();
     historyDeleted = false;
     await prepareDesktopPreview();
   }
@@ -832,7 +835,7 @@ async function capture(
     await demo.goto(origin);
     if (!(await demo.locator(".hub-sidebar").isVisible()))
       throw new Error("Desktop collapse hid the mobile catalog");
-    await demo.goto(`${origin}/sessions/${session.id}`);
+    await demo.goto(`${origin}/app/sessions/${session.id}`);
     await demo.setViewportSize({ width: 1440, height: 1500 });
     await sidebarToggle.click();
   }
@@ -863,7 +866,7 @@ async function capture(
 
   await mockDocsTerminal(context, timestamp);
   try {
-    await demo.goto(`${origin}/sessions/${session.id}`);
+    await demo.goto(`${origin}/app/sessions/${session.id}`);
     await prepareDesktopPreview();
     await demo.locator(".session-information summary").click();
     const nativeId = demo.locator(".session-source-id code");
@@ -1124,7 +1127,7 @@ async function capture(
     await demo.waitForFunction((value) => document.documentElement.lang === value, language);
     await otherTab.close();
     // Verify exit, native deletion, and confirmation phases in the session view.
-    await demo.goto(origin + "/sessions/" + session.id);
+    await demo.goto(origin + "/app/sessions/" + session.id);
     let deletePhase = "sending_exit";
     const deletion = () => ({
       operationId: "docs-delete-exit",

@@ -12,13 +12,11 @@ import {
 import { api } from "../api/client";
 import { formatDate, formatNumber, t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
-import { nodeApiPath, nodePagePath } from "../node-path";
-import { useSessionDraft } from "../state/session-drafts";
-import { InternalLink } from "./InternalLink";
+import { nodeApiPath } from "../node-path";
 import { RequestError } from "./RequestError";
 import { UploadDownload } from "./UploadDownload";
 
-export function UploadsPage({ sessionId, onBack }: { sessionId: string; onBack: () => void }) {
+export function UploadsPage({ sessionId }: { sessionId: string }) {
   const { i18n } = useTranslation();
   useEffect(() => {
     document.title = t("uploadHistoryAhub");
@@ -27,7 +25,6 @@ export function UploadsPage({ sessionId, onBack }: { sessionId: string; onBack: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
-  const { removeAttachment } = useSessionDraft(sessionId);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -48,13 +45,7 @@ export function UploadsPage({ sessionId, onBack }: { sessionId: string; onBack: 
     return () => controller.abort();
   }, [sessionId, retry]);
   return (
-    <section className="uploads-page">
-      <InternalLink
-        href={nodePagePath(`/sessions/${encodeURIComponent(sessionId)}`)}
-        onNavigate={onBack}
-      >
-        {t("backToSession")}
-      </InternalLink>
+    <main className="uploads-page">
       <h1>{t("uploadHistory")}</h1>
       <p>{t("allSuccessfulUploadsAreRetainedIncludingFilesRemovedFromDrafts")}</p>
       {items.map((item) => (
@@ -63,7 +54,6 @@ export function UploadsPage({ sessionId, onBack }: { sessionId: string; onBack: 
           item={item}
           onDeleted={() => {
             setItems((current) => current.filter((entry) => entry.id !== item.id));
-            removeAttachment(item.id);
           }}
         />
       ))}
@@ -79,7 +69,7 @@ export function UploadsPage({ sessionId, onBack }: { sessionId: string; onBack: 
         </div>
       ) : null}
       {!loading && !error && !items.length ? <p>{t("noUploadsYet")}</p> : null}
-    </section>
+    </main>
   );
 }
 function UploadEntry({ item, onDeleted }: { item: UploadAttachment; onDeleted: () => void }) {
