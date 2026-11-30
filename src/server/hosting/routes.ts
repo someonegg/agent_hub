@@ -13,7 +13,7 @@ import {
 } from "../http/request-errors.js";
 import { type ApiRouter, sendJson } from "../http/router.js";
 import { DiffStore } from "./diff-store.js";
-import { FileStore } from "./file-store.js";
+import { FileStore, inlinePreviewMimeType } from "./file-store.js";
 import { HostingStore } from "./store.js";
 
 const types: Record<string, string> = {
@@ -48,7 +48,7 @@ const crossOriginError = {
   error: { code: "forbidden", message: "Cross-origin requests are not allowed" },
 };
 
-function attachmentDisposition(filename: string): string {
+function contentDisposition(disposition: "attachment" | "inline", filename: string): string {
   const ascii =
     filename
       .replace(/[^\x20-\x7e]/g, "_")
@@ -58,7 +58,29 @@ function attachmentDisposition(filename: string): string {
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+function parseByteRange(
+  header: string,
+  size: number,
+): { start: number; end: number } | "invalid" | null {
+  const match = /^bytes=\s*(\d*)-(\d*)\s*$/i.exec(header.trim());
+  if (!match) return null;
+  const [, firstByte, lastByte] = match;
+  if (!firstByte && !lastByte) return null;
+  if (size <= 0) return "invalid";
+  if (!firstByte) {
+    const suffix = Number(lastByte);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return "invalid";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(firstByte);
+  if (!Number.isSafeInteger(start) || start >= size) return "invalid";
+  if (!lastByte) return { start, end: size - 1 };
+  const end = Number(lastByte);
+  if (!Number.isSafeInteger(end) || end < start) return "invalid";
+  return { start, end: Math.min(end, size - 1) };
 }
 
 export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}): ApiRouter {
@@ -131,15 +153,39 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         missingFile();
         return true;
       }
-      response.setHeader("Content-Type", "application/octet-stream");
-      response.setHeader("Content-Disposition", attachmentDisposition(entry.metadata.filename));
+      const inlineMime =
+        url.searchParams.get("inline") === "1"
+          ? inlinePreviewMimeType(entry.metadata.filename, entry.metadata.preview)
+          : null;
       response.setHeader("X-Content-Type-Options", "nosniff");
       response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
       response.setHeader("Cache-Control", "private, no-store");
-      response.setHeader("Content-Length", entry.size);
+      if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
+      const rangeHeader = request.headers.range;
+      const range =
+        inlineMime && !head && typeof rangeHeader === "string"
+          ? parseByteRange(rangeHeader, entry.size)
+          : null;
+      if (range === "invalid") {
+        response.statusCode = 416;
+        response.setHeader("Content-Range", `bytes */${entry.size}`);
+        response.setHeader("Content-Length", 0);
+        response.end();
+        return true;
+      }
+      response.setHeader("Content-Type", inlineMime ?? "application/octet-stream");
+      response.setHeader(
+        "Content-Disposition",
+        contentDisposition(inlineMime ? "inline" : "attachment", entry.metadata.filename),
+      );
+      if (range) {
+        response.statusCode = 206;
+        response.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${entry.size}`);
+      }
+      response.setHeader("Content-Length", range ? range.end - range.start + 1 : entry.size);
       if (head) response.end();
       else if (!response.destroyed)
-        pipeline(createReadStream(entry.filePath), response, (error) => {
+        pipeline(createReadStream(entry.filePath, range ?? undefined), response, (error) => {
           if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
             reportRequestError(request, response, error, options);
         });

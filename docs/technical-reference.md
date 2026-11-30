@@ -641,9 +641,9 @@ Session Markdown accepts canonical `/web/<id>/` links.
 
 | Endpoint                           | Contract                                                                                                                   |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET` / `HEAD /files/:uuid`        | Stream `content` as forced download (`application/octet-stream`, `attachment`, `nosniff`, `sandbox` CSP)                   |
+| `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported audio and video inline |
 | `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                   |
-| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns file metadata and UTF-8 `content` (or `content: null` for fallback preview); `HEAD` checks file availability |
+| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` (`null` for audio/video and download-only files); `HEAD` checks availability    |
 
 Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
 the shared lock, copying a regular file to `content` and writing `metadata.json`
@@ -653,10 +653,20 @@ diagnosed/treated as missing. Files have no project association or HTTP list
 endpoint; manage them with `file list` and `file delete`.
 
 CLI output uses the preview page as `url` and `/files/<uuid>` as `downloadUrl`.
-At publish time, UTF-8 files up to 1 MiB without NUL bytes get inline `preview`
-by extension (`markdown`: `.md`/`.markdown`; `json`: `.json`; `text`: `.txt`,
-`.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`); all
-others use `preview: null`. Responses use `private, no-store`.
+Publication records the `preview` kind by filename extension.
+
+| Preview kind | Extensions                                                                        |
+| ------------ | --------------------------------------------------------------------------------- |
+| `markdown`   | `.md`, `.markdown`                                                                |
+| `json`       | `.json`                                                                           |
+| `text`       | `.txt`, `.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf` |
+| `audio`      | `.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`, `.opus`                          |
+| `video`      | `.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`                                           |
+
+Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files that
+qualify for no preview use `preview: null`. Inline media `GET` supports a single
+byte range. File streams use `nosniff` and a `sandbox` CSP. Hosted file responses
+use `private, no-store`.
 
 ### Temporary diffs
 

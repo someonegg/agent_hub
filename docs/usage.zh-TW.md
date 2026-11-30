@@ -129,7 +129,7 @@ ahub-cli file publish ./dist/release.zip --title "Release archive"
 ahub-cli file publish ./notes.md --title "Release notes"
 ```
 
-可透過 `--filename <name>` 指定下載檔名。已發布檔案傳回預覽頁 `/files/<uuid>/view`：1 MiB 以內的 UTF-8 短文字（`.md`、`.json`、`.txt` 等）直接內嵌渲染，其餘檔案顯示下載頁。透過 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。詳見[託管檔案參考（英文）](technical-reference.md#hosted-files)。
+可透過 `--filename <name>` 指定下載檔名。已發布檔案傳回預覽頁 `/files/<uuid>/view`：1 MiB 以內的 UTF-8 短文字（`.md`、`.json`、`.txt` 等）、常見音視訊直接預覽，其餘檔案顯示下載頁。透過 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。詳見[託管檔案參考（英文）](technical-reference.md#hosted-files)。
 
 ### 分享差異
 

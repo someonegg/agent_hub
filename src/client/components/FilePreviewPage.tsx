@@ -11,6 +11,7 @@ import type { PlainMessageKey } from "../i18n";
 import { t } from "../i18n";
 import { localPagePath, nodePagePath } from "../node-path";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
+import { MediaFilePreview } from "./MediaFilePreview";
 import { MarkdownContent } from "./MessageItem";
 
 function formatBytes(size: number): string {
@@ -31,6 +32,7 @@ function formatJson(content: string): string {
 function renderPreviewBody(
   entry: FilePreviewResponse,
   formattedCode: string,
+  inlineHref: string,
   fileMeta: ReactNode,
   fileActions: ReactNode,
 ): ReactNode {
@@ -42,6 +44,9 @@ function renderPreviewBody(
         {fileActions}
       </div>
     );
+  }
+  if (entry.preview === "audio" || entry.preview === "video") {
+    return <MediaFilePreview kind={entry.preview} src={inlineHref} title={entry.title} />;
   }
   if (entry.preview === "markdown") {
     return (
@@ -104,11 +109,12 @@ export function FilePreviewPage() {
   }, [entry?.title, i18n.resolvedLanguage]);
 
   const formattedCode = useMemo(() => {
-    if (!entry || entry.preview === null || entry.preview === "markdown") return "";
+    if (!entry || entry.content === null || entry.preview === "markdown") return "";
     return entry.preview === "json" ? formatJson(entry.content) : entry.content;
   }, [entry]);
 
   const downloadHref = entry ? nodePagePath(entry.downloadUrl) : "";
+  const inlineHref = downloadHref ? `${downloadHref}?inline=1` : "";
 
   async function handleCopyLink() {
     if (!downloadHref) return;
@@ -155,11 +161,16 @@ export function FilePreviewPage() {
         </header>
         {copyState === "failed" ? <p role="alert">{t("couldNotCopyLink")}</p> : null}
         <section className="file-preview-body">
-          {renderPreviewBody(entry, formattedCode, fileMeta, fileActions)}
+          {renderPreviewBody(entry, formattedCode, inlineHref, fileMeta, fileActions)}
         </section>
       </>
     );
   }
 
-  return <main className="file-preview-page">{content}</main>;
+  const wide = entry?.preview === "video";
+  return (
+    <main className={wide ? "file-preview-page file-preview-page-wide" : "file-preview-page"}>
+      {content}
+    </main>
+  );
 }

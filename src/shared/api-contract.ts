@@ -176,7 +176,9 @@ export interface DiffResponse {
   raw: string;
 }
 
-export type FilePreviewKind = "markdown" | "json" | "text";
+export type TextFilePreviewKind = "markdown" | "json" | "text";
+export type InlineFilePreviewKind = "audio" | "video";
+export type FilePreviewKind = TextFilePreviewKind | InlineFilePreviewKind;
 
 export interface HostedFileInfo {
   id: string;
@@ -190,10 +192,10 @@ export interface HostedFileInfo {
 
 export type FilePreviewResponse =
   | (HostedFileInfo & {
-      preview: FilePreviewKind;
+      preview: TextFilePreviewKind;
       content: string;
     })
   | (HostedFileInfo & {
-      preview: null;
+      preview: InlineFilePreviewKind | null;
       content: null;
     });
