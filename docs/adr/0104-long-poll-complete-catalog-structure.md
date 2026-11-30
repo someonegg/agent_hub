@@ -41,6 +41,6 @@ is no independent timestamp endpoint, refresh timer, or persistent activity cach
 Reconstructed on the date above from legacy [0021](legacy-index.md#adr-0021),
 which replaced [0005](legacy-index.md#adr-0005), [0010](legacy-index.md#adr-0010),
 and the paginated context of [0013](legacy-index.md#adr-0013).
-See the [current catalog contract](../technical-reference.md#catalog) and
+See the [current catalog contract](../reference/sessions.md#catalog) and
 [title policy](0105-resolve-display-titles-on-the-server.md).
 No list pagination or activity channel is reintroduced.

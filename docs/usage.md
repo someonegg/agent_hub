@@ -50,7 +50,7 @@ Use the **…** menu in the top bar to:
 Creating and resuming use tmux. If login or permission confirmation blocks startup,
 use **Session information → Tmux access** or the displayed attach command to finish in a terminal.
 Do not rename Hub's tmux sessions or change their window/pane structure.
-See [tmux requirements](technical-reference.md#tmux-interaction) for details.
+See [tmux requirements](reference/session-interaction.md#tmux-interaction) for details.
 
 ## Send prompts and files
 
@@ -80,7 +80,7 @@ uploaded files (including unsent uploads).
 When sending attachments, Hub prepends their absolute server paths to the prompt
 from `uploads/` under the [Hub data root](#configure-the-server), which must be
 accessible to the agent. Deleting a session triggers background cleanup; archive
-and exit retain uploads. See the [upload reference](technical-reference.md#file-uploads)
+and exit retain uploads. See the [upload reference](reference/files-and-hosting.md#file-uploads)
 or [preview upload history](images/ahub-uploads.png).
 
 ## Browser settings
@@ -131,7 +131,7 @@ Successful sending does not mean task completion. After a timeout or exit code `
 (unknown write result), check `list`, `inspect`, or `terminal` before retrying.
 Stopping the client does not cancel a submitted operation, and lifecycle commands
 (including `delete`) run without a confirmation prompt. See the
-[CLI reference](technical-reference.md#session-cli) for result and timeout contracts.
+[CLI reference](reference/session-cli.md) for result and timeout contracts.
 
 ## Publish pages, files, and diffs
 
@@ -157,7 +157,7 @@ directory name; for worktrees, pass the original project to `--project`).
 
 Manage published pages in **Pages** (`/artifacts`), or via
 `ahub-cli page list` / `page delete <id>`. See the
-[hosting reference](technical-reference.md#optional-hosting) for details.
+[hosting reference](reference/files-and-hosting.md#optional-hosting) for details.
 
 ### Share a file
 
@@ -173,7 +173,7 @@ return a `/files/<uuid>/view` preview page: short UTF-8 text files (`.md`,
 `.json`, `.txt`, etc. up to 1 MiB) and common audio/video files render inline.
 All other files show a download page. Manage files with
 `ahub-cli file list` and `ahub-cli file delete <uuid>`. See the
-[hosted files reference](technical-reference.md#hosted-files) for details.
+[hosted files reference](reference/files-and-hosting.md#hosted-files) for details.
 
 ### Share a diff
 
@@ -186,7 +186,7 @@ ahub-cli diff publish /tmp/review.diff --title "Review changes"
 
 Open the returned `/diffs/<uuid>` URL. Diffs do not expire: manage them with
 `ahub-cli diff list` and `ahub-cli diff delete <uuid>`. See the
-[diff reference](technical-reference.md#temporary-diffs) and
+[diff reference](reference/files-and-hosting.md#temporary-diffs) and
 [desktop](images/ahub-diff.png) / [mobile](images/ahub-diff-mobile.png) previews.
 
 ### Publish with an agent
@@ -224,7 +224,7 @@ agent-hub \
 Repeat or combine these options as needed. Explicit agents replace **all**
 defaults; the first is the default for creation. For web creation, an active
 sidebar Agent filter or default Agent preference takes priority over the first
-Agent. See [Agent routing](technical-reference.md#agent-identity-and-routing)
+Agent. See [Agent routing](reference/sessions.md#agent-identity-and-routing)
 for exact rules.
 
 Override an agent's executable with `--agent-command 'nickname=executable'`,
@@ -291,7 +291,7 @@ Node. Run copied tmux commands on the selected Node. For `ahub-cli session`,
 
 Replace the example IPs with addresses the Hub can reach.
 For HTTPS, see
-[Node TLS configuration](technical-reference.md#tls).
+[Node TLS configuration](reference/multi-node.md#tls).
 
 ## Troubleshooting
 
@@ -306,7 +306,8 @@ For HTTPS, see
   restarting the server loses its progress tracking.
 - **Upload interrupted:** check that the session is connected and retry.
 
-For runtime and recovery details, see the [technical reference](technical-reference.md).
+For operation timeouts and uncertain results, see
+[management tracking and recovery](reference/session-management.md#tracking-and-recovery).
 
 ## Uninstall
 

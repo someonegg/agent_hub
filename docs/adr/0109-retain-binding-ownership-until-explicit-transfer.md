@@ -40,6 +40,6 @@ Reconstructed on the date above from legacy [0007](legacy-index.md#adr-0007),
 [named-session binding change](https://github.com/someonegg/agent_hub/commit/82d2ec11d621bf828e46cd23f5db6393a8b99bd2).
 The records establish the policy and rejection of permanent caching and
 process-identity inference, but not a complete historical options matrix.
-See [binding contracts](../technical-reference.md#binding-format-and-ownership),
+See [binding contracts](../reference/session-interaction.md#binding-format-and-ownership),
 [runtime policy](0113-separate-runtime-status-from-resume-permission.md), and
 [exit control](0112-separate-exit-from-history-management.md).

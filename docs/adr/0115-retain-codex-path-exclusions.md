@@ -41,4 +41,4 @@ The original records specify this cache policy and costs, but do not document
 a separate comparison of cache invalidation alternatives; none is claimed here.
 This is Codex-specific and does not impose sticky exclusions on other adapters.
 See [filtering boundary](0101-use-source-owned-session-adapters.md) and
-[decoder/cache details](../technical-reference.md#discovery-and-caching).
+[decoder/cache details](../reference/sessions.md#discovery-and-caching).

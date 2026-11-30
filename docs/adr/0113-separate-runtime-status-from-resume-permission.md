@@ -41,6 +41,6 @@ Reconstructed on the date above from legacy [0023](legacy-index.md#adr-0023),
 including its unbound-resume refinement. Unknown launch retry semantics belong to
 [operation tracking](0110-observe-management-operations-on-the-server.md), not a
 separate resume reservation. No permission is broadened by this rewrite.
-See [catalog status](../technical-reference.md#catalog),
-[execution checks](../technical-reference.md#execution-and-confirmation), and
+See [catalog status](../reference/sessions.md#catalog),
+[execution checks](../reference/session-management.md#execution-and-confirmation), and
 [shared observations](0114-share-runtime-observations-per-reader-response.md).

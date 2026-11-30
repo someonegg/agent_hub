@@ -24,13 +24,13 @@ Publish static pages, files, and review diffs using an existing Hub. Do not mana
    ahub-cli page publish /absolute/path/to/static-output --project /absolute/path/to/project --name review-report --title "Review report" --json
    ```
 
-   For custom storage, append the confirmed `--home-dir` option. Both the source and project directories must exist. For deliverables generated in a worktree, pass the original project path as `--project`, rather than the worktree path. Project association uses the project's canonical real path.
+   For custom storage, append the confirmed `--home-dir` option. Both the source and project directories must exist. For deliverables generated in a worktree, pass the original project path as `--project`, rather than the worktree path.
 
-5. When updating the same deliverable, reuse the project and `--name`, even if the output directory changes. This preserves the page URL and creates a new snapshot. Omitting `--title` preserves the previous title. To check an existing resource's identity, use `ahub-cli page list --json` to read storage metadata without probing the service.
+5. When updating the same deliverable, reuse the project and `--name`, even if the output directory changes. This preserves the page URL and creates a new snapshot. Omitting `--title` preserves the previous title. To look up an existing page's name or ID, run `ahub-cli page list --json`.
 
 ## Publish files
 
-Use `ahub-cli file publish` to share any regular file (such as `.zip`, `.pdf`, media, binaries, or short text documents like `.md`, `.json`, `.txt`, `.yaml`, `.csv`) without wrapping documents into static HTML pages. Directories and special files are rejected; archive directories first if needed.
+Use `ahub-cli file publish` to share any regular file (archives, binaries, media, PDFs, or text documents) without wrapping documents into static HTML pages. Directories and special files are rejected; archive directories first if needed.
 
 1. Inspect the file before publishing to exclude secrets or other content that should not be shared. The source file must not reside inside hosting storage.
 2. Publish the file and read the JSON result:
@@ -41,10 +41,8 @@ Use `ahub-cli file publish` to share any regular file (such as `.zip`, `.pdf`, m
 
    Use `--filename <name>` to set the download filename when publishing a temporary file or renaming the download. For custom storage, append `--home-dir`.
 
-3. All published files return a preview URL (`/files/<uuid>/view`) as `url` and a direct forced-download URL (`/files/<uuid>`) as `downloadUrl`. Share the preview `url` by default. Inline preview classification happens at publish time and is stored in metadata:
-   - Short UTF-8 text files (up to 1 MiB, `.md`/`.markdown`, `.json`, `.txt`/`.log`/`.csv`/`.tsv`/`.yaml`/`.yml`/`.toml`/`.ini`/`.cfg`/`.conf`) render formatted content inline with a download button.
-   - All other files (`.zip`, `.pdf`, images, media, `.html`, `.svg`, larger files, or binary files) render a fallback preview view with file details and a download button.
-4. Each file publication creates an independent resource; it does not use the project-and-name update semantics of pages. After success, removing the source or temporary file does not affect the published copy.
+3. Share the returned `url` by default. The page previews supported text, audio, and video and offers a download for every file. Use `downloadUrl` for a direct download.
+4. Each file publication creates an independent resource.
 
 ## Publish review diffs
 
@@ -60,7 +58,7 @@ ahub-cli diff publish "$review_diff" --title "Change review" --json
 
 Before publishing, confirm that diff generation succeeded and that the content matches the intended scope. Ordinary `git diff` excludes untracked files. If they belong in the review, explicitly generate their patches and verify the result. Do not claim that an ordinary diff covers them or stage files without authorization for this purpose. For custom storage, also append `--home-dir`.
 
-Each diff publication creates an independent resource; it does not use the project-and-name update semantics of pages. After success, you may delete the temporary source file created for this operation. Deleting it does not delete the published copy.
+Each diff publication creates an independent resource. After success, you may delete the temporary source file created for this operation.
 
 ## Deliver and clean up
 

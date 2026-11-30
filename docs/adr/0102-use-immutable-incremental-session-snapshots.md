@@ -43,6 +43,6 @@ discovery, removals, advisory titles, and failed-load retries continue.
 Reconstructed on the date above from legacy
 [0001](legacy-index.md#adr-0001) and [0012](legacy-index.md#adr-0012), including
 their later archive-cache scope notes. No runtime behavior changes.
-See [cache contracts](../technical-reference.md#discovery-and-caching) and
+See [cache contracts](../reference/sessions.md#discovery-and-caching) and
 [ordinal reading](0106-read-conversations-by-ordinal.md); snapshot publication
 does not restore the retired signed-prefix reader guarantee.

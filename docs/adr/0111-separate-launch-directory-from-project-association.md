@@ -41,5 +41,5 @@ Reconstructed on the date above from legacy [0017](legacy-index.md#adr-0017),
 [directory separation change](https://github.com/someonegg/agent_hub/commit/7d6ac832e9baca796d6ac4167d95776e2ff099c5).
 The evidence establishes the current boundary but does not preserve a complete
 historical comparison of directory policies. No new launch behavior is proposed.
-See [execution contracts](../technical-reference.md#execution-and-confirmation)
+See [execution contracts](../reference/session-management.md#execution-and-confirmation)
 and [runtime permission](0113-separate-runtime-status-from-resume-permission.md).

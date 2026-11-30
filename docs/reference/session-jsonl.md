@@ -1,12 +1,12 @@
 # Session JSONL processing
 
-The [Codex](../src/server/adapters/codex/),
-[Claude Code](../src/server/adapters/claude/), and
-[Antigravity](../src/server/adapters/agy/) adapters decode complete JSONL lines
+The [Codex](../../src/server/adapters/codex/),
+[Claude Code](../../src/server/adapters/claude/), and
+[Antigravity](../../src/server/adapters/agy/) adapters decode complete JSONL lines
 and publish only conversation messages and user input. Metadata,
 pane bindings, and runtime facts are extracted independently of conversation
-publication. See the [technical reference](technical-reference.md#conversation-reads)
-for pagination and long polling, and [loading guarantees](technical-reference.md#discovery-and-caching)
+publication. See [conversation reads](sessions.md#conversation-reads)
+for pagination and long polling, and [loading guarantees](sessions.md#discovery-and-caching)
 for checkpoints, probe validation, and archive caching.
 
 ## Shared decoding and limits
@@ -81,7 +81,7 @@ resumed pane.
 
 Project association falls back to the first valid `cwd` when no binding supplies
 one; execution uses the latest valid `cwd` (see the
-[binding protocol](technical-reference.md#binding-format-and-ownership)).
+[binding protocol](session-interaction.md#binding-format-and-ownership)).
 
 Titles prefer the latest nonempty `custom-title`, then `ai-title`, then first
 ordinary user text; otherwise the title is `Untitled session`, matching Codex.
