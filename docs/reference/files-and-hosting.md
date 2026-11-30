@@ -1,0 +1,125 @@
+# Files and hosting
+
+## File uploads
+
+| Endpoint                                                          | Contract                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------ |
+| `POST /api/v1/uploads?sessionId=<Hub ID>&filename=<encoded name>` | Raw binary, ≤20 MiB; existing session required   |
+| `GET /api/v1/sessions/:id/uploads`                                | `{ items }`, newest first, unpaginated           |
+| `GET /api/v1/sessions/:id/uploads/:attachmentId/content`          | Raster preview; `?download=1` downloads          |
+| `GET /api/v1/sessions/:id/uploads/:attachmentId/thumbnail`        | Cached WebP thumbnail; unavailable returns `404` |
+| `DELETE /api/v1/sessions/:id/uploads/:attachmentId`               | Delete content/registration; idempotent          |
+
+Upload returns `201` with `path`, `id`, `sessionId`, `filename`, `size`, `type`,
+and `uploadedAt`; unique paths prevent overwrites. Oversize is `413`, storage
+failure `500`. Mutations reject cross-origin requests. Content/deletion are
+session-scoped; non-preview types (including HTML/SVG) download. Originals use
+`nosniff`, sandbox CSP, and `no-store`.
+
+PNG/JPEG/GIF/WebP/AVIF thumbnails are static, auto-oriented WebP images up to
+360 × 280 without enlargement (40-million-pixel input limit), cached with
+`private, max-age=86400` (BMP skips thumbnails). Generation runs asynchronously
+in the background without delaying or failing uploads (and on demand for older
+uploads; unavailable or decode failures return `404`). History loads thumbnails
+lazily and never falls back to downloading originals automatically.
+
+Storage is `<home-dir>/uploads/<Hub session ID>/` with absolute content paths and
+atomic metadata replacement. HTTP/storage validate Hub IDs, UUID-v4 attachment IDs,
+metadata identity, and direct filenames/extensions. Reads/deletion/recovery reject
+corrupt metadata and symlink escapes using real locations. Invalid IDs return `400`;
+missing files retain not-found/idempotent-delete semantics.
+
+Deletion tombstones metadata before content removal, retrying failed cleanup on
+delete/startup. Startup clears interrupted uploads and orphan thumbnails without
+blocking service. Confirmed session deletion schedules cleanup; exit, archive,
+and unconfirmed deletion retain uploads.
+
+Attachment messages prepend absolute paths as Markdown list items, separated from
+optional text by a blank line; paths count toward message limits. Removing draft
+attachments retains stored files. See [Usage](../usage.md#file-uploads).
+
+## Optional hosting
+
+`--hosting` enables adapter-independent storage/endpoints;
+`GET /api/v1/capabilities` reports `{ hosting: boolean }`. Disabled hosting creates
+no storage and resource routes return `404`. Offline CLI uses `--home-dir`/`--json`;
+HTTP resources inherit configured HTTPS/mTLS/proxy authentication.
+
+Malformed URLs/encodings return `400`, missing resources `404`, unexpected
+storage/metadata/deletion errors `500 internal_error` with `requestId`. Logs
+correlate method/path/error without bodies; post-header failures terminate responses.
+Publish and delete share a file lock with stale-PID recovery.
+
+### Web pages
+
+| Endpoint                       | Contract                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/artifacts`        | Rescan projects: `{ projects: [{ directory, artifacts }] }`; skip/diagnose invalid metadata       |
+| `DELETE /api/v1/artifacts/:id` | Remove all snapshots                                                                              |
+| `/web/:id/`                    | `302` to `/web/:id/:snapshotId/`                                                                  |
+| `/web/:id/:snapshotId/…`       | GET/HEAD files or directory `index.html`; no listing, traversal, metadata access, or SPA fallback |
+
+Canonical project `realpath` plus name determines identity, independent of
+agents/sessions. Default name is the resolved source basename; updates retain
+titles unless `--title` is supplied. Republishing retains history; moving projects
+changes association. Random 32-character lowercase hex IDs identify artifacts and
+snapshots. Storage is `<hosting>/artifacts/<id>/artifact.json` plus
+`snapshots/<snapshot-id>/`; metadata records identity, title, project/source,
+current snapshot, timestamps, and relative URL, without session/server identity.
+
+Publication accepts regular files/directories; rejects nested symlinks, special
+files, and hosting overlap. Snapshot rename precedes atomic metadata replacement,
+preserving prior metadata on failure. All snapshots persist until artifact deletion,
+including interrupted/unreferenced ones; no expiry/history management exists.
+
+Serving reads disk metadata, so offline changes are visible. Responses use
+`private, no-store`; redirects preserve queries and root-relative assets are not
+rewritten. Pages execute trusted same-origin code with Hub authority, without the
+Hub UI's restrictive CSP; external resources require connectivity/provider permission.
+Session Markdown accepts canonical `/web/<id>/` links.
+
+### Hosted files
+
+| Endpoint                           | Contract                                                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported audio and video inline |
+| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                   |
+| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` (`null` for audio/video and download-only files); `HEAD` checks availability    |
+
+Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
+the shared lock, copying a regular file to `content` and writing `metadata.json`
+(`id`, `filename`, `title`, `size`, `preview`, `createdAt`, `url`, `downloadUrl`).
+Directories, special files, and hosting overlap are rejected; damaged metadata is
+diagnosed/treated as missing. Files have no project association or HTTP list
+endpoint; manage them with `file list` and `file delete`.
+
+CLI output uses the preview page as `url` and `/files/<uuid>` as `downloadUrl`.
+Publication records the `preview` kind by filename extension.
+
+| Preview kind | Extensions                                                                        |
+| ------------ | --------------------------------------------------------------------------------- |
+| `markdown`   | `.md`, `.markdown`                                                                |
+| `json`       | `.json`                                                                           |
+| `text`       | `.txt`, `.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf` |
+| `audio`      | `.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`, `.opus`                          |
+| `video`      | `.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`                                           |
+
+Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files that
+qualify for no preview use `preview: null`. Inline media `GET` supports a single
+byte range. File streams use `nosniff` and a `sandbox` CSP. Hosted file responses
+use `private, no-store`.
+
+### Temporary diffs
+
+Each `diff publish <file>` atomically creates `<hosting>/diffs/<UUID-v4>/` under
+the shared lock, containing `raw.diff` and `metadata.json` (identity, title,
+creation time, URL). CLI list reads metadata; delete is idempotent and preserves
+the source. Diffs have no project/session association or HTTP list endpoint.
+Damaged metadata is diagnosed/treated as missing; other filesystem errors propagate.
+
+`/diffs/<uuid>` serves the HTML viewer with the Hub CSP and renders diff content
+as text. `GET /api/v1/diffs/:uuid` returns metadata and `raw` as JSON. `HEAD`
+checks existence without reading the raw diff, and `DELETE` returns `204`.
+Missing diffs and disabled hosting return `404`. Responses use `private, no-store`.
+The viewer supports Git unified diffs, renames, modes, binary markers, and C-quoted
+paths; unsupported/incomplete input warns and retains raw-text access.

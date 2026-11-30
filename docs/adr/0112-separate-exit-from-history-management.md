@@ -44,5 +44,5 @@ the [named-session change](https://github.com/someonegg/agent_hub/commit/82d2ec1
 and [aligned exit steps](https://github.com/someonegg/agent_hub/commit/b19e6cdcbe8ac5b42d03c72aa064b6b39b483a39).
 Legacy 0022's statement that no `kill-session` occurs contradicts its own outcome
 and current implementation; that statement is not carried forward. Exact key
-timings live in [execution contracts](../technical-reference.md#execution-and-confirmation).
+timings live in [execution contracts](../reference/session-management.md#execution-and-confirmation).
 This reconstruction changes neither the shutdown sequence nor its control scope.

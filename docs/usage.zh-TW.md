@@ -39,7 +39,7 @@ agent-hub
 - **退出工作階段：**停止已連線終端，保留歷史。
 
 建立與恢復使用 tmux。啟動若被登入或權限確認阻擋，透過 **工作階段資訊 → 連線 tmux** 或顯示的連線命令在終端完成操作。
-不要重新命名 Hub 的 tmux 工作階段或修改其視窗、窗格結構。詳見 [tmux 要求（英文）](technical-reference.md#tmux-interaction)。
+不要重新命名 Hub 的 tmux 工作階段或修改其視窗、窗格結構。詳見 [tmux 要求（英文）](reference/session-interaction.md#tmux-interaction)。
 
 ## 傳送提示與檔案
 
@@ -58,7 +58,7 @@ agent-hub
 開啟**工作階段資訊 → 上傳記錄**可預覽、下載或刪除已上傳檔案（包括未傳送的上傳）。
 
 傳送附件時，Hub 會將檔案在 [Hub 資料目錄](#設定伺服器) `uploads/` 下的絕對路徑加入提示，智慧體必須能存取此目錄。
-刪除工作階段會觸發背景清理，封存與退出保留檔案。詳見[上傳參考（英文）](technical-reference.md#file-uploads)，
+刪除工作階段會觸發背景清理，封存與退出保留檔案。詳見[上傳參考（英文）](reference/files-and-hosting.md#file-uploads)，
 或[檢視上傳記錄截圖](images/zh-TW/ahub-uploads.png)。
 
 ## 瀏覽器設定
@@ -97,7 +97,7 @@ ahub-cli session inspect <id> --follow
 
 傳送成功不表示任務完成。逾時或結束代碼為 `2`（寫入結果不明）時，先用 `list`、`inspect` 或 `terminal` 核查再重試。
 停止用戶端不會取消已提交操作，且生命週期命令（包括 `delete`）不要求二次確認。
-結果與逾時契約見 [CLI 參考（英文）](technical-reference.md#session-cli)。
+結果與逾時契約見 [CLI 參考（英文）](reference/session-cli.md)。
 
 ## 發布網頁、檔案與差異
 
@@ -118,7 +118,7 @@ ahub-cli page publish ./demo --project /path/to/project --name demo --title "Des
 以相同專案和名稱再次發布即可原地更新並保留 URL（`--name` 預設取來源目錄名；worktree 請將原專案傳給 `--project`）。
 
 在**網頁**（`/artifacts`）或透過 `ahub-cli page list` / `page delete <id>` 管理已發布網頁。
-詳見[託管參考（英文）](technical-reference.md#optional-hosting)。
+詳見[託管參考（英文）](reference/files-and-hosting.md#optional-hosting)。
 
 ### 分享檔案
 
@@ -129,7 +129,7 @@ ahub-cli file publish ./dist/release.zip --title "Release archive"
 ahub-cli file publish ./notes.md --title "Release notes"
 ```
 
-可透過 `--filename <name>` 指定下載檔名。已發布檔案傳回預覽頁 `/files/<uuid>/view`：1 MiB 以內的 UTF-8 短文字（`.md`、`.json`、`.txt` 等）、常見音視訊直接預覽，其餘檔案顯示下載頁。透過 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。詳見[託管檔案參考（英文）](technical-reference.md#hosted-files)。
+可透過 `--filename <name>` 指定下載檔名。已發布檔案傳回預覽頁 `/files/<uuid>/view`：1 MiB 以內的 UTF-8 短文字（`.md`、`.json`、`.txt` 等）、常見音視訊直接預覽，其餘檔案顯示下載頁。透過 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。詳見[託管檔案參考（英文）](reference/files-and-hosting.md#hosted-files)。
 
 ### 分享差異
 
@@ -141,7 +141,7 @@ ahub-cli diff publish /tmp/review.diff --title "Review changes"
 ```
 
 開啟傳回的 `/diffs/<uuid>` 位址。差異不會過期，透過 `ahub-cli diff list` 和 `ahub-cli diff delete <uuid>` 管理。
-參閱[差異參考（英文）](technical-reference.md#temporary-diffs)及
+參閱[差異參考（英文）](reference/files-and-hosting.md#temporary-diffs)及
 [桌面](images/zh-TW/ahub-diff.png) / [手機](images/zh-TW/ahub-diff-mobile.png)預覽。
 
 ### 透過智慧體發布
@@ -175,7 +175,7 @@ agent-hub \
 
 可重複或混合傳入這些選項。明確設定會替換**所有預設智慧體**，建立預設使用第一項。
 網頁建立時，側邊欄目前智慧體篩選或預設智慧體偏好優先於第一項。
-完整規則見 [智慧體路由（英文）](technical-reference.md#agent-identity-and-routing)。
+完整規則見 [智慧體路由（英文）](reference/sessions.md#agent-identity-and-routing)。
 
 使用 `--agent-command '暱稱=可執行檔'` 自訂命令，例如 `--agent-command 'work=/opt/bin/codex'`。詳情見 `agent-hub --help`。
 
@@ -232,7 +232,7 @@ agent-hub --node Mac=http://192.168.1.10:4174 --node Linux=http://192.168.1.11:4
 請透過 `--url` 或 `AGENT_HUB_URL` 直接連線目標節點位址，而非多節點 Hub。
 
 請將範例 IP 換成 Hub 可存取的位址。
-如需使用 HTTPS，請參閱[節點 TLS 設定（英文）](technical-reference.md#tls)。
+如需使用 HTTPS，請參閱[節點 TLS 設定（英文）](reference/multi-node.md#tls)。
 
 ## 疑難排解
 
@@ -242,7 +242,7 @@ agent-hub --node Mac=http://192.168.1.10:4174 --node Linux=http://192.168.1.11:4
 - **建立或恢復狀態不明：**重試前檢查 tmux 並重新整理工作階段列表，避免重複啟動。關閉頁面不會停止操作，重新啟動伺服器會遺失進度追蹤。
 - **上傳中斷：**檢查工作階段已連線後重試。
 
-執行與恢復細節見[技術參考（英文）](technical-reference.md)。
+操作逾時與結果未確認的處理方式見[管理操作追蹤與復原（英文）](reference/session-management.md#tracking-and-recovery)。
 
 ## 移除安裝
 

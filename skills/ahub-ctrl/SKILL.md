@@ -70,17 +70,17 @@ ahub-cli session exit SESSION_ID --json
 
 - Prefer `--json`. Single inspection returns one object; follow emits NDJSON. Parse each line independently as a result or `error` object. Text follow emits separate blocks.
 - Without `--after`, inspect returns the latest 10 visible records; `--after 0` starts from the beginning. Continue with the returned `nextAfter`.
-- Follow drains available messages immediately, then long-polls for messages or state changes. Changes only to `session.updatedAt` do not wake a wait or produce output. `--count N` limits polling rounds, including rounds with no changes.
+- Follow drains available messages immediately, then long-polls for messages or state changes. `--count N` limits polling rounds, including rounds with no changes.
 - Use continuous follow when the execution tool supports background processes and incremental output; otherwise use finite rounds and continue from the last received `nextAfter`. Allow opportunities to report progress to the user.
-- Follow prints the first result, then only new messages or state changes. Unchanged rounds are silent; use inspect when you need to confirm the current state.
+- Follow prints the first result and then only new messages or state changes. Rounds with only an `updatedAt` change are silent. Use inspect to confirm the current state.
 - Read `role`, `phase`, `itemType`, and message body. `phase=update` usually indicates progress; `phase=response` signals a reply. Neither idle nor response ends follow; verify completion separately.
 - Input requests include question headers, questions, option labels/descriptions, and an `inputHint`; assistant response Plans retain their full message and add the same hint. Answered responses list selected content in order; cancelled/unavailable responses retain their outcome.
 
 ## Choose actions by session state
 
-Before each `send` or ordinary `keys` input, inspect and confirm `interaction.state=connected`. By default, `activity=idle` is also required; working sessions reject input rather than queue it, even after an input reminder. When input during working is intentional, add `--force` to `send` (with `--message` or `--stdin`) or `keys`; it skips the idle check, retaining connection, binding ownership, and management occupancy checks.
+Before each `send` or ordinary `keys` input, inspect and confirm `interaction.state=connected`. By default, input requires `activity=idle`, even after a reminder. Use `--force` for intentional input while working. Connection, binding ownership, and management occupancy checks still apply.
 
-The CLI also rejects `send` messages whose first character is `/` (without trimming whitespace or checking subsequent lines); `--force` skips this guard too. This guard does not apply to the API.
+The CLI also requires `--force` when a `send` message's first character is `/`.
 
 | State                   | Next action                                                                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

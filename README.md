@@ -107,8 +107,8 @@ authentication, such as the built-in mTLS option, and restrict access. See the
 ## Documentation
 
 - [Usage and configuration](docs/usage.md)
-- [Technical reference](docs/technical-reference.md)
+- [Technical reference](docs/reference/README.md)
 - [Development and screenshots](docs/development.md)
-- [All documentation and architecture decisions](docs/README.md)
+- [Architecture decisions](docs/adr/README.md)
 
 Community: [LINUX DO](https://linux.do/)

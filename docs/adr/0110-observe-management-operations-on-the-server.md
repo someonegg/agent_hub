@@ -45,6 +45,6 @@ Reconstructed on the date above from legacy [0016](legacy-index.md#adr-0016),
 [0017](legacy-index.md#adr-0017), and [0023](legacy-index.md#adr-0023).
 Defaults are the operating context for the asynchronous management choice.
 No new operation or retry policy is introduced. See
-[management contracts](../technical-reference.md#asynchronous-management),
+[management contracts](../reference/session-management.md#asynchronous-management),
 [launch](0111-separate-launch-directory-from-project-association.md), and
 [exit](0112-separate-exit-from-history-management.md).

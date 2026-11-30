@@ -14,7 +14,7 @@ npm start
 Open <http://127.0.0.1:4173>. Rebuild and restart after changing application code.
 See [runtime requirements](../README.md#quick-start),
 [server options](usage.md#configure-the-server), and
-[CLI compatibility](technical-reference.md#runtime-cli-compatibility).
+[CLI compatibility](reference/session-management.md#runtime-cli-compatibility).
 
 For frontend hot reload, run `npm run dev`. It starts Vite without the session
 API; use the built server for real sessions and end-to-end checks.
@@ -33,8 +33,8 @@ npm start -- --codex-agent 'default=/tmp/ahub-docs-demo' --port 4187
 - `src/shared/`: public API contracts and shared types.
 - `tests/` and `scripts/`: checks, fixtures, and maintenance tools.
 
-For behavior and contracts, see the [technical reference](technical-reference.md)
-and [JSONL processing](session-jsonl-filtering.md).
+For behavior and contracts, see the [technical reference](reference/README.md)
+and [JSONL processing](reference/session-jsonl.md).
 
 ## Validate changes
 

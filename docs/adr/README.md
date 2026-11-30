@@ -1,7 +1,7 @@
 # Architecture decisions
 
 ADRs explain the choices and accepted costs behind the current architecture.
-Use the [technical reference](../technical-reference.md) for schemas, protocols,
+Use the [technical reference](../reference/README.md) for schemas, protocols,
 limits, and exact runtime behavior.
 
 ## Reading paths

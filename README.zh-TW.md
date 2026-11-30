@@ -98,6 +98,6 @@ Agent Hub 在工作階段所在的機器上讀取記錄，並透過 tmux 控制�
 ## 文件
 
 - [使用與設定](docs/usage.zh-TW.md)
-- [技術參考（英文）](docs/technical-reference.md)
+- [技術參考（英文）](docs/reference/README.md)
 - [開發與截圖（英文）](docs/development.md)
-- [全部文件與架構決策](docs/README.md)
+- [架構決策（英文）](docs/adr/README.md)

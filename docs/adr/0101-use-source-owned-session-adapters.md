@@ -50,6 +50,6 @@ Reconstructed on the date above from legacy
 [0026](legacy-index.md#adr-0026), and the
 [adapter identity change](https://github.com/someonegg/agent_hub/commit/979205c5452a01ad2630f3108701f81e58815f4f).
 This records existing behavior, not a new acceptance date for the original choices.
-See [source contracts](../technical-reference.md#sources-and-identity),
+See [source contracts](../reference/sessions.md#sources-and-identity),
 [publication](0102-use-immutable-incremental-session-snapshots.md), and
 [exclusion caching](0115-retain-codex-path-exclusions.md).

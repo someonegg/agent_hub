@@ -39,7 +39,7 @@ agent-hub
 - **退出会话：**停止已连接终端，保留历史。
 
 创建与恢复使用 tmux。启动若被登录或权限确认阻塞，通过 **会话信息 → 连接 tmux** 或显示的连接命令在终端完成操作。
-不要重命名 Hub 的 tmux 会话或修改其窗口、窗格结构。详见 [tmux 要求（英文）](technical-reference.md#tmux-interaction)。
+不要重命名 Hub 的 tmux 会话或修改其窗口、窗格结构。详见 [tmux 要求（英文）](reference/session-interaction.md#tmux-interaction)。
 
 ## 发送提示与文件
 
@@ -58,7 +58,7 @@ agent-hub
 打开**会话信息 → 上传记录**可预览、下载或删除已上传文件（包括未发送的上传）。
 
 发送附件时，Hub 会将文件在 [Hub 数据目录](#配置服务器) `uploads/` 下的绝对路径加入提示，智能体必须能访问此目录。
-删除会话会触发后台清理，归档与退出保留文件。详见[上传参考（英文）](technical-reference.md#file-uploads)，
+删除会话会触发后台清理，归档与退出保留文件。详见[上传参考（英文）](reference/files-and-hosting.md#file-uploads)，
 或[查看上传记录截图](images/zh-CN/ahub-uploads.png)。
 
 ## 浏览器设置
@@ -97,7 +97,7 @@ ahub-cli session inspect <id> --follow
 
 发送成功不表示任务完成。超时或退出码为 `2`（写入结果不明）时，先用 `list`、`inspect` 或 `terminal` 核查再重试。
 停止客户端不会取消已提交操作，且生命周期命令（包括 `delete`）不要求二次确认。
-结果与超时契约见 [CLI 参考（英文）](technical-reference.md#session-cli)。
+结果与超时契约见 [CLI 参考（英文）](reference/session-cli.md)。
 
 ## 发布网页、文件与差异
 
@@ -118,7 +118,7 @@ ahub-cli page publish ./demo --project /path/to/project --name demo --title "Des
 以相同项目和名称再次发布即可原地更新并保留 URL（`--name` 默认取来源目录名；worktree 请将原项目传给 `--project`）。
 
 在**网页**（`/artifacts`）或通过 `ahub-cli page list` / `page delete <id>` 管理已发布网页。
-详见[托管参考（英文）](technical-reference.md#optional-hosting)。
+详见[托管参考（英文）](reference/files-and-hosting.md#optional-hosting)。
 
 ### 分享文件
 
@@ -129,7 +129,7 @@ ahub-cli file publish ./dist/release.zip --title "Release archive"
 ahub-cli file publish ./notes.md --title "Release notes"
 ```
 
-可通过 `--filename <name>` 指定下载文件名。已发布文件返回预览页 `/files/<uuid>/view`：1 MiB 以内的 UTF-8 短文本（`.md`、`.json`、`.txt` 等）、常见音视频直接预览，其余文件展示下载页。通过 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。详见[托管文件参考（英文）](technical-reference.md#hosted-files)。
+可通过 `--filename <name>` 指定下载文件名。已发布文件返回预览页 `/files/<uuid>/view`：1 MiB 以内的 UTF-8 短文本（`.md`、`.json`、`.txt` 等）、常见音视频直接预览，其余文件展示下载页。通过 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。详见[托管文件参考（英文）](reference/files-and-hosting.md#hosted-files)。
 
 ### 分享差异
 
@@ -141,7 +141,7 @@ ahub-cli diff publish /tmp/review.diff --title "Review changes"
 ```
 
 打开返回的 `/diffs/<uuid>` 地址。差异不会过期，通过 `ahub-cli diff list` 和 `ahub-cli diff delete <uuid>` 管理。
-参阅[差异参考（英文）](technical-reference.md#temporary-diffs)及
+参阅[差异参考（英文）](reference/files-and-hosting.md#temporary-diffs)及
 [桌面](images/zh-CN/ahub-diff.png) / [手机](images/zh-CN/ahub-diff-mobile.png)预览。
 
 ### 通过智能体发布
@@ -175,7 +175,7 @@ agent-hub \
 
 可重复或混合传入这些选项。显式配置会替换**所有默认智能体**，创建默认使用第一项。
 网页创建时，侧边栏当前智能体筛选或默认智能体偏好优先于第一项。
-完整规则见 [智能体路由（英文）](technical-reference.md#agent-identity-and-routing)。
+完整规则见 [智能体路由（英文）](reference/sessions.md#agent-identity-and-routing)。
 
 使用 `--agent-command '昵称=可执行文件'` 自定义命令，例如 `--agent-command 'work=/opt/bin/codex'`。详情见 `agent-hub --help`。
 
@@ -232,7 +232,7 @@ agent-hub --node Mac=http://192.168.1.10:4174 --node Linux=http://192.168.1.11:4
 请通过 `--url` 或 `AGENT_HUB_URL` 直接连接目标节点地址，而非多节点 Hub。
 
 请将示例 IP 替换为 Hub 可访问的地址。
-如需使用 HTTPS，参阅[节点 TLS 配置（英文）](technical-reference.md#tls)。
+如需使用 HTTPS，参阅[节点 TLS 配置（英文）](reference/multi-node.md#tls)。
 
 ## 故障排查
 
@@ -242,7 +242,7 @@ agent-hub --node Mac=http://192.168.1.10:4174 --node Linux=http://192.168.1.11:4
 - **创建或恢复状态不明：**重试前检查 tmux 并刷新会话列表，避免重复启动。关闭页面不会停止操作，重启服务器会丢失进度追踪。
 - **上传中断：**检查会话已连接后重试。
 
-运行与恢复细节见[技术参考（英文）](technical-reference.md)。
+操作超时与结果未确认的处理见[管理操作跟踪与恢复（英文）](reference/session-management.md#tracking-and-recovery)。
 
 ## 卸载
 

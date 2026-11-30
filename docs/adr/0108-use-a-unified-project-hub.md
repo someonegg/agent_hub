@@ -40,4 +40,4 @@ which replaced the MPA choice in [0008](legacy-index.md#adr-0008) and the
 paginated filtering workflow in [0013](legacy-index.md#adr-0013).
 No navigation or storage migration is introduced. Current storage fields and
 responsive behavior belong to [usage](../usage.md#read-conversations) and
-[browser state](../technical-reference.md#browser-state).
+[browser state](../reference/web-client.md#browser-state).

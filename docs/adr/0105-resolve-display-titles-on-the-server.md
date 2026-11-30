@@ -42,5 +42,5 @@ and the [server title unification](https://github.com/someonegg/agent_hub/commit
 The original choice was client-side nickname precedence with nickname excluded
 from update revisions; that choice was subsequently reversed. This record
 consolidates the implemented successor, without changing behavior.
-See [catalog titles](../technical-reference.md#catalog) and
-[reader revisions](../technical-reference.md#conversation-reads).
+See [catalog titles](../reference/sessions.md#catalog) and
+[reader revisions](../reference/sessions.md#conversation-reads).

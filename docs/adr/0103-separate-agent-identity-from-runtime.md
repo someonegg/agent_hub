@@ -33,7 +33,7 @@ merge by directory across agents rather than by runtime or nickname.
 
 Reconstructed on the date above from legacy [0003](legacy-index.md#adr-0003),
 the [terminology change](https://github.com/someonegg/agent_hub/commit/a3af3c553d675d5ccde7112e61797583d9444108),
-and current [Agent routing](../technical-reference.md#agent-identity-and-routing).
+and current [Agent routing](../reference/sessions.md#agent-identity-and-routing).
 The surviving material establishes the implemented choice but not a complete
 historical comparison of naming and namespace alternatives; none is invented here.
 No new identity migration is introduced.
