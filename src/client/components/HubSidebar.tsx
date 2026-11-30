@@ -209,7 +209,7 @@ export function HubSidebar({
       <footer className="hub-sidebar-footer">
         <Settings agents={catalog.list?.agents ?? []} />
         {hosting ? (
-          <a href={nodePagePath("/artifacts")} target="_blank" rel="noopener noreferrer">
+          <a href={nodePagePath("/artifacts")} target="_blank" rel="noreferrer">
             {t("publishedPages")}
           </a>
         ) : null}

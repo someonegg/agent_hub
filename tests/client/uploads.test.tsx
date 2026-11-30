@@ -110,8 +110,7 @@ it("shows the same unavailable label for BMP without requesting a thumbnail and 
   fireEvent.click(screen.getByRole("button", { name: "Collapse photo.bmp" }));
   expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
-    "href",
-    expect.stringContaining("/content?download=1"),
-  );
+  const download = screen.getByRole("link", { name: "Download" });
+  expect(download).toHaveAttribute("href", expect.stringContaining("/content?download=1"));
+  expect(download).toHaveAttribute("download", "photo.bmp");
 });

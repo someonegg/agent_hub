@@ -16,7 +16,7 @@ export function UploadHistoryLink({
       className={className}
       href={nodePagePath(`/uploads/${encodeURIComponent(sessionId)}`)}
       target="_blank"
-      rel="noopener noreferrer"
+      rel="noreferrer"
     >
       {t("uploadHistory")}
     </a>
