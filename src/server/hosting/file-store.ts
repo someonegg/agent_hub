@@ -18,7 +18,7 @@ import { HostingStore } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
 
 const FILE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const PREVIEW_KINDS = new Set<FilePreviewKind>(["markdown", "json", "text"]);
+const PREVIEW_KINDS = new Set<FilePreviewKind>(["markdown", "json", "text", "audio", "video"]);
 const TEXT_EXTENSIONS = new Set([
   ".txt",
   ".log",
@@ -32,6 +32,22 @@ const TEXT_EXTENSIONS = new Set([
   ".conf",
 ]);
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
+const AUDIO_MIME_TYPES: Record<string, string> = {
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".flac": "audio/flac",
+  ".opus": "audio/opus",
+};
+const VIDEO_MIME_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
+  ".m4v": "video/x-m4v",
+  ".ogv": "video/ogg",
+};
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
 
 export const MAX_PREVIEW_BYTES = 1024 * 1024;
@@ -67,11 +83,23 @@ function resolveFilename(sourcePath: string, filename = basename(sourcePath)): s
   return filename;
 }
 
+export function inlinePreviewMimeType(
+  filename: string,
+  preview: FilePreviewKind | null,
+): string | null {
+  const extension = extname(filename).toLowerCase();
+  if (preview === "audio") return AUDIO_MIME_TYPES[extension] ?? null;
+  if (preview === "video") return VIDEO_MIME_TYPES[extension] ?? null;
+  return null;
+}
+
 function previewKindForExtension(filename: string): FilePreviewKind | null {
   const extension = extname(filename).toLowerCase();
   if (MARKDOWN_EXTENSIONS.has(extension)) return "markdown";
   if (extension === ".json") return "json";
   if (TEXT_EXTENSIONS.has(extension)) return "text";
+  if (extension in AUDIO_MIME_TYPES) return "audio";
+  if (extension in VIDEO_MIME_TYPES) return "video";
   return null;
 }
 
@@ -80,9 +108,10 @@ async function detectPreview(
   filename: string,
   size: number,
 ): Promise<FilePreviewKind | null> {
-  if (size > MAX_PREVIEW_BYTES) return null;
   const candidate = previewKindForExtension(filename);
   if (!candidate) return null;
+  if (candidate === "audio" || candidate === "video") return candidate;
+  if (size > MAX_PREVIEW_BYTES) return null;
   const bytes = await readFile(source);
   if (bytes.includes(0)) return null;
   try {
@@ -159,7 +188,8 @@ export class FileStore {
     if (!entry) return null;
     const { metadata, filePath } = entry;
     const { preview } = metadata;
-    if (preview === null) return { ...metadata, preview, content: null };
+    if (preview === null || preview === "audio" || preview === "video")
+      return { ...metadata, preview, content: null };
     try {
       return { ...metadata, preview, content: await readFile(filePath, "utf8") };
     } catch (error) {

@@ -214,6 +214,7 @@ export const messages: Record<keyof typeof english, string> = {
 
   unableToLoadDiff: "無法載入差異。",
   unableToLoadUploads: "無法載入上傳記錄",
+  unableToPreviewMedia: "瀏覽器無法播放此媒體檔案，請下載後檢視。",
   unavailable: "不可用",
   unbound: "未繫結",
   unknownProject: "未知專案",

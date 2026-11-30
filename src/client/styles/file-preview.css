@@ -6,6 +6,10 @@
   overflow-wrap: anywhere;
 }
 
+.file-preview-page-wide {
+  max-width: 1120px;
+}
+
 .file-preview-heading {
   display: flex;
   flex-wrap: wrap;
@@ -113,6 +117,35 @@
   border: 1px solid var(--mist);
   border-radius: 8px;
   background: var(--surface);
+}
+
+.file-preview-media {
+  border: 1px solid var(--mist);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.file-preview-video-frame {
+  display: flex;
+  justify-content: center;
+  background: #000;
+}
+
+.file-preview-video {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  background: #000;
+}
+
+.file-preview-audio-frame {
+  padding: 20px;
+}
+
+.file-preview-audio {
+  display: block;
+  width: 100%;
 }
 
 @media (width < 768px) {

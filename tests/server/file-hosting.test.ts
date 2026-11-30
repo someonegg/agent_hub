@@ -65,11 +65,13 @@ it("classifies files at publish time and persists preview decision in metadata",
     downloadUrl: `/files/${zipEntry.id}`,
   });
 
-  const pdf = join(root, "report.pdf");
-  await writeFile(pdf, "%PDF-1.7\n");
-  const pdfEntry = await store.publish(pdf);
-  expect(pdfEntry.preview).toBeNull();
-  expect(pdfEntry.url).toBe(`/files/${pdfEntry.id}/view`);
+  const mp4 = join(root, "demo.mp4");
+  await writeFile(mp4, Buffer.alloc(MAX_PREVIEW_BYTES + 16, 0x22));
+  expect((await store.publish(mp4)).preview).toBe("video");
+
+  const mp3 = join(root, "voice.mp3");
+  await writeFile(mp3, Buffer.from([0x49, 0x44, 0x33, 0x04]));
+  expect((await store.publish(mp3)).preview).toBe("audio");
 
   const html = join(root, "evil.html");
   await writeFile(html, "<script>alert(1)</script>");
@@ -242,6 +244,95 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(mdDownload.headers.get("content-type")).toBe("application/octet-stream");
   expect(mdDownload.headers.get("content-disposition")).toContain("attachment;");
   expect(await mdDownload.text()).toBe("# Summary\n\nAll good.\n");
+
+  const zipInline = await fetch(origin + zipEntry.downloadUrl + "?inline=1");
+  expect(zipInline.status).toBe(200);
+  expect(zipInline.headers.get("content-type")).toBe("application/octet-stream");
+  expect(zipInline.headers.get("content-disposition")).toContain("attachment;");
+
+  const videoPath = join(root, "clip.mp4");
+  const videoBytes = Buffer.from("0123456789abcdef");
+  await writeFile(videoPath, videoBytes);
+  const videoEntry = await store.publish(videoPath);
+  const videoInlineUrl = origin + videoEntry.downloadUrl + "?inline=1";
+
+  const videoApi = await fetch(origin + `/api/v1/files/${videoEntry.id}`);
+  expect(videoApi.status).toBe(200);
+  expect(await videoApi.json()).toMatchObject({
+    id: videoEntry.id,
+    preview: "video",
+    content: null,
+  });
+
+  const videoDownload = await fetch(origin + videoEntry.downloadUrl);
+  expect(videoDownload.status).toBe(200);
+  expect(videoDownload.headers.get("content-type")).toBe("application/octet-stream");
+  expect(videoDownload.headers.get("content-disposition")).toContain("attachment;");
+
+  const videoInline = await fetch(videoInlineUrl);
+  expect(videoInline.status).toBe(200);
+  expect(videoInline.headers.get("content-type")).toBe("video/mp4");
+  expect(videoInline.headers.get("content-disposition")).toContain("inline;");
+  expect(videoInline.headers.get("accept-ranges")).toBe("bytes");
+  expect(videoInline.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(Buffer.from(await videoInline.arrayBuffer())).toEqual(videoBytes);
+
+  for (const { range, contentRange, body } of [
+    { range: "bytes=2-5", contentRange: "bytes 2-5/16", body: "2345" },
+    { range: "BYTES=2-5", contentRange: "bytes 2-5/16", body: "2345" },
+    { range: "bytes=12-", contentRange: "bytes 12-15/16", body: "cdef" },
+    { range: "bytes=-4", contentRange: "bytes 12-15/16", body: "cdef" },
+  ]) {
+    const partial = await fetch(videoInlineUrl, { headers: { Range: range } });
+    expect(partial.status, range).toBe(206);
+    expect(partial.headers.get("content-range"), range).toBe(contentRange);
+    expect(partial.headers.get("content-length"), range).toBe(String(body.length));
+    expect(await partial.text(), range).toBe(body);
+  }
+
+  const headRange = await fetch(videoInlineUrl, {
+    method: "HEAD",
+    headers: { Range: "bytes=0-3" },
+  });
+  expect(headRange.status).toBe(200);
+  expect(headRange.headers.get("accept-ranges")).toBe("bytes");
+  expect(headRange.headers.get("content-range")).toBeNull();
+  expect(headRange.headers.get("content-length")).toBe("16");
+  expect(await headRange.text()).toBe("");
+
+  const invalidRange = await fetch(videoInlineUrl, {
+    headers: { Range: "bytes=999-" },
+  });
+  expect(invalidRange.status).toBe(416);
+  expect(invalidRange.headers.get("content-range")).toBe("bytes */16");
+  expect(invalidRange.headers.get("content-type")).toBeNull();
+  expect(invalidRange.headers.get("content-disposition")).toBeNull();
+
+  const pdfPath = join(root, "manual.pdf");
+  const pdfBytes = Buffer.from("%PDF-1.7\n1 0 obj\nendobj\n");
+  await writeFile(pdfPath, pdfBytes);
+  const pdfEntry = await store.publish(pdfPath);
+  expect(pdfEntry.preview).toBeNull();
+
+  const page = await fetch(origin + pdfEntry.url);
+  expect(page.status).toBe(200);
+  expect(await page.text()).toContain("<title>Hub</title>");
+
+  const api = await fetch(origin + `/api/v1/files/${pdfEntry.id}`);
+  expect(api.status).toBe(200);
+  expect(await api.json()).toMatchObject({ preview: null, content: null });
+
+  for (const query of ["", "?inline=1"]) {
+    const download = await fetch(origin + pdfEntry.downloadUrl + query, {
+      headers: query ? { Range: "bytes=0-3" } : {},
+    });
+    expect(download.status).toBe(200);
+    expect(download.headers.get("content-type")).toBe("application/octet-stream");
+    expect(download.headers.get("content-disposition")).toContain("attachment;");
+    expect(download.headers.get("accept-ranges")).toBeNull();
+    expect(download.headers.get("content-range")).toBeNull();
+    expect(Buffer.from(await download.arrayBuffer())).toEqual(pdfBytes);
+  }
 });
 
 it("proxies file downloads and preview status across Hub and Node", async () => {
@@ -257,6 +348,10 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
   const mdPath = join(root, "doc.md");
   await writeFile(mdPath, "# Doc");
   const mdEntry = await store.publish(mdPath);
+
+  const audioPath = join(root, "clip.mp3");
+  await writeFile(audioPath, "AUDIO0123456789");
+  const audioEntry = await store.publish(audioPath);
 
   const nodeOrigin = await startTestServer({
     agents: [],
@@ -330,4 +425,14 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
     preview: null,
     content: null,
   });
+
+  const proxiedRange = await fetch(`${hubOrigin}/nodes/n1${audioEntry.downloadUrl}?inline=1`, {
+    headers: { Range: "bytes=5-9" },
+  });
+  expect(proxiedRange.status).toBe(206);
+  expect(proxiedRange.headers.get("content-type")).toBe("audio/mpeg");
+  expect(proxiedRange.headers.get("content-disposition")).toContain("inline;");
+  expect(proxiedRange.headers.get("accept-ranges")).toBe("bytes");
+  expect(proxiedRange.headers.get("content-range")).toBe("bytes 5-9/15");
+  expect(await proxiedRange.text()).toBe("01234");
 });

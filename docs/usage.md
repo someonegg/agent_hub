@@ -170,9 +170,9 @@ ahub-cli file publish ./notes.md --title "Release notes"
 
 Pass `--filename <name>` to override the download filename. Published files
 return a `/files/<uuid>/view` preview page: short UTF-8 text files (`.md`,
-`.json`, `.txt`, etc. up to 1 MiB) render inline, and all other files show a
-download page. Manage files with `ahub-cli file list` and
-`ahub-cli file delete <uuid>`. See the
+`.json`, `.txt`, etc. up to 1 MiB) and common audio/video files render inline.
+All other files show a download page. Manage files with
+`ahub-cli file list` and `ahub-cli file delete <uuid>`. See the
 [hosted files reference](technical-reference.md#hosted-files) for details.
 
 ### Share a diff

@@ -149,4 +149,69 @@ describe("hosted file links and preview page", () => {
     );
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
+
+  it("renders inline audio and video players with fallback on media error", async () => {
+    window.history.replaceState(null, "", `/nodes/n1/files/${SAMPLE_ID}/view`);
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: SAMPLE_ID,
+          filename: "recording.mp3",
+          title: "Voice Memo",
+          size: 4096,
+          preview: "audio",
+          createdAt: "2026-11-28T00:00:00.000Z",
+          url: `/files/${SAMPLE_ID}/view`,
+          downloadUrl: `/files/${SAMPLE_ID}`,
+          content: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const { container, unmount } = render(<FilePreviewPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Voice Memo" })).toBeInTheDocument(),
+    );
+    const audio = container.querySelector("audio");
+    expect(audio).not.toBeNull();
+    expect(audio).toHaveAttribute("src", `/nodes/n1/files/${SAMPLE_ID}?inline=1`);
+    expect(audio).toHaveAttribute("preload", "metadata");
+    fireEvent.error(audio!);
+    expect(
+      screen.getByText(
+        "Unable to play this media file in the browser. Download the file to view it.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Download" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Copy link" })).toHaveLength(1);
+    unmount();
+
+    window.history.replaceState(null, "", `/files/${SAMPLE_ID}/view`);
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: SAMPLE_ID,
+          filename: "demo.mp4",
+          title: "Demo Clip",
+          size: 8192,
+          preview: "video",
+          createdAt: "2026-11-28T00:00:00.000Z",
+          url: `/files/${SAMPLE_ID}/view`,
+          downloadUrl: `/files/${SAMPLE_ID}`,
+          content: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const videoView = render(<FilePreviewPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Demo Clip" })).toBeInTheDocument(),
+    );
+    const video = videoView.container.querySelector("video");
+    expect(video).not.toBeNull();
+    expect(video).toHaveAttribute("src", `/files/${SAMPLE_ID}?inline=1`);
+    expect(video).toHaveAttribute("preload", "metadata");
+  });
 });
