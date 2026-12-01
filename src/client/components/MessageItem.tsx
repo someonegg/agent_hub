@@ -16,9 +16,11 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import type { MessageItem as Message } from "../../shared/domain";
+import { supportsUploadThumbnail } from "../../shared/uploads";
 
 import { t } from "../i18n";
 import { nodePagePath } from "../node-path";
+import { type ParsedUploadLine, splitLeadingUploadLines } from "../upload-lines";
 import { EventTime } from "./EventTime";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 import { MarkdownLinkAddress } from "./MarkdownLinkAddress";
@@ -160,6 +162,7 @@ export function safeUrlTransform(url: string): string {
 
 interface MessageItemProps {
   item: Message;
+  sessionId?: string;
   preview?: boolean;
   planOpen?: boolean;
   onTogglePlan?: (id: string) => void;
@@ -167,12 +170,20 @@ interface MessageItemProps {
 
 export const MessageItem = memo(function MessageItem({
   item,
+  sessionId,
   preview = false,
   planOpen,
   onTogglePlan,
 }: MessageItemProps) {
   useTranslation();
   const itemType = item.itemType === null ? "" : ` · ${item.itemType}`;
+  const { uploads, body } = useMemo(
+    () =>
+      item.role === "user" && sessionId
+        ? splitLeadingUploadLines(item.markdown, sessionId)
+        : { uploads: [], body: item.markdown },
+    [item.markdown, item.role, sessionId],
+  );
   if (isPlan(item))
     return <PlanMessage item={item} planOpen={planOpen} onTogglePlan={onTogglePlan} />;
   return (
@@ -186,11 +197,66 @@ export const MessageItem = memo(function MessageItem({
         <EventTime timestamp={item.timestamp} />
       </p>
       <div className="message-content">
-        <MarkdownContent markdown={item.markdown} />
+        {uploads.length && sessionId ? (
+          <MessageUploads sessionId={sessionId} uploads={uploads} />
+        ) : null}
+        {body ? <MarkdownContent markdown={body} /> : null}
       </div>
     </article>
   );
 });
+
+function MessageUploads({
+  sessionId,
+  uploads,
+}: {
+  sessionId: string;
+  uploads: readonly ParsedUploadLine[];
+}) {
+  return (
+    <ol className="message-uploads">
+      {uploads.map((upload) => (
+        <MessageUploadItem
+          key={`${upload.ordinal}:${sessionId}:${upload.id}`}
+          sessionId={sessionId}
+          upload={upload}
+        />
+      ))}
+    </ol>
+  );
+}
+
+function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: ParsedUploadLine }) {
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
+  const historyPath = nodePagePath(`/uploads/${encodeURIComponent(sessionId)}`);
+  const encodedAttachmentId = encodeURIComponent(upload.id);
+  const historyHref = `${historyPath}#upload-${encodedAttachmentId}`;
+  const thumbnailUrl = `${historyPath}/${encodedAttachmentId}/thumbnail`;
+  const showThumbnail = supportsUploadThumbnail(upload.type) && failedThumbnailUrl !== thumbnailUrl;
+  return (
+    <li className="message-upload-item" value={upload.ordinal}>
+      <a
+        className="message-upload-link"
+        href={historyHref}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={upload.filename}
+      >
+        <span className="message-upload-name">{upload.filename}</span>
+        {showThumbnail ? (
+          <img
+            className="message-upload-thumbnail"
+            src={thumbnailUrl}
+            alt={upload.filename}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedThumbnailUrl(thumbnailUrl)}
+          />
+        ) : null}
+      </a>
+    </li>
+  );
+}
 
 function PlanMessage({ item, planOpen, onTogglePlan }: MessageItemProps) {
   useTranslation();

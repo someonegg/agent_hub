@@ -42,6 +42,8 @@ export function useAttachmentUpload(
           id: result.id,
           file,
           path: result.path,
+          filename: result.filename,
+          type: result.type,
         });
       }
     } catch (error) {

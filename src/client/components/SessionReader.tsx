@@ -165,6 +165,7 @@ export function SessionReader({
                   <EventMark item={{ kind: "message" }} />
                   <MessageItem
                     preview
+                    sessionId={context.session.id}
                     item={{
                       kind: "message",
                       id: "preview",

@@ -6,6 +6,8 @@ export interface DraftAttachment {
   id: string;
   file: File;
   path: string;
+  filename: string;
+  type: string;
 }
 
 interface SessionDraft {
