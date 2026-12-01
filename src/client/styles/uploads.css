@@ -19,6 +19,12 @@
   padding: 20px 0;
   border-bottom: 1px solid var(--code-border);
 }
+.upload-entry-targeted {
+  margin-inline: -16px;
+  padding-inline: 16px;
+  border-radius: var(--radius-panel);
+  background: var(--selected-surface);
+}
 .upload-actions {
   display: flex;
   gap: 12px;

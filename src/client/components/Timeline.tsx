@@ -64,6 +64,7 @@ export const Timeline = memo(function Timeline({
             <EventMark item={item} />
             <TimelineContent
               item={item}
+              sessionId={sessionId}
               planOpen={plans.openIds.has(item.id)}
               onTogglePlan={togglePlan}
             />
@@ -85,17 +86,26 @@ export const Timeline = memo(function Timeline({
 
 function TimelineContent({
   item,
+  sessionId,
   planOpen,
   onTogglePlan,
 }: {
   item: TimelineEntry;
+  sessionId: string;
   planOpen: boolean;
   onTogglePlan: (id: string) => void;
 }) {
   useTranslation();
   switch (item.kind) {
     case "message":
-      return <MessageItem item={item} planOpen={planOpen} onTogglePlan={onTogglePlan} />;
+      return (
+        <MessageItem
+          item={item}
+          sessionId={sessionId}
+          planOpen={planOpen}
+          onTogglePlan={onTogglePlan}
+        />
+      );
     case "user_input":
       return <UserInputItem entry={item} />;
   }

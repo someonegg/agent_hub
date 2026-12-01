@@ -36,8 +36,9 @@ delete/startup. Startup clears interrupted uploads and orphan thumbnails without
 blocking service. Confirmed session deletion schedules cleanup; exit, archive,
 and unconfirmed deletion retain uploads.
 
-Attachment messages prepend absolute paths as Markdown list items, separated from
-optional text by a blank line; paths count toward message limits. Removing draft
+Attachment messages prepend absolute paths as 1-based ordered Markdown list items
+(`1. <path> (upload: "<filename>", <mime>)`), separated from optional text by a
+blank line; formatted lines count toward message limits. Removing draft
 attachments retains stored files. See [Usage](../usage.md#file-uploads).
 
 ## Optional hosting

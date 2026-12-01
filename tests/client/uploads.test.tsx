@@ -28,6 +28,8 @@ function Draft() {
           draft.addAttachment({
             id: item.id,
             path: item.path,
+            filename: item.filename,
+            type: item.type,
             file: new File(["x"], item.filename),
           })
         }
@@ -122,4 +124,44 @@ it("shows the same unavailable label for BMP without requesting a thumbnail and 
   const download = screen.getByRole("link", { name: "Download" });
   expect(download).toHaveAttribute("href", `/uploads/${item.sessionId}/${item.id}`);
   expect(download).toHaveAttribute("download", "photo.bmp");
+});
+
+it("scrolls to, focuses, and highlights the upload targeted by the URL hash and hashchange", async () => {
+  const second: UploadAttachment = {
+    ...item,
+    id: "file-2",
+    filename: "diagram.png",
+  };
+  vi.spyOn(api, "uploads").mockResolvedValue({ items: [item, second] });
+  const scrollIntoView = vi.fn();
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = scrollIntoView;
+  window.history.replaceState(null, "", `#upload-${second.id}`);
+  try {
+    render(<UploadsPage sessionId={item.sessionId} />);
+    await screen.findByText(second.filename);
+    const targeted = document.getElementById(`upload-${second.id}`);
+    expect(targeted).toHaveClass("upload-entry-targeted");
+    expect(targeted).toHaveAttribute("aria-current", "location");
+    expect(targeted).toHaveAttribute("tabindex", "-1");
+    expect(document.getElementById(`upload-${item.id}`)).not.toHaveClass("upload-entry-targeted");
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" }));
+    expect(document.activeElement).toBe(targeted);
+
+    window.history.replaceState(null, "", `#upload-${item.id}`);
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() =>
+      expect(document.getElementById(`upload-${item.id}`)).toHaveClass("upload-entry-targeted"),
+    );
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+
+    window.history.replaceState(null, "", "#upload-%E0%A4%A");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() =>
+      expect(document.getElementById(`upload-${item.id}`)).not.toHaveClass("upload-entry-targeted"),
+    );
+  } finally {
+    window.history.replaceState(null, "", "/");
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  }
 });

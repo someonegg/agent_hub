@@ -495,7 +495,7 @@ describe("composer uploads", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await vi.waitFor(() =>
       expect(handlers.onSendMessage).toHaveBeenCalledWith(
-        '- "/tmp/space dir/one.png"\n- /tmp/two.txt\n\nbefore replace after',
+        '1. "/tmp/space dir/one.png" (upload: "one.png", image/png)\n2. /tmp/two.txt (upload: "two.txt", text/plain)\n\nbefore replace after',
       ),
     );
     await vi.waitFor(() => expect(screen.queryByText("two.txt")).not.toBeInTheDocument());
@@ -847,7 +847,9 @@ it("retains attachment drafts across sessions and failed sends, then sends witho
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
   expect(screen.getByRole("button", { name: "Remove report.txt" })).toBeEnabled();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-  expect(handlers.onSendMessage).toHaveBeenLastCalledWith("- /tmp/report.txt");
+  expect(handlers.onSendMessage).toHaveBeenLastCalledWith(
+    '1. /tmp/report.txt (upload: "report.txt", text/plain)',
+  );
   expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
   upload.mockRestore();
 });
@@ -872,7 +874,9 @@ it("counts attachment paths in the message limit", async () => {
   expect(handlers.onSendMessage).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "/help" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-  expect(handlers.onSendMessage).toHaveBeenCalledWith("- /tmp/report.txt\n\n/help");
+  expect(handlers.onSendMessage).toHaveBeenCalledWith(
+    '1. /tmp/report.txt (upload: "report.txt", text/plain)\n\n/help',
+  );
   upload.mockRestore();
 });
 
@@ -883,7 +887,7 @@ function uploadResult(path: string): UploadAttachment {
     sessionId: "test-session",
     filename: path.split("/").at(-1)!,
     size: 1,
-    type: "image/png",
+    type: path.endsWith(".txt") ? "text/plain" : "image/png",
     uploadedAt: "2026-01-01T00:00:00.000Z",
   };
 }

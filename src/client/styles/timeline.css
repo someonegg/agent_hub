@@ -233,3 +233,29 @@
   color: #7a4f2d;
   font-size: var(--text-small);
 }
+.message-content .message-uploads {
+  margin-block: 0 0.75rem;
+  padding-inline-start: 1.4em;
+}
+.message-content .message-uploads:last-child {
+  margin-bottom: 0;
+}
+.message-upload-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+.message-upload-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.message-upload-thumbnail {
+  display: block;
+  max-width: 180px;
+  max-height: 140px;
+  border: 1px solid var(--mist);
+  border-radius: var(--radius-panel);
+  object-fit: contain;
+}

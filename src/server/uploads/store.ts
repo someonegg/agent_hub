@@ -14,14 +14,14 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path
 
 import sharp from "sharp";
 
-import { supportsUploadThumbnail, type UploadAttachment } from "../../shared/uploads.js";
+import {
+  supportsUploadThumbnail,
+  type UploadAttachment,
+  validAttachmentId,
+} from "../../shared/uploads.js";
 import { isOpaqueId } from "../security/opaque-id.js";
 
-const ATTACHMENT_ID_PATTERN =
-  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-export function validAttachmentId(id: string) {
-  return ATTACHMENT_ID_PATTERN.test(id);
-}
+export { validAttachmentId };
 
 export interface UploadCleanup {
   cleanup(id: string): Promise<void>;

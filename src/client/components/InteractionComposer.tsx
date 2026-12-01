@@ -9,6 +9,7 @@ import { LocalizedError } from "../i18n/localized-error";
 import { usePreferences } from "../state/preferences";
 import { useSessionDraft } from "../state/session-drafts";
 import { useAttachmentUpload } from "../state/use-attachment-upload";
+import { formatUploadLine } from "../upload-lines";
 import { AttachmentList } from "./AttachmentList";
 import { AttachmentMenu } from "./AttachmentMenu";
 import { RequestError } from "./RequestError";
@@ -85,8 +86,8 @@ export function InteractionComposer({
       if (mounted.current && !composer.current?.closest("[hidden]")) composer.current?.focus();
     });
   };
-  const attachmentLines = attachments.map(
-    ({ path }) => `- ${/[\s"'\\]/.test(path) ? JSON.stringify(path) : path}`,
+  const attachmentLines = attachments.map((attachment, index) =>
+    formatUploadLine(index + 1, attachment),
   );
   const outgoingMessage = attachmentLines.length
     ? attachmentLines.join("\n") + (message.length ? "\n\n" + message : "")

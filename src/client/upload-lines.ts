@@ -1,0 +1,129 @@
+import { ATTACHMENT_ID_SOURCE } from "../shared/uploads";
+
+const MIME_TYPE_PATTERN =
+  /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+(?:;\s*[^\r\n)\u2028\u2029]*)?$/;
+const UPLOAD_MARKER = " (upload: ";
+
+export interface UploadLineInput {
+  path: string;
+  filename: string;
+  type: string;
+}
+
+export interface ParsedUploadLine {
+  ordinal: number;
+  id: string;
+  path: string;
+  filename: string;
+  type: string;
+}
+
+export function formatUploadLine(ordinal: number, attachment: UploadLineInput): string {
+  const formattedPath = /[\s"'\\\u2028\u2029]/.test(attachment.path)
+    ? encodeJsonString(attachment.path)
+    : attachment.path;
+  const filename = attachment.filename.trim() ? attachment.filename : "file";
+  const trimmedType = attachment.type.trim();
+  const type = MIME_TYPE_PATTERN.test(trimmedType) ? trimmedType : "application/octet-stream";
+  return `${ordinal}. ${formattedPath}${UPLOAD_MARKER}${encodeJsonString(filename)}, ${type})`;
+}
+
+export function parseUploadLine(line: string, sessionId: string): ParsedUploadLine | null {
+  if (!sessionId) return null;
+  const ordinalMatch = /^(\d+)\.\s+([\s\S]*)$/.exec(line);
+  if (!ordinalMatch) return null;
+  const ordinal = Number(ordinalMatch[1]);
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1) return null;
+
+  const rest = ordinalMatch[2]!;
+  let path: string;
+  let afterPath: string;
+  if (rest.startsWith('"')) {
+    const parsed = parseJsonStringPrefix(rest);
+    if (!parsed) return null;
+    path = parsed.value;
+    afterPath = parsed.rest;
+  } else {
+    const markerIndex = rest.indexOf(UPLOAD_MARKER);
+    if (markerIndex <= 0) return null;
+    path = rest.slice(0, markerIndex);
+    if (/\s/.test(path)) return null;
+    afterPath = rest.slice(markerIndex);
+  }
+
+  if (!afterPath.startsWith(UPLOAD_MARKER) || !afterPath.endsWith(")")) return null;
+  const metadata = afterPath.slice(UPLOAD_MARKER.length, -1);
+  const parsedFilename = parseJsonStringPrefix(metadata);
+  if (!parsedFilename || !parsedFilename.value.trim() || !parsedFilename.rest.startsWith(", "))
+    return null;
+  const type = parsedFilename.rest.slice(2);
+  if (!MIME_TYPE_PATTERN.test(type)) return null;
+
+  const attachmentId = extractAttachmentId(path, sessionId);
+  if (!attachmentId) return null;
+
+  return {
+    ordinal,
+    id: attachmentId,
+    path,
+    filename: parsedFilename.value,
+    type,
+  };
+}
+
+export function splitLeadingUploadLines(
+  markdown: string,
+  sessionId: string,
+): { uploads: ParsedUploadLine[]; body: string } {
+  if (!sessionId || !markdown) return { uploads: [], body: markdown };
+  const lines = markdown.split(/\r?\n/);
+  const uploads: ParsedUploadLine[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    const parsed = parseUploadLine(lines[index]!, sessionId);
+    if (!parsed || parsed.ordinal !== uploads.length + 1) break;
+    uploads.push(parsed);
+    index++;
+  }
+  if (!uploads.length) return { uploads: [], body: markdown };
+  if (index < lines.length && lines[index]!.trim() !== "") return { uploads: [], body: markdown };
+  while (index < lines.length && lines[index]!.trim() === "") index++;
+  return {
+    uploads,
+    body: lines.slice(index).join("\n"),
+  };
+}
+
+function encodeJsonString(value: string): string {
+  return JSON.stringify(value)
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+function parseJsonStringPrefix(input: string): { value: string; rest: string } | null {
+  if (!input.startsWith('"')) return null;
+  for (let index = 1; index < input.length; index++) {
+    const char = input[index];
+    if (char === "\\") {
+      index++;
+      continue;
+    }
+    if (char !== '"') continue;
+    const end = index + 1;
+    try {
+      const value: string = JSON.parse(input.slice(0, end));
+      return { value, rest: input.slice(end) };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function extractAttachmentId(path: string, sessionId: string): string | null {
+  const escapedSessionId = sessionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    `(?:^|[/\\\\])${escapedSessionId}[/\\\\](${ATTACHMENT_ID_SOURCE})(?:\\.[a-zA-Z0-9]{1,16})?$`,
+  );
+  return pattern.exec(path)?.[1] ?? null;
+}

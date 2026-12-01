@@ -383,14 +383,15 @@ async function capture(
   let deletionAttempts = 0;
   let thumbnailMissing = false;
   let thumbnailRequests = 0;
+  const attachmentId = "550e8400-e29b-41d4-a716-446655440000";
   const historyAttachment = {
-    id: "docs-upload-1",
+    id: attachmentId,
     sessionId: session.id,
     filename: "dashboard.png",
     size: 68,
     type: "image/png",
     uploadedAt: timestamp,
-    path: "/tmp/camera uploads/photo.png",
+    path: `/tmp/camera uploads/${session.id}/${attachmentId}.png`,
   };
   let imageBuffer = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=",
@@ -426,7 +427,10 @@ async function capture(
   await context.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
-    if (path.endsWith("/uploads/docs-upload-1") && route.request().method() === "DELETE") {
+    if (
+      path.endsWith(`/uploads/${historyAttachment.id}`) &&
+      route.request().method() === "DELETE"
+    ) {
       if (++deletionAttempts === 1)
         return route.fulfill({
           status: 500,
@@ -576,7 +580,7 @@ async function capture(
         "base64",
       ),
     });
-    const expected = '- "/tmp/camera uploads/photo.png"\n\nbefore replace after';
+    const expected = `1. "${historyAttachment.path}" (upload: "${historyAttachment.filename}", ${historyAttachment.type})\n\nbefore replace after`;
     try {
       await demo.waitForFunction(
         (value) => document.querySelector("textarea")?.value === value,
