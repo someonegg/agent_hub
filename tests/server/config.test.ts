@@ -1,10 +1,10 @@
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { loadConfig } from "../../src/server/config.js";
+import { createTempDirectory } from "../helpers/temp-directories.js";
 
 function runnable(args: readonly string[]) {
   const result = loadConfig(args);
@@ -17,24 +17,21 @@ describe("server command line", () => {
     expect(loadConfig(["--version", "--ssl"])).toEqual({ kind: "version" });
   });
 
-  it("uses local, non-TLS defaults", () => {
+  it("uses local, non-TLS defaults", async () => {
+    const home = await createTempDirectory("hub-config-home-");
+    vi.stubEnv("HOME", home);
     expect(runnable([])).toMatchObject({
       host: "127.0.0.1",
       port: 4173,
       localHost: "127.0.0.1",
       agents: [
-        ...(existsSync(resolve(homedir(), ".codex"))
-          ? ["codex", "claude"]
-          : ["claude", "codex"]
-        ).map((nickname) => ({ nickname, path: resolve(homedir(), `.${nickname}`) })),
-        ...(existsSync(resolve(homedir(), ".gemini/antigravity-cli"))
-          ? [{ nickname: "agy", path: resolve(homedir(), ".gemini/antigravity-cli") }]
-          : []),
+        { nickname: "claude", path: resolve(home, ".claude") },
+        { nickname: "codex", path: resolve(home, ".codex") },
       ],
       tls: { enabled: false },
       interactionEnabled: true,
       trustWorkspaceForSession: false,
-      uploadDirectory: resolve(homedir(), ".agent-hub/uploads"),
+      uploadDirectory: resolve(home, ".agent-hub/uploads"),
     });
   });
 

@@ -83,5 +83,6 @@ export function normalizeDecoded(decoded: DecodedRollout, metadata: SessionMetad
   return normalizer.materialize(
     normalizer.append(normalizer.create(decoded.descriptor), decoded.records, decoded.diagnostics),
     { ...metadata, threadId: metadata.threadId ?? "test-native-id" },
+    { sourceType: "codex", agent: "codex", runtimeName: "Codex", runtimeVersion: null },
   );
 }

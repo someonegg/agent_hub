@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
-import { parseUploadsPath } from "../shared/workspace-path";
+import { ARTIFACTS_PATH, parseUploadsPath } from "../shared/workspace-path";
 
 import { ArtifactsPage } from "./components/ArtifactsPage";
 import { DiffPage } from "./components/DiffPage";
@@ -50,7 +50,7 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
   const path = localPagePath();
   if (path.startsWith("/diffs/")) return <DiffPage />;
   if (/^\/files\/[^/]+\/view$/.test(path)) return <FilePreviewPage />;
-  if (path === "/artifacts") return <ArtifactsPage />;
+  if (path === ARTIFACTS_PATH) return <ArtifactsPage />;
   let cache = caches.current.get(node);
   if (!cache) {
     cache = new SessionCache(messageCache, node);

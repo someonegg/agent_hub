@@ -1,9 +1,10 @@
 import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
-import { extname, join, resolve, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream";
 
-import type { ApiRouterOptions } from "../http/api-router.js";
+import { parseFileViewPath } from "../../shared/workspace-path.js";
+import { mimeTypeForPath } from "../http/mime-types.js";
 import { isSameOrigin } from "../http/origin.js";
 import {
   decodePath,
@@ -11,40 +12,12 @@ import {
   reportRequestError,
   requestUrl,
 } from "../http/request-errors.js";
-import { type ApiRouter, sendEmpty, sendJson } from "../http/router.js";
+import { type ApiRouter, type ApiRouterOptions, sendEmpty, sendJson } from "../http/router.js";
 import { applyResponsePolicy, contentDisposition } from "../http/security.js";
 import { DiffStore } from "./diff-store.js";
 import { FileStore, inlinePreviewMimeType } from "./file-store.js";
 import { HostingStore } from "./store.js";
 
-const types: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".avif": "image/avif",
-  ".ico": "image/x-icon",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".ttf": "font/ttf",
-  ".otf": "font/otf",
-  ".wasm": "application/wasm",
-  ".xml": "application/xml",
-  ".pdf": "application/pdf",
-  ".webmanifest": "application/manifest+json",
-  ".wav": "audio/wav",
-  ".txt": "text/plain; charset=utf-8",
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".mp3": "audio/mpeg",
-};
 const crossOriginError = {
   error: { code: "forbidden", message: "Cross-origin requests are not allowed" },
 };
@@ -124,7 +97,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
       return true;
     }
     if (path.startsWith("/files/")) {
-      if (/^\/files\/[a-f0-9-]{36}\/view$/.test(path)) return false;
+      if (parseFileViewPath(path) !== null) return false;
       const missingFile = () =>
         sendJson(response, 404, { error: { code: "not_found", message: "File not found" } }, head);
       const match = /^\/files\/([^/]+)$/.exec(path);
@@ -265,10 +238,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         return true;
       }
       applyResponsePolicy(response, { kind: "hosted-page" });
-      response.setHeader(
-        "Content-Type",
-        types[extname(file).toLowerCase()] ?? "application/octet-stream",
-      );
+      response.setHeader("Content-Type", mimeTypeForPath(file));
       response.setHeader("Content-Length", info.size);
       if (head) response.end();
       else if (!response.destroyed)

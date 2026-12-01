@@ -3,6 +3,23 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ApiError } from "../../shared/api-contract.js";
 import { applyResponsePolicy } from "./security.js";
 
+export interface ApiErrorLogger {
+  error(
+    message: string,
+    context: {
+      readonly requestId: string;
+      readonly error: unknown;
+      readonly method?: string;
+      readonly path?: string;
+    },
+  ): void;
+}
+
+export interface ApiRouterOptions {
+  readonly logger?: ApiErrorLogger;
+  readonly requestId?: () => string;
+}
+
 export type ApiRouter = (
   request: IncomingMessage,
   response: ServerResponse,

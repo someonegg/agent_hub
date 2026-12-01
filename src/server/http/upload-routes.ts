@@ -8,11 +8,10 @@ import type { SessionReader } from "../application/session-reader.js";
 import { resolveHomeDirectory } from "../config.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
-import type { ApiRouterOptions } from "./api-router.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
 import { isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
-import { type ApiRouter, sendJson } from "./router.js";
+import { type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
 import { applyResponsePolicy, contentDisposition } from "./security.js";
 import { isOpaqueId } from "./session-path.js";
 
@@ -84,7 +83,7 @@ export function createUploadRoutes(
       if (!match || !id) throw new RequestBodyError(400, "invalid_session", "Invalid sessionId");
       const attachmentId = match[2];
       if (attachmentId && !validAttachmentId(attachmentId))
-        throw new RequestBodyError(400, "invalid_session", "Invalid attachment ID");
+        throw new RequestBodyError(400, "invalid_attachment", "Invalid attachment ID");
       const method = request.method;
       if ((method === "POST" || method === "DELETE") && !isSameOrigin(request))
         throw new RequestBodyError(403, "forbidden", "Cross-origin uploads are not allowed");
@@ -148,7 +147,7 @@ export function createUploadContentRoutes(
     const id = decodeSessionId(encodedSessionId);
     if (!id) return fail(400, "invalid_session", "Invalid sessionId");
     if (!validAttachmentId(attachmentId))
-      return fail(400, "invalid_session", "Invalid attachment ID");
+      return fail(400, "invalid_attachment", "Invalid attachment ID");
     if (thumbnailPath) {
       const data = await store.thumbnail(id, attachmentId);
       if (!data) return fail(404, "not_found", "Thumbnail unavailable");

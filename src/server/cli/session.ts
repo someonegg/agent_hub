@@ -28,7 +28,7 @@ import {
 } from "./session-output.js";
 import { waitForLaunch, waitForOperation } from "./session-wait.js";
 
-export const sessionHelp = `Usage: ahub-cli session <command> [options]
+const sessionHelp = `Usage: ahub-cli session <command> [options]
   list [--project <directory>] [--task <name>] [--all]
   create --project <directory> [--task <name>] [--cwd <directory>] [--agent <nickname>] [--worktree] [--permission-mode <default|auto|yolo> | --yolo]
   resume <id> [--permission-mode <default|auto|yolo> | --yolo]

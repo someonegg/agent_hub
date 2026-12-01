@@ -1,14 +1,12 @@
 import { isObject } from "../shared/jsonl-decoder.js";
-import { parseUserInputQuestions, type UserInputRequest } from "./user-input-normalizer.js";
+import {
+  parseUserInputQuestions,
+  type ToolOutput,
+  type UserInputRequest,
+} from "./user-input-normalizer.js";
 import { nonEmptyString } from "./value-readers.js";
 
-export interface ToolOutput {
-  callId: string;
-  ordinal: number;
-  timestamp: string | null;
-  output: string | null;
-  failed: boolean;
-}
+export type { ToolOutput };
 
 export type ParsedResponseItem =
   | { readonly kind: "tool_output"; readonly value: ToolOutput }

@@ -7,12 +7,15 @@ import {
 } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import type { Server as NetServer } from "node:net";
-import { extname, resolve, sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { pipeline } from "node:stream";
 
 import { NODE_ID_PATTERN } from "../../shared/node-id.js";
 import {
+  ARTIFACTS_PATH,
   isWorkspaceEntryAlias,
+  parseDiffPagePath,
+  parseFileViewPath,
   parseNodeWorkspaceAlias,
   parseUploadsPath,
   parseWorkspacePath,
@@ -23,7 +26,7 @@ import { DiffStore } from "../hosting/diff-store.js";
 import { FileStore } from "../hosting/file-store.js";
 import { hostingRoutes } from "../hosting/routes.js";
 import { UploadStore } from "../uploads/store.js";
-import type { ApiRouterOptions } from "./api-router.js";
+import { mimeTypeForPath } from "./mime-types.js";
 import {
   decodePath,
   isMissingFile,
@@ -31,23 +34,12 @@ import {
   reportRequestError,
   requestUrl,
 } from "./request-errors.js";
-import { type ApiRouter, emptyApiRouter, sendJson } from "./router.js";
+import { type ApiRouter, type ApiRouterOptions, emptyApiRouter, sendJson } from "./router.js";
 import { applyResponsePolicy, type ResponsePolicy } from "./security.js";
 import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 import { createUploadContentRoutes } from "./upload-routes.js";
 
 const NODE_PAGE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/.*)?$`);
-
-const CONTENT_TYPES: Record<string, string> = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".ico": "image/vnd.microsoft.icon",
-  ".webmanifest": "application/manifest+json; charset=utf-8",
-};
 
 type ServerOptions = ApiRouterOptions & {
   diffPageStatus?: (nodeId: string, diffId: string, signal: AbortSignal) => Promise<number>;
@@ -88,10 +80,7 @@ async function serveFile(
     const info = await stat(filePath);
     if (!info.isFile()) return false;
     response.statusCode = status;
-    response.setHeader(
-      "Content-Type",
-      CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream",
-    );
+    response.setHeader("Content-Type", mimeTypeForPath(filePath));
     response.setHeader("Content-Length", info.size);
     if (headOnly) {
       response.end();
@@ -162,9 +151,9 @@ export function createServer(
         return;
       }
       const decodedPath = decodePath(nodePage ? (nodePage[2] ?? "/") : pathname);
-      const diffPage = /^\/diffs\/([a-f0-9-]{36})$/.exec(decodedPath);
-      const fileViewPage = /^\/files\/([a-f0-9-]{36})\/view$/.exec(decodedPath);
-      const hostingPage = decodedPath === "/artifacts" || diffPage || fileViewPage;
+      const diffId = parseDiffPagePath(decodedPath);
+      const fileViewId = parseFileViewPath(decodedPath);
+      const hostingPage = decodedPath === ARTIFACTS_PATH || diffId !== null || fileViewId !== null;
       const workspacePage =
         workspace &&
         (hub ? workspace.node !== undefined || pathname === WORKSPACE_HOME : !workspace.node);
@@ -189,22 +178,18 @@ export function createServer(
         const index = await readFile(canonicalPath, "utf8");
         if (response.destroyed) return;
         let status = 200;
-        if (nodePage && (diffPage || fileViewPage)) {
+        if (nodePage && (diffId || fileViewId)) {
           const controller = new AbortController();
           const abort = () => controller.abort();
           response.once("close", abort);
           try {
-            if (diffPage) {
+            if (diffId) {
               status =
-                (await options.diffPageStatus?.(nodePage[1], diffPage[1], controller.signal)) ??
+                (await options.diffPageStatus?.(nodePage[1], diffId, controller.signal)) ?? 502;
+            } else if (fileViewId) {
+              status =
+                (await options.filePreviewStatus?.(nodePage[1], fileViewId, controller.signal)) ??
                 502;
-            } else if (fileViewPage) {
-              status =
-                (await options.filePreviewStatus?.(
-                  nodePage[1],
-                  fileViewPage[1],
-                  controller.signal,
-                )) ?? 502;
             }
           } finally {
             response.off("close", abort);
@@ -222,8 +207,8 @@ export function createServer(
         return;
       }
       const pageStatus =
-        (diffPage && diffs && !(await diffs.exists(diffPage[1]))) ||
-        (fileViewPage && files && !(await files.previewExists(fileViewPage[1])))
+        (diffId && diffs && !(await diffs.exists(diffId))) ||
+        (fileViewId && files && !(await files.previewExists(fileViewId)))
           ? 404
           : 200;
       if (canonicalPath.startsWith(clientRootPrefix)) {

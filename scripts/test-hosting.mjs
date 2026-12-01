@@ -20,9 +20,15 @@ import {
 import { docsSession, docsTimestamp } from "./docs-fixtures.mjs";
 
 // Run after npm run build. Exercises real files over HTTP, mTLS and a cookie-gated proxy.
-const { language, output: diffScreenshot } = docsOptions("docs/images/ahub-diff.png");
-const exec = promisify(execFile);
+// Pass --write-docs to overwrite docs/images/ahub-diff*.png; otherwise screenshots stay temporary.
+const writeDocsIndex = process.argv.indexOf("--write-docs");
+const writeDocs = writeDocsIndex !== -1;
+if (writeDocs) process.argv.splice(writeDocsIndex, 1);
 const directory = await mkdtemp(join(tmpdir(), "hub-hosting-browser-"));
+const { language, output: diffScreenshot } = docsOptions(
+  writeDocs ? "docs/images/ahub-diff.png" : join(directory, "ahub-diff.png"),
+);
+const exec = promisify(execFile);
 const servers = [];
 const session = `hosting-${Date.now()}`;
 const cli = (...args) =>

@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { SESSION_ID_PATTERN } from "../../shared/workspace-path.js";
+
 export type OpaqueSessionId = string;
 
 export function encodeStringTuple(...parts: readonly string[]): string {
@@ -16,7 +18,9 @@ export function opaqueIdForPath(path: string): OpaqueSessionId {
   return createHash("sha256").update(path, "utf8").digest("base64url");
 }
 
-export const SESSION_ID_PATTERN = "[A-Za-z0-9_-]{20,100}";
+const OPAQUE_ID_PATTERN = new RegExp(`^${SESSION_ID_PATTERN}$`);
+
+export { SESSION_ID_PATTERN };
 export function isOpaqueId(value: string): boolean {
-  return new RegExp(`^${SESSION_ID_PATTERN}$`).test(value);
+  return OPAQUE_ID_PATTERN.test(value);
 }

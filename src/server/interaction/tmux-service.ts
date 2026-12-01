@@ -288,7 +288,7 @@ function disconnected(): InteractionTransportError {
   return new InteractionTransportError("disconnected", "tmux target is not connected");
 }
 
-export class SpawnTmuxCommandRunner implements TmuxCommandRunner {
+class SpawnTmuxCommandRunner implements TmuxCommandRunner {
   run(
     socketPath: string,
     args: readonly string[],

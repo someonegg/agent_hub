@@ -308,7 +308,7 @@ Options:
                        PEM client certificate for HTTPS Nodes
   --node-client-key <path>
                        PEM client key for HTTPS Nodes
-  --hosting            Enable trusted same-origin static web hosting
+  --hosting            Enable serving published pages, files, and diffs
   --home-dir <path>    Hub data root (default: ~/.agent-hub; uploads/, hosting/, worktrees/)
   --codex-agent <nickname=path>
                        Codex agent; repeat for multiple agents

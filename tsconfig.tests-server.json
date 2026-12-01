@@ -13,5 +13,12 @@
     "types": ["node", "vitest/globals"],
     "noEmit": true
   },
-  "include": ["src/server", "src/shared", "tests/helpers", "tests/integration", "tests/server"]
+  "include": [
+    "scripts/*.ts",
+    "src/server",
+    "src/shared",
+    "tests/helpers",
+    "tests/integration",
+    "tests/server"
+  ]
 }
