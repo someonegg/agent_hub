@@ -2,29 +2,28 @@
 
 ## File uploads
 
-| Endpoint                                                          | Contract                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------ |
-| `POST /api/v1/uploads?sessionId=<Hub ID>&filename=<encoded name>` | Raw binary, ≤20 MiB; existing session required   |
-| `GET /api/v1/sessions/:id/uploads`                                | `{ items }`, newest first, unpaginated           |
-| `GET /api/v1/sessions/:id/uploads/:attachmentId/content`          | Raster preview; `?download=1` downloads          |
-| `GET /api/v1/sessions/:id/uploads/:attachmentId/thumbnail`        | Cached WebP thumbnail; unavailable returns `404` |
-| `DELETE /api/v1/sessions/:id/uploads/:attachmentId`               | Delete content/registration; idempotent          |
+| Endpoint                                                    | Contract                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------- |
+| `POST /api/v1/sessions/:id/uploads?filename=<encoded name>` | Raw binary, ≤20 MiB; existing session required                 |
+| `GET /api/v1/sessions/:id/uploads`                          | `{ items }`, newest first, unpaginated                         |
+| `DELETE /api/v1/sessions/:id/uploads/:attachmentId`         | Delete content/registration; idempotent                        |
+| `GET` / `HEAD /uploads/:id/:attachmentId`                   | Forced download by default; `?inline=1` serves raster previews |
+| `GET` / `HEAD /uploads/:id/:attachmentId/thumbnail`         | Cached WebP thumbnail; unavailable returns `404`               |
 
 Upload returns `201` with `path`, `id`, `sessionId`, `filename`, `size`, `type`,
 and `uploadedAt`; unique paths prevent overwrites. Oversize is `413`, storage
 failure `500`. Mutations reject cross-origin requests. Content/deletion are
-session-scoped; non-preview types (including HTML/SVG) download. Originals use
-`nosniff` and sandbox CSP. Inline image previews use `private, max-age=86400`;
-downloads use `no-store`.
+session-scoped; non-preview types (including HTML/SVG) download even with
+`?inline=1`. Originals and thumbnails use `nosniff` and sandbox CSP. Inline
+image previews and thumbnails use `private, max-age=86400`; downloads use
+`private, no-store`.
 
-PNG/JPEG/GIF/WebP/AVIF thumbnails are static, auto-oriented WebP images up to
-360 × 280 without enlargement (40-million-pixel input limit), cached with
-`private, max-age=86400` (BMP skips thumbnails). Generation runs asynchronously
-in the background without delaying or failing uploads (and on demand for older
-uploads; unavailable or decode failures return `404`). History loads thumbnails
-lazily and never falls back to downloading originals automatically.
-Previously cached originals and thumbnails may remain accessible by URL until
-their browser cache entries expire, even after server-side deletion.
+Thumbnails for PNG, JPEG, GIF, WebP, and AVIF are static, auto-oriented WebP
+images up to 360 × 280 without enlargement, with a 40-million-pixel input limit.
+BMP skips thumbnail generation. Generation runs in the background without
+delaying or failing uploads, or on demand for older uploads. Unavailable
+thumbnails, including decode failures, return `404`. History loads thumbnails
+lazily and never downloads originals automatically.
 
 Storage is `<home-dir>/uploads/<Hub session ID>/` with absolute content paths and
 atomic metadata replacement. HTTP/storage validate Hub IDs, UUID-v4 attachment IDs,
@@ -109,8 +108,9 @@ Publication records the `preview` kind by filename extension.
 
 Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files that
 qualify for no preview use `preview: null`. Inline media `GET` supports a single
-byte range. File streams use `nosniff` and a `sandbox` CSP. Hosted file responses
-use `private, no-store`.
+byte range. File streams use `nosniff` and a `sandbox` CSP. Inline media
+responses use `private, max-age=86400`; downloads, metadata APIs, and preview
+pages use `private, no-store`.
 
 ### Temporary diffs
 

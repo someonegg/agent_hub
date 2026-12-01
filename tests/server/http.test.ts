@@ -378,8 +378,54 @@ describe("secure HTTP foundation", () => {
     const base = await start();
     const response = await fetch(`${base}/api/v1/unknown`);
     expect(response.status).toBe(404);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect((await response.json()).error.code).toBe("not_found");
+  });
+
+  it("applies explicit cache policies to SPA pages, hashed assets, unhashed static files, redirects, and 404s", async () => {
+    const clientDirectory = await createTempDirectory("codex-reader-cache-");
+    await mkdir(join(clientDirectory, "assets"));
+    await Promise.all([
+      writeFile(join(clientDirectory, "index.html"), "<h1>hub</h1>"),
+      writeFile(join(clientDirectory, "favicon.svg"), "<svg/>"),
+      writeFile(join(clientDirectory, "assets", "app-abc123.js"), "console.log(1);"),
+    ]);
+    const server = createServer({
+      host: LOOPBACK_HOST,
+      port: 0,
+      agents: [{ nickname: "default", path: "/unused" }],
+      clientDirectory,
+      tls: { enabled: false },
+      interactionEnabled: false,
+    });
+    servers.push(server);
+    await listenServer(server, 0, LOOPBACK_HOST);
+    const { port } = server.address() as AddressInfo;
+    const base = `http://${LOOPBACK_HOST}:${port}`;
+
+    const redirect = await fetch(base + "/", { redirect: "manual" });
+    expect(redirect.status).toBe(302);
+    expect(redirect.headers.get("cache-control")).toBe("private, no-store");
+
+    const spa = await fetch(`${base}/app/`);
+    expect(spa.status).toBe(200);
+    expect(spa.headers.get("cache-control")).toBe("private, no-store");
+
+    const asset = await fetch(`${base}/assets/app-abc123.js`);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+
+    const icon = await fetch(`${base}/favicon.svg`);
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get("cache-control")).toBe("no-cache");
+
+    const escapedAsset = await fetch(`${base}/assets/%2e%2e/favicon.svg`);
+    expect(escapedAsset.status).toBe(200);
+    expect(escapedAsset.headers.get("cache-control")).toBe("no-cache");
+
+    const missingAsset = await fetch(`${base}/assets/missing.js`);
+    expect(missingAsset.status).toBe(404);
+    expect(missingAsset.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("logs internal API failures and returns only an opaque request ID", async () => {

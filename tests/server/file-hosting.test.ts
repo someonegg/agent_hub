@@ -268,6 +268,7 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(videoDownload.status).toBe(200);
   expect(videoDownload.headers.get("content-type")).toBe("application/octet-stream");
   expect(videoDownload.headers.get("content-disposition")).toContain("attachment;");
+  expect(videoDownload.headers.get("cache-control")).toBe("private, no-store");
 
   const videoInline = await fetch(videoInlineUrl);
   expect(videoInline.status).toBe(200);
@@ -275,7 +276,13 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(videoInline.headers.get("content-disposition")).toContain("inline;");
   expect(videoInline.headers.get("accept-ranges")).toBe("bytes");
   expect(videoInline.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(videoInline.headers.get("cache-control")).toBe("private, max-age=86400");
   expect(Buffer.from(await videoInline.arrayBuffer())).toEqual(videoBytes);
+
+  const fileHead = await fetch(origin + `/api/v1/files/${videoEntry.id}`, { method: "HEAD" });
+  expect(fileHead.status).toBe(200);
+  expect(fileHead.headers.get("content-security-policy")).toBeNull();
+  expect(fileHead.headers.get("cache-control")).toBe("private, no-store");
 
   for (const { range, contentRange, body } of [
     { range: "bytes=2-5", contentRange: "bytes 2-5/16", body: "2345" },

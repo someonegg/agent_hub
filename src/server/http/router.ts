@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { ApiError } from "../../shared/api-contract.js";
+import { applyApiHeaders } from "./security.js";
 
 export type ApiRouter = (
   request: IncomingMessage,
@@ -15,11 +16,16 @@ export function sendJson(
 ): void {
   const json = JSON.stringify(body);
   response.statusCode = status;
-  response.removeHeader("Content-Security-Policy");
+  applyApiHeaders(response);
   response.setHeader("Content-Type", "application/json; charset=utf-8");
-  response.setHeader("Cache-Control", response.getHeader("Cache-Control") ?? "no-store");
   response.setHeader("Content-Length", Buffer.byteLength(json));
   response.end(headOnly ? undefined : json);
+}
+
+export function sendEmpty(response: ServerResponse, status: number): void {
+  response.statusCode = status;
+  applyApiHeaders(response);
+  response.end();
 }
 
 export const emptyApiRouter: ApiRouter = (request, response) => {

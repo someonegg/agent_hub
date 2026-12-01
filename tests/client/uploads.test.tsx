@@ -61,7 +61,10 @@ it("preserves failed deletion, supports inline retry, and keeps the matching dra
     "aria-expanded",
     "true",
   );
-  expect(screen.getByRole("img")).toHaveAttribute("src", expect.stringContaining("/content"));
+  expect(screen.getByRole("img")).toHaveAttribute(
+    "src",
+    `/uploads/${item.sessionId}/${item.id}?inline=1`,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -88,7 +91,10 @@ it("retries initial errors, loads the full history, and aborts requests on unmou
   fireEvent.error(screen.getByRole("img"));
   expect(screen.getByText(/Preview unavailable/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Expand photo.png" }));
-  expect(screen.getByRole("img")).toHaveAttribute("src", expect.stringContaining("/content"));
+  expect(screen.getByRole("img")).toHaveAttribute(
+    "src",
+    `/uploads/${item.sessionId}/${item.id}?inline=1`,
+  );
   expect(screen.queryByText("Load more")).not.toBeInTheDocument();
   await screen.findByText("other.txt");
   await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
@@ -106,11 +112,14 @@ it("shows the same unavailable label for BMP without requesting a thumbnail and 
   expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Expand photo.bmp" }));
-  expect(screen.getByRole("img")).toHaveAttribute("src", expect.stringContaining("/content"));
+  expect(screen.getByRole("img")).toHaveAttribute(
+    "src",
+    `/uploads/${item.sessionId}/${item.id}?inline=1`,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Collapse photo.bmp" }));
   expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   const download = screen.getByRole("link", { name: "Download" });
-  expect(download).toHaveAttribute("href", expect.stringContaining("/content?download=1"));
+  expect(download).toHaveAttribute("href", `/uploads/${item.sessionId}/${item.id}`);
   expect(download).toHaveAttribute("download", "photo.bmp");
 });

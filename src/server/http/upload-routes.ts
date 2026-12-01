@@ -1,20 +1,23 @@
-import { mkdir, readFile, realpath } from "node:fs/promises";
+import { type FileHandle, mkdir, open, realpath } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { pipeline } from "node:stream";
 
 import { isPreviewableUploadType, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
 import type { SessionReader } from "../application/session-reader.js";
 import { resolveHomeDirectory } from "../config.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
+import type { ApiRouterOptions } from "./api-router.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
-import { sendJson } from "./router.js";
+import { isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
+import { type ApiRouter, sendJson } from "./router.js";
+import { applyBinaryContentHeaders, contentDisposition } from "./security.js";
 import { isOpaqueId } from "./session-path.js";
 
-const SESSION_UPLOAD_PATH =
-  /^\/api\/v1\/sessions\/([^/]+)\/uploads(?:\/([^/]+)(\/(?:content|thumbnail))?)?$/;
-const UPLOAD_PREVIEW_CACHE_CONTROL = "private, max-age=86400";
+const SESSION_UPLOAD_API_PATH = /^\/api\/v1\/sessions\/([^/]+)\/uploads(?:\/([^/]+))?$/;
+const UPLOAD_CONTENT_PATH = /^\/uploads\/([^/]+)\/([^/]+)(\/thumbnail)?$/;
 
 async function* uploadChunks(request: IncomingMessage): AsyncIterable<Uint8Array> {
   let size = 0;
@@ -36,45 +39,78 @@ export async function uploadDirectory(
   await mkdir(configured, { recursive: true });
   return realpath(configured);
 }
+
+function decodeSessionId(encoded: string): string | null {
+  try {
+    const id = decodeURIComponent(encoded);
+    return isOpaqueId(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function openAttachmentFile(
+  filePath: string,
+): Promise<{ handle: FileHandle; size: number } | null> {
+  let handle: FileHandle;
+  try {
+    handle = await open(filePath, "r");
+  } catch (error) {
+    if (isMissingFile(error)) return null;
+    throw error;
+  }
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) {
+      await handle.close();
+      return null;
+    }
+    return { handle, size: info.size };
+  } catch (error) {
+    await handle.close().catch(() => {});
+    throw error;
+  }
+}
+
 export function createUploadRoutes(
   store: UploadStore,
   sessions: Pick<SessionReader, "getSession">,
 ): ApiRouteHandler {
   return {
-    matches: (url) => url.pathname === "/api/v1/uploads" || SESSION_UPLOAD_PATH.test(url.pathname),
+    matches: (url) => SESSION_UPLOAD_API_PATH.test(url.pathname),
     async handle(request, response, url) {
-      const match = SESSION_UPLOAD_PATH.exec(url.pathname);
-      const [, encodedSessionId, attachmentId, contentPath] = match ?? [];
-      let id: string | null;
-      try {
-        id = match ? decodeURIComponent(encodedSessionId!) : url.searchParams.get("sessionId");
-      } catch {
-        throw new RequestBodyError(400, "invalid_session", "Invalid sessionId");
-      }
-      if (!id) throw new RequestBodyError(400, "invalid_session", "sessionId is required");
-      if (!isOpaqueId(id)) throw new RequestBodyError(400, "invalid_session", "Invalid sessionId");
+      const match = SESSION_UPLOAD_API_PATH.exec(url.pathname);
+      const id = match && decodeSessionId(match[1]);
+      if (!match || !id) throw new RequestBodyError(400, "invalid_session", "Invalid sessionId");
+      const attachmentId = match[2];
       if (attachmentId && !validAttachmentId(attachmentId))
         throw new RequestBodyError(400, "invalid_session", "Invalid attachment ID");
       const method = request.method;
       if ((method === "POST" || method === "DELETE") && !isSameOrigin(request))
         throw new RequestBodyError(403, "forbidden", "Cross-origin uploads are not allowed");
-      let allowedMethod = "GET";
-      if (!match) allowedMethod = "POST";
-      else if (attachmentId && !contentPath) allowedMethod = "DELETE";
-      if (method !== allowedMethod) {
-        response.setHeader("Allow", allowedMethod);
-        sendJson(response, 405, {
-          error: { code: "method_not_allowed", message: "Method not allowed" },
-        });
+      const allowed = attachmentId ? ["DELETE"] : ["GET", "POST"];
+      if (!method || !allowed.includes(method)) {
+        response.setHeader("Allow", allowed.join(", "));
+        sendJson(
+          response,
+          405,
+          { error: { code: "method_not_allowed", message: "Method not allowed" } },
+          method === "HEAD",
+        );
         return true;
       }
-      if (!match) {
-        if (Number(request.headers["content-length"]) > MAX_UPLOAD_BYTES) {
-          request.resume();
-          throw new RequestBodyError(413, "body_too_large", "Files must be at most 20 MiB");
-        }
-        if (!(await sessions.getSession(id)))
-          throw new RequestBodyError(404, "not_found", "Session not found");
+      if (attachmentId) {
+        await store.delete(id, attachmentId);
+        sendJson(response, 200, { deleted: true });
+        return true;
+      }
+      if (method === "POST" && Number(request.headers["content-length"]) > MAX_UPLOAD_BYTES) {
+        request.resume();
+        throw new RequestBodyError(413, "body_too_large", "Files must be at most 20 MiB");
+      }
+      if (!(await sessions.getSession(id)))
+        throw new RequestBodyError(404, "not_found", "Session not found");
+      if (method === "POST") {
         const attachment = await store.upload(
           id,
           url.searchParams.get("filename") ?? "file",
@@ -82,47 +118,69 @@ export function createUploadRoutes(
           uploadChunks(request),
         );
         sendJson(response, 201, attachment);
-      } else if (!attachmentId) {
-        if (!(await sessions.getSession(id)))
-          throw new RequestBodyError(404, "not_found", "Session not found");
-        sendJson(response, 200, { items: await store.list(id) });
-      } else if (!contentPath) {
-        await store.delete(id, attachmentId);
-        sendJson(response, 200, { deleted: true });
-      } else if (contentPath === "/thumbnail") {
-        const data = await store.thumbnail(id, attachmentId);
-        if (!data) throw new RequestBodyError(404, "not_found", "Thumbnail unavailable");
-        response.setHeader("Content-Type", "image/webp");
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("Cache-Control", UPLOAD_PREVIEW_CACHE_CONTROL);
-        response.end(data);
       } else {
-        const content = await (async () => {
-          const attachment = await store.get(id, attachmentId);
-          if (!attachment) return null;
-          try {
-            return { attachment, data: await readFile(attachment.path) };
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-            throw error;
-          }
-        })();
-        if (!content) throw new RequestBodyError(404, "not_found", "Attachment not found");
-        const { attachment, data } = content;
-        const preview =
-          isPreviewableUploadType(attachment.type) && !url.searchParams.has("download");
-        response.setHeader("Content-Type", preview ? attachment.type : "application/octet-stream");
-        response.setHeader("X-Content-Type-Options", "nosniff");
-        response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-        response.setHeader("Cache-Control", preview ? UPLOAD_PREVIEW_CACHE_CONTROL : "no-store");
-        response.setHeader(
-          "Content-Disposition",
-          `${preview ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(attachment.filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
-        );
-        response.end(data);
+        sendJson(response, 200, { items: await store.list(id) });
       }
       return true;
     },
     mapError: () => false,
+  };
+}
+
+export function createUploadContentRoutes(
+  store: UploadStore,
+  options: ApiRouterOptions = {},
+): ApiRouter {
+  return async (request, response) => {
+    const url = requestUrl(request);
+    const match = UPLOAD_CONTENT_PATH.exec(url.pathname);
+    if (!match) return false;
+    const head = request.method === "HEAD";
+    const fail = (status: number, code: string, message: string): true => {
+      sendJson(response, status, { error: { code, message } }, head);
+      return true;
+    };
+    if (request.method !== "GET" && !head) {
+      response.setHeader("Allow", "GET, HEAD");
+      return fail(405, "method_not_allowed", "Method not allowed");
+    }
+    const [, encodedSessionId, attachmentId, thumbnailPath] = match;
+    const id = decodeSessionId(encodedSessionId);
+    if (!id) return fail(400, "invalid_session", "Invalid sessionId");
+    if (!validAttachmentId(attachmentId))
+      return fail(400, "invalid_session", "Invalid attachment ID");
+    if (thumbnailPath) {
+      const data = await store.thumbnail(id, attachmentId);
+      if (!data) return fail(404, "not_found", "Thumbnail unavailable");
+      response.setHeader("Content-Type", "image/webp");
+      applyBinaryContentHeaders(response, { preview: true });
+      response.setHeader("Content-Length", data.byteLength);
+      response.end(head ? undefined : data);
+      return true;
+    }
+    const attachment = await store.get(id, attachmentId);
+    const opened = attachment ? await openAttachmentFile(attachment.path) : null;
+    if (!attachment || !opened) return fail(404, "not_found", "Attachment not found");
+    const preview =
+      url.searchParams.get("inline") === "1" && isPreviewableUploadType(attachment.type);
+    applyBinaryContentHeaders(response, { preview });
+    response.setHeader("Content-Type", preview ? attachment.type : "application/octet-stream");
+    response.setHeader(
+      "Content-Disposition",
+      contentDisposition(preview ? "inline" : "attachment", attachment.filename),
+    );
+    response.setHeader("Content-Length", opened.size);
+    if (head) {
+      await opened.handle.close();
+      response.end();
+    } else if (response.destroyed) {
+      await opened.handle.close();
+    } else {
+      pipeline(opened.handle.createReadStream(), response, (error) => {
+        if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
+          reportRequestError(request, response, error, options);
+      });
+    }
+    return true;
   };
 }

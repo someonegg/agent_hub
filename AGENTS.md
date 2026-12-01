@@ -11,7 +11,7 @@
 
 - Keep `docs/usage.md` and `docs/development.md` concise, task-oriented guides for users and contributors respectively; link to technical details rather than embedding them.
 - Keep valuable implementation details, contracts, and runtime guarantees in `docs/reference/`; avoid duplicating them across guides.
-- Omit self-explanatory UI steps from technical documentation. Document behavior readers cannot infer from the interface, including state transitions, persistence, limits, and recovery.
+- Omit information readers can readily infer from context or standard conventions. Explain non-obvious behavior, including state transitions, persistence, limits, and recovery.
 - Change the root `README.md` sparingly, only when needed for the project overview, quick start, or essential user-facing information. Prefer links to focused documentation.
 - Update existing documentation when behavior changes; do not add documentation for every code change.
 

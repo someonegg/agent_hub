@@ -8,17 +8,18 @@ query, fragment, or path beyond the root.
 
 ## Hub routes
 
-| Hub route                         | Behavior                                                                         |
-| --------------------------------- | -------------------------------------------------------------------------------- |
-| `GET /api/nodes`                  | Lists Node IDs in configuration order.                                           |
-| `/api/nodes/<id>/v1/…`            | Proxies `/api/v1/…`, including terminal WebSocket upgrades.                      |
-| `/app/nodes/<id>/…`               | Serves the Node workspace (catalog and session reader).                          |
-| `/nodes/<id>/web/…`               | Proxies `/web/…` and rewrites `/web/` redirects under `/nodes/<id>`.             |
-| `/nodes/<id>/files/<uuid>`        | Proxies `/files/<uuid>` downloads with the Node's sandbox CSP intact.            |
-| `/nodes/<id>/files/<uuid>/view`   | Serves the preview page; status mirrors `HEAD /api/v1/files/<uuid>` on the Node. |
-| `/nodes/<id>/diffs/<uuid>`        | Serves the diff viewer; status mirrors `HEAD /api/v1/diffs/<uuid>` on the Node.  |
-| `/nodes/<id>/uploads/<sessionId>` | Serves the Node's upload history for a session.                                  |
-| `/nodes/<id>/artifacts`           | Serves the Node's published Pages list.                                          |
+| Hub route                                                    | Behavior                                                                               |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `GET /api/nodes`                                             | Lists Node IDs in configuration order.                                                 |
+| `/api/nodes/<id>/v1/…`                                       | Proxies `/api/v1/…`, including terminal WebSocket upgrades.                            |
+| `/app/nodes/<id>/…`                                          | Serves the Node workspace (catalog and session reader).                                |
+| `/nodes/<id>/web/…`                                          | Proxies `/web/…` and rewrites `/web/` redirects under `/nodes/<id>`.                   |
+| `/nodes/<id>/files/<uuid>`                                   | Proxies `/files/<uuid>` downloads with the Node's sandbox CSP intact.                  |
+| `/nodes/<id>/files/<uuid>/view`                              | Serves the preview page; status mirrors `HEAD /api/v1/files/<uuid>` on the Node.       |
+| `/nodes/<id>/diffs/<uuid>`                                   | Serves the diff viewer; status mirrors `HEAD /api/v1/diffs/<uuid>` on the Node.        |
+| `/nodes/<id>/uploads/<sessionId>`                            | Serves the Node's upload history for a session.                                        |
+| `/nodes/<id>/uploads/<sessionId>/<attachmentId>[/thumbnail]` | Proxies `/uploads/<sessionId>/<attachmentId>[/thumbnail]` with the Node's sandbox CSP. |
+| `/nodes/<id>/artifacts`                                      | Serves the Node's published Pages list.                                                |
 
 The Hub root opens the first configured Node. Tabs restore each Node's last
 workspace URL, drafts, and staged attachments during the current page load.

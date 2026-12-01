@@ -22,6 +22,7 @@ import { LOOPBACK_HOST, type ServerConfig } from "../config.js";
 import { DiffStore } from "../hosting/diff-store.js";
 import { FileStore } from "../hosting/file-store.js";
 import { hostingRoutes } from "../hosting/routes.js";
+import { UploadStore } from "../uploads/store.js";
 import type { ApiRouterOptions } from "./api-router.js";
 import {
   decodePath,
@@ -31,8 +32,9 @@ import {
   requestUrl,
 } from "./request-errors.js";
 import { type ApiRouter, emptyApiRouter, sendJson } from "./router.js";
-import { applySecurityHeaders } from "./security.js";
+import { applySecurityHeaders, CACHE_CONTROL } from "./security.js";
 import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
+import { createUploadContentRoutes } from "./upload-routes.js";
 
 const NODE_PAGE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/.*)?$`);
 
@@ -50,6 +52,7 @@ const CONTENT_TYPES: Record<string, string> = {
 type ServerOptions = ApiRouterOptions & {
   diffPageStatus?: (nodeId: string, diffId: string, signal: AbortSignal) => Promise<number>;
   filePreviewStatus?: (nodeId: string, fileId: string, signal: AbortSignal) => Promise<number>;
+  uploads?: UploadStore;
 };
 
 function sendText(
@@ -60,6 +63,7 @@ function sendText(
   contentType = "text/plain; charset=utf-8",
 ): void {
   response.statusCode = status;
+  response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
   response.setHeader("Content-Type", contentType);
   response.setHeader("Content-Length", Buffer.byteLength(message));
   response.end(headOnly ? undefined : message);
@@ -107,6 +111,10 @@ export function createServer(
   const hub = config.mode?.kind === "hub" ? config.mode : undefined;
   const clientRoot = standalone ? "" : realpathSync(config.clientDirectory);
   const hosting = hostingRoutes(config.hostingDirectory, options);
+  const uploadStore =
+    options.uploads ??
+    (config.uploadDirectory ? new UploadStore(config.uploadDirectory) : undefined);
+  const uploadContent = uploadStore ? createUploadContentRoutes(uploadStore, options) : undefined;
   const diffs = config.hostingDirectory ? new DiffStore(config.hostingDirectory) : undefined;
   const files = config.hostingDirectory ? new FileStore(config.hostingDirectory) : undefined;
   const clientRootPrefix = `${clientRoot}${sep}`;
@@ -116,6 +124,7 @@ export function createServer(
 
     try {
       if (!hub && (await hosting(request, response))) return;
+      if (!hub && uploadContent && (await uploadContent(request, response))) return;
       if (await apiRouter(request, response)) return;
       if (standalone) {
         sendText(response, 404, "Not found", headOnly);
@@ -130,7 +139,10 @@ export function createServer(
       }
       const { pathname, search } = requestUrl(request);
       if (isWorkspaceEntryAlias(pathname)) {
-        response.writeHead(302, { Location: WORKSPACE_HOME + search });
+        response.writeHead(302, {
+          Location: WORKSPACE_HOME + search,
+          "Cache-Control": CACHE_CONTROL.noStore,
+        });
         response.end();
         return;
       }
@@ -143,7 +155,10 @@ export function createServer(
         return;
       }
       if (nodeAlias) {
-        response.writeHead(302, { Location: `${WORKSPACE_HOME}nodes/${nodeAlias}/${search}` });
+        response.writeHead(302, {
+          Location: `${WORKSPACE_HOME}nodes/${nodeAlias}/${search}`,
+          "Cache-Control": CACHE_CONTROL.noStore,
+        });
         response.end();
         return;
       }
@@ -158,7 +173,6 @@ export function createServer(
       const uploadsPage = uploads && (hub ? uploads.node !== undefined : !uploads.node);
       const appPage =
         workspacePage || uploadsPage || (hostingPage && (hub ? nodePage : config.hostingDirectory));
-      if (diffPage || fileViewPage) response.setHeader("Cache-Control", "private, no-store");
       const relativePath = appPage
         ? "index.html"
         : (nodePage ? decodePath(pathname) : decodedPath).slice(1);
@@ -212,13 +226,19 @@ export function createServer(
         (fileViewPage && files && !(await files.previewExists(fileViewPage[1])))
           ? 404
           : 200;
-      if (
-        canonicalPath.startsWith(clientRootPrefix) &&
-        (await serveFile(response, canonicalPath, headOnly, pageStatus, (error) =>
-          reportRequestError(request, response, error, options),
-        ))
-      ) {
-        return;
+      if (canonicalPath.startsWith(clientRootPrefix)) {
+        let cacheControl: string = CACHE_CONTROL.noCache;
+        if (appPage) cacheControl = CACHE_CONTROL.noStore;
+        else if (canonicalPath.startsWith(`${clientRootPrefix}assets${sep}`))
+          cacheControl = CACHE_CONTROL.immutableAsset;
+        response.setHeader("Cache-Control", cacheControl);
+        if (
+          await serveFile(response, canonicalPath, headOnly, pageStatus, (error) =>
+            reportRequestError(request, response, error, options),
+          )
+        ) {
+          return;
+        }
       }
       sendText(response, 404, "Not found", headOnly);
     } catch (error) {
