@@ -101,3 +101,5 @@ Agent Hub 在会话所在的机器上读取会话记录，并通过 tmux 控制�
 - [技术参考（英文）](docs/reference/README.md)
 - [开发与截图（英文）](docs/development.md)
 - [架构决策（英文）](docs/adr/README.md)
+
+社区：[LINUX DO](https://linux.do/)

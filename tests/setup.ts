@@ -20,6 +20,7 @@ if (typeof window !== "undefined") {
   const { cleanup } = await import("@testing-library/react/pure");
   afterEach(() => {
     cleanup();
+    if (typeof window.localStorage?.clear === "function") window.localStorage.clear();
     window.sessionStorage.clear();
     Object.defineProperty(document, "hidden", {
       configurable: true,

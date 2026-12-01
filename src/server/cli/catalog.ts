@@ -5,7 +5,7 @@ import { CommandError, commandFailure } from "./command-error.js";
 import { formatTable, output, outputFailure } from "./output.js";
 import { SessionClient } from "./session-client.js";
 
-export function catalogHelp(kind: "project" | "agent"): string {
+function catalogHelp(kind: "project" | "agent"): string {
   return `Usage: ahub-cli ${kind} list [options]
   list      List known ${kind === "project" ? "project directories" : "agents"}
 Options: --url <http(s)-url> --json --timeout <seconds> (default 15) --help

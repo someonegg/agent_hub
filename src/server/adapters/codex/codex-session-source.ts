@@ -15,7 +15,6 @@ import type {
   SourceBindingEvent,
   SourceSessionEntry,
 } from "../../source/session-source.js";
-import { mergeBindingMetadata } from "../shared/binding-protocol.js";
 import { isExpectedIoError } from "../shared/io-errors.js";
 import {
   CheckpointedJsonlDecoder,
@@ -31,6 +30,7 @@ import {
   type RefreshTelemetry,
   sameFingerprint,
 } from "../shared/source-cache.js";
+import { mergeBindingMetadata } from "./binding-protocol.js";
 import { type IdentityAccumulatorState, IdentityResolver } from "./identity-resolver.js";
 import { codexBindingAttemptsFrom, codexInteraction } from "./interaction-parser.js";
 import { JsonlCatalogSource } from "./jsonl-catalog-source.js";

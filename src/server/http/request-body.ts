@@ -11,6 +11,7 @@ export class RequestBodyError extends Error {
       | "invalid_json"
       | "body_too_large"
       | "invalid_session"
+      | "invalid_attachment"
       | "forbidden"
       | "not_found",
     message: string,

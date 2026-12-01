@@ -55,9 +55,15 @@ describe("incremental Codex derivation", () => {
   });
 
   it("recombines cumulative decoder diagnostics ahead of retained normalizer diagnostics", () => {
+    const origin = {
+      sourceType: "codex" as const,
+      agent: "codex",
+      runtimeName: "Codex",
+      runtimeVersion: null,
+    };
     const normalizer = new DefaultSessionNormalizer();
     const first = normalizer.append(normalizer.create(descriptor), [record(1, {})], []);
-    const before = normalizer.materialize(first, sessionMetadata());
+    const before = normalizer.materialize(first, sessionMetadata(), origin);
     const decoderDiagnostics = Array.from({ length: 50 }, (_, index) => ({
       code: `decoder_${index}`,
       severity: "warning" as const,
@@ -65,7 +71,7 @@ describe("incremental Codex derivation", () => {
       ordinal: index + 1,
     }));
     const second = normalizer.append(first, [], decoderDiagnostics);
-    const after = normalizer.materialize(second, sessionMetadata());
+    const after = normalizer.materialize(second, sessionMetadata(), origin);
 
     expect(before.session.diagnostics.map(({ code }) => code)).toEqual(["unknown_record"]);
     expect(after.session.diagnostics).toEqual(decoderDiagnostics);

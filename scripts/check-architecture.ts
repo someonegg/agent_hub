@@ -44,6 +44,8 @@ export async function checkArchitecture() {
     await typescriptFiles(resolve(serverDirectory, "http")),
     tmuxImplementations,
   );
+  await assertNoServerCycles();
+  await assertAdrFrontmatter();
 }
 
 async function assertIndependent(files: string[], forbidden: string[]) {
@@ -57,6 +59,14 @@ async function assertIndependent(files: string[], forbidden: string[]) {
 }
 
 export function forbiddenDependencies(file: string, source: string, forbidden: string[]): string[] {
+  return relativeDependencies(file, source).filter((dependency) =>
+    forbidden.some(
+      (path) => modulePath(dependency) === modulePath(path) || dependency.startsWith(path + sep),
+    ),
+  );
+}
+
+function relativeDependencies(file: string, source: string): string[] {
   const dependencies: string[] = [];
   function visit(value: unknown): void {
     if (value === null || typeof value !== "object") return;
@@ -87,15 +97,7 @@ export function forbiddenDependencies(file: string, source: string, forbidden: s
       typeof target.value === "string" &&
       target.value.startsWith(".")
     ) {
-      const dependency = resolve(dirname(file), target.value);
-      if (
-        forbidden.some(
-          (path) =>
-            modulePath(dependency) === modulePath(path) || dependency.startsWith(path + sep),
-        )
-      ) {
-        dependencies.push(dependency);
-      }
+      dependencies.push(resolve(dirname(file), target.value));
     }
     Object.values(node).forEach(visit);
   }
@@ -104,6 +106,50 @@ export function forbiddenDependencies(file: string, source: string, forbidden: s
       .program,
   );
   return dependencies;
+}
+
+async function assertNoServerCycles(): Promise<void> {
+  const files = await typescriptFiles(serverDirectory);
+  const byModule = new Map(files.map((file) => [modulePath(file), file]));
+  const graph = new Map<string, string[]>();
+  for (const file of files) {
+    const key = modulePath(file);
+    const deps = relativeDependencies(file, await readFile(file, "utf8"))
+      .map(modulePath)
+      .filter((dep) => byModule.has(dep));
+    graph.set(key, [...new Set(deps)]);
+  }
+  const state = new Map<string, "visiting" | "visited">();
+  const stack: string[] = [];
+  function visit(node: string): void {
+    const current = state.get(node);
+    if (current === "visited") return;
+    if (current === "visiting") {
+      const cycle = [...stack.slice(stack.indexOf(node)), node].map((item) =>
+        relative(serverDirectory, byModule.get(item) ?? item),
+      );
+      assert.fail(`Circular dependency in src/server: ${cycle.join(" -> ")}`);
+    }
+    state.set(node, "visiting");
+    stack.push(node);
+    for (const dep of graph.get(node) ?? []) visit(dep);
+    stack.pop();
+    state.set(node, "visited");
+  }
+  for (const key of graph.keys()) visit(key);
+}
+
+async function assertAdrFrontmatter(): Promise<void> {
+  const adrDirectory = resolve("docs/adr");
+  const entries = await readdir(adrDirectory, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile() || !/^\d{4}-.*\.md$/.test(entry.name)) continue;
+    const file = join(adrDirectory, entry.name);
+    const content = await readFile(file, "utf8");
+    const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
+    assert.ok(match, `Missing YAML frontmatter in ${entry.name}`);
+    assert.match(match[1], /^date:\s*\d{4}-\d{2}-\d{2}\s*$/m, `Missing date in ${entry.name}`);
+  }
 }
 
 function modulePath(path: string): string {

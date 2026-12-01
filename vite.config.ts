@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import { resolve } from "node:path";
 
 import {
+  isHostingPagePath,
   isWorkspaceEntryAlias,
   parseUploadsPath,
   parseWorkspacePath,
@@ -29,9 +30,7 @@ export default defineConfig({
           const uploads = parseUploadsPath(pathname);
           if (
             (uploads && !uploads.node) ||
-            pathname === "/artifacts" ||
-            /^\/diffs\/[a-f0-9-]{36}$/.test(pathname) ||
-            /^\/files\/[a-f0-9-]{36}\/view$/.test(pathname) ||
+            isHostingPagePath(pathname) ||
             (workspace && !workspace.node)
           ) {
             request.url = `/index.html${(request.url ?? "").slice(pathname.length)}`;

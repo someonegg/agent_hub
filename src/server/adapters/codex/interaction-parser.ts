@@ -4,14 +4,10 @@ import type {
   DomainAgentInteraction,
   InteractionBindingAttempt,
 } from "../../domain/session-domain.js";
-import {
-  BINDING_MARKER,
-  bindingAttempts,
-  formatBindingCommand,
-} from "../shared/binding-protocol.js";
 import type { DecodedRecord } from "../shared/jsonl-decoder.js";
 import { isObject } from "../shared/jsonl-decoder.js";
 import { DEFAULT_KEY_BINDINGS, interruptSteps } from "../shared/session-management.js";
+import { BINDING_MARKER, bindingAttempts, formatBindingCommand } from "./binding-protocol.js";
 
 export function codexInteraction(
   projectDirectory?: string | null,

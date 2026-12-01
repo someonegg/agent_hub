@@ -32,7 +32,7 @@ export interface SessionNormalizer {
   materialize(
     state: SessionNormalizerState,
     metadata: SessionMetadata & { readonly threadId: string },
-    origin?: DomainSessionOrigin,
+    origin: DomainSessionOrigin,
   ): NormalizedSession;
 }
 
@@ -105,7 +105,7 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
   materialize(
     state: SessionNormalizerState,
     metadata: SessionMetadata & { readonly threadId: string },
-    origin: DomainSessionOrigin = DEFAULT_SESSION_ORIGIN,
+    origin: DomainSessionOrigin,
   ): NormalizedSession {
     const diagnostics = combinedDiagnostics(state);
     const warningCount = diagnostics.filter((diagnostic) => diagnostic.severity !== "info").length;
@@ -176,13 +176,6 @@ class LazyMap<K, V> implements MapOperations<K, V> {
     return (this.#copy ??= new Map(this.original)).delete(key);
   }
 }
-
-const DEFAULT_SESSION_ORIGIN: DomainSessionOrigin = {
-  sourceType: "test",
-  agent: "test",
-  runtimeName: "Test",
-  runtimeVersion: null,
-};
 
 function consumeRecord(
   record: DecodedRecord,

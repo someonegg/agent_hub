@@ -95,7 +95,7 @@ In another terminal, generate the English assets (outputs to `docs/images/`):
 ```sh
 node scripts/record-docs-intro.mjs
 node scripts/capture-docs-interaction.mjs
-npm run test:hosting
+npm run test:hosting -- --write-docs
 ```
 
 For `zh-CN` and `zh-TW` (outputs under `docs/images/zh-CN/` and
@@ -105,7 +105,7 @@ has run before running `scripts/test-hosting.mjs` directly):
 ```sh
 node scripts/record-docs-intro.mjs --language zh-CN
 node scripts/capture-docs-interaction.mjs --language zh-CN
-node --import tsx scripts/test-hosting.mjs --language zh-CN
+node --import tsx scripts/test-hosting.mjs --write-docs --language zh-CN
 ```
 
 - The first two scripts use fabricated sessions and mocked requests without

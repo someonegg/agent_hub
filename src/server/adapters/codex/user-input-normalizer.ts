@@ -5,8 +5,15 @@ import type {
 } from "../../domain/session-domain.js";
 import { MAX_PREVIEW_CHARS, truncateText } from "../../domain/session-text.js";
 import { isObject } from "../shared/jsonl-decoder.js";
-import type { ToolOutput } from "./response-item-parser.js";
 import { nonEmptyString } from "./value-readers.js";
+
+export interface ToolOutput {
+  callId: string;
+  ordinal: number;
+  timestamp: string | null;
+  output: string | null;
+  failed: boolean;
+}
 
 export interface UserInputRequest {
   readonly callId: string;

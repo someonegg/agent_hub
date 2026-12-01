@@ -101,3 +101,5 @@ Agent Hub 在工作階段所在的機器上讀取記錄，並透過 tmux 控制�
 - [技術參考（英文）](docs/reference/README.md)
 - [開發與截圖（英文）](docs/development.md)
 - [架構決策（英文）](docs/adr/README.md)
+
+社群：[LINUX DO](https://linux.do/)

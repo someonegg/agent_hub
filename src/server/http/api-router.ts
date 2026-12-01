@@ -10,23 +10,13 @@ import { UploadStore } from "../uploads/store.js";
 import { HttpQueryError } from "./query-params.js";
 import { RequestBodyError } from "./request-body.js";
 import { reportRequestError, requestUrl } from "./request-errors.js";
-import { type ApiRouter, sendJson } from "./router.js";
+import { type ApiErrorLogger, type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
 import { createSessionInteractionRoutes } from "./session-interaction-routes.js";
 import { createSessionManagementRoutes } from "./session-management-routes.js";
 import { createSessionReadRoutes } from "./session-read-routes.js";
 import { createUploadRoutes } from "./upload-routes.js";
 
-export interface ApiErrorLogger {
-  error(
-    message: string,
-    context: {
-      readonly requestId: string;
-      readonly error: unknown;
-      readonly method?: string;
-      readonly path?: string;
-    },
-  ): void;
-}
+export type { ApiErrorLogger, ApiRouterOptions };
 
 type InteractionApi = Pick<
   SessionInteractionService,
@@ -42,11 +32,6 @@ export interface ApiRouterDependencies {
   readonly operations?: OperationService;
   readonly uploadDirectory?: string;
   readonly uploads?: UploadStore;
-}
-
-export interface ApiRouterOptions {
-  readonly logger?: ApiErrorLogger;
-  readonly requestId?: () => string;
 }
 
 export function createApiRouter(

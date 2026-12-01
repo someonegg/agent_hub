@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-29
 ---
 
 # Scope the session workspace to /app/

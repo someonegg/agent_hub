@@ -1,10 +1,15 @@
+import type { ComponentProps } from "react";
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { HubOperation, InteractionResponse } from "../../src/shared/api-contract";
 
 import { api, ApiClientError } from "../../src/client/api/client";
-import { CreateSession, ManageSession } from "../../src/client/components/HubManagement";
+import {
+  CreateSession,
+  ManageSession as ControlledManageSession,
+} from "../../src/client/components/HubManagement";
+import { workspaceHome } from "../../src/client/node-path";
 import { browserStorage } from "../../src/client/state/browser-storage";
 import { setSessionComposerExpanded } from "../../src/client/state/composer-preferences";
 import { updatePreferences } from "../../src/client/state/preferences";
@@ -12,6 +17,23 @@ import { useHubOperation } from "../../src/client/state/use-hub-operation";
 import { baseSession, SESSION_ID } from "./session.fixtures";
 
 // @vitest-environment jsdom
+
+function ManageSession({
+  onChanged,
+  onDeleted,
+  ...props
+}: Omit<ComponentProps<typeof ControlledManageSession>, "controller"> & {
+  onChanged: () => void;
+  onDeleted?: () => void;
+}) {
+  const controller = useHubOperation(props.session.id, (operation) => {
+    if (operation.type === "delete") {
+      if (onDeleted) onDeleted();
+      else window.location.assign(workspaceHome());
+    } else onChanged();
+  });
+  return <ControlledManageSession {...props} controller={controller} showStatus />;
+}
 
 const pending: HubOperation = {
   phase: null,
@@ -92,11 +114,10 @@ describe("hub management", () => {
       }),
     };
     const renderControls = (interaction: InteractionResponse | null, busy = false) => (
-      <ManageSession
+      <ControlledManageSession
         session={session}
         interaction={interaction}
         controller={{ ...controller, busy }}
-        onChanged={vi.fn()}
       />
     );
     const view = render(renderControls(connected));
@@ -770,7 +791,7 @@ it.each(["auto", "yolo"] as const)(
       return (
         <>
           <ResumeSession session={session} controller={controller} />
-          <ManageSession session={session} onChanged={vi.fn()} controller={controller} />
+          <ControlledManageSession session={session} controller={controller} />
           <OperationStatus controller={controller} />
         </>
       );

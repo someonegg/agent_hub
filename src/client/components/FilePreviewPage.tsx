@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { FilePreviewResponse } from "../../shared/api-contract";
+import { parseFileViewPath } from "../../shared/workspace-path";
 
 import { api, ApiClientError } from "../api/client";
 import { copyText } from "../copy-text";
@@ -75,14 +76,14 @@ export function FilePreviewPage() {
   const copyTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    const match = /^\/files\/([a-f0-9-]{36})\/view$/.exec(localPagePath());
-    if (!match) {
+    const fileId = parseFileViewPath(localPagePath());
+    if (!fileId) {
       setError("fileNotFoundOrAlreadyCleanedUp");
       return;
     }
     const controller = new AbortController();
     api
-      .filePreview(match[1], controller.signal)
+      .filePreview(fileId, controller.signal)
       .then(setEntry)
       .catch((caught: Error) => {
         if (caught.name !== "AbortError") {

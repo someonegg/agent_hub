@@ -109,15 +109,6 @@ export function SessionPage({
               onStart={() => setManagementOperation(true)}
               onHandoffBusyChange={setHandoffBusy}
               session={reader.context.session}
-              onDeleted={() => {
-                cache?.storeMessages(sessionId, null);
-                onCatalogChanged?.();
-                onNavigate?.(null);
-              }}
-              onChanged={() => {
-                void reader.refreshLatest();
-                onCatalogChanged?.();
-              }}
             />
           }
           context={reader.context}
