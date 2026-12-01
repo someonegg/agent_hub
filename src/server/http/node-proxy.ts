@@ -14,6 +14,7 @@ import type { NodeTarget, ServerMode } from "../config.js";
 import { isSameOrigin } from "./origin.js";
 import { MalformedRequestError, requestUrl } from "./request-errors.js";
 import { type ApiRouter, emptyApiRouter, sendJson } from "./router.js";
+import { applyFallbackBaseSecurityHeaders } from "./security.js";
 import { SESSION_ID_PATTERN, SESSION_ROOT } from "./session-path.js";
 import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 
@@ -214,13 +215,12 @@ export function createNodeProxy(
           .toLowerCase();
         if (web) {
           // Published pages intentionally run in the Hub origin with the Node's hosting policy.
-          response.removeHeader("Content-Security-Policy");
           if (incoming.headers.location?.startsWith("/web/"))
             headers.location = `/nodes/${node.id}${incoming.headers.location}`;
         } else if (api || contentType === "application/json") {
-          response.removeHeader("Content-Security-Policy");
           delete headers["content-security-policy"];
         }
+        applyFallbackBaseSecurityHeaders(headers);
         response.writeHead(incoming.statusCode ?? 502, headers);
         incoming.on("error", () => response.destroy());
         incoming.pipe(response);

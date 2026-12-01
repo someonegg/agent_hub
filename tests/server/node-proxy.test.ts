@@ -320,6 +320,9 @@ it("isolates routes and preserves streams, upstream status, query, and response 
       expect(proxied.status).toBe(200);
       expect(proxied.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
       expect(proxied.headers.get("cache-control")).toBe(cacheControl);
+      expect(proxied.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(proxied.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(proxied.headers.get("x-frame-options")).toBe("DENY");
       expect(await proxied.text()).toBe(`Remote:${remoteHost}:${uploadPath}`);
     }
     const missingUpload = await fetch(
@@ -335,6 +338,9 @@ it("isolates routes and preserves streams, upstream status, query, and response 
       body: "hello",
     });
     expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(await response.json()).toEqual({
       id: "Remote",
       host: remoteHost,
@@ -374,6 +380,9 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     expect(hosted.status).toBe(302);
     expect(hosted.headers.get("location")).toBe("/nodes/Remote/web/page/snapshot/?view=1");
     expect(hosted.headers.get("content-security-policy")).toBeNull();
+    expect(hosted.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(hosted.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(hosted.headers.get("x-frame-options")).toBe("DENY");
   } finally {
     await cleanup();
   }

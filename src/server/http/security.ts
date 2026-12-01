@@ -1,52 +1,97 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 
-const SECURITY_HEADERS = {
-  "Content-Security-Policy":
-    "default-src 'self'; base-uri 'none'; font-src 'self' data:; form-action 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; media-src 'self'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'",
+const APP_CSP =
+  "default-src 'self'; base-uri 'none'; font-src 'self' data:; form-action 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; media-src 'self'; object-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'";
+
+const SANDBOX_CSP = "default-src 'none'; sandbox";
+
+const BASE_SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
 } as const;
 
-export const SANDBOX_CSP = "default-src 'none'; sandbox";
-
-export const CACHE_CONTROL = {
+const CACHE_CONTROL = {
   noStore: "private, no-store",
   noCache: "no-cache",
   immutableAsset: "public, max-age=31536000, immutable",
   privatePreview: "private, max-age=86400",
 } as const;
 
-export function applySecurityHeaders(response: ServerResponse, request: IncomingMessage): void {
+const TRANSIENT_CONTENT_HEADERS = [
+  "Content-Disposition",
+  "Accept-Ranges",
+  "Content-Range",
+] as const;
+
+export type ResponsePolicy =
+  | { readonly kind: "app-document"; readonly request: IncomingMessage }
+  | { readonly kind: "static-asset"; readonly immutable: boolean }
+  | { readonly kind: "api" }
+  | { readonly kind: "binary"; readonly preview: boolean }
+  | { readonly kind: "hosted-page" };
+
+function appContentSecurityPolicy(request: IncomingMessage): string {
   const secure = "encrypted" in request.socket && request.socket.encrypted;
   const host = request.headers.host;
   // Explicit WebSocket sources are needed by browsers that do not map 'self' to ws/wss.
   if (host && /^[a-zA-Z0-9.:[\]-]+$/.test(host)) {
-    response.setHeader(
-      "Content-Security-Policy",
-      `${SECURITY_HEADERS["Content-Security-Policy"]}; connect-src 'self' ${secure ? "wss" : "ws"}://${host}`,
-    );
+    return `${APP_CSP}; connect-src 'self' ${secure ? "wss" : "ws"}://${host}`;
   }
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
-    if (!response.hasHeader(name)) response.setHeader(name, value);
+  return APP_CSP;
+}
+
+function applyBaseSecurityHeaders(response: ServerResponse): void {
+  for (const [name, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+    response.setHeader(name, value);
   }
 }
 
-export function applyApiHeaders(response: ServerResponse): void {
-  response.removeHeader("Content-Security-Policy");
-  response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
+export function applyResponsePolicy(response: ServerResponse, policy: ResponsePolicy): void {
+  applyBaseSecurityHeaders(response);
+  switch (policy.kind) {
+    case "app-document":
+      response.setHeader("Content-Security-Policy", appContentSecurityPolicy(policy.request));
+      response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
+      return;
+    case "static-asset":
+      response.removeHeader("Content-Security-Policy");
+      response.setHeader(
+        "Cache-Control",
+        policy.immutable ? CACHE_CONTROL.immutableAsset : CACHE_CONTROL.noCache,
+      );
+      return;
+    case "binary":
+      response.setHeader("Content-Security-Policy", SANDBOX_CSP);
+      response.setHeader(
+        "Cache-Control",
+        policy.preview ? CACHE_CONTROL.privatePreview : CACHE_CONTROL.noStore,
+      );
+      return;
+    case "api":
+    case "hosted-page":
+      response.removeHeader("Content-Security-Policy");
+      response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
+      return;
+  }
 }
 
-export function applyBinaryContentHeaders(
-  response: ServerResponse,
-  options: { preview: boolean },
-): void {
-  response.setHeader("X-Content-Type-Options", "nosniff");
-  response.setHeader("Content-Security-Policy", SANDBOX_CSP);
-  response.setHeader(
-    "Cache-Control",
-    options.preview ? CACHE_CONTROL.privatePreview : CACHE_CONTROL.noStore,
+export function applyFallbackBaseSecurityHeaders(headers: OutgoingHttpHeaders): void {
+  const existing = new Set(
+    Object.entries(headers)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key.toLowerCase()),
   );
+  for (const [name, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+    const lower = name.toLowerCase();
+    if (!existing.has(lower)) headers[lower] = value;
+  }
+}
+
+export function resetTransientContentHeaders(response: ServerResponse): void {
+  for (const name of TRANSIENT_CONTENT_HEADERS) {
+    response.removeHeader(name);
+  }
 }
 
 export function contentDisposition(disposition: "attachment" | "inline", filename: string): string {

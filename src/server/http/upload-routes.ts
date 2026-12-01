@@ -13,7 +13,7 @@ import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
 import { isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
 import { type ApiRouter, sendJson } from "./router.js";
-import { applyBinaryContentHeaders, contentDisposition } from "./security.js";
+import { applyResponsePolicy, contentDisposition } from "./security.js";
 import { isOpaqueId } from "./session-path.js";
 
 const SESSION_UPLOAD_API_PATH = /^\/api\/v1\/sessions\/([^/]+)\/uploads(?:\/([^/]+))?$/;
@@ -153,7 +153,7 @@ export function createUploadContentRoutes(
       const data = await store.thumbnail(id, attachmentId);
       if (!data) return fail(404, "not_found", "Thumbnail unavailable");
       response.setHeader("Content-Type", "image/webp");
-      applyBinaryContentHeaders(response, { preview: true });
+      applyResponsePolicy(response, { kind: "binary", preview: true });
       response.setHeader("Content-Length", data.byteLength);
       response.end(head ? undefined : data);
       return true;
@@ -163,7 +163,7 @@ export function createUploadContentRoutes(
     if (!attachment || !opened) return fail(404, "not_found", "Attachment not found");
     const preview =
       url.searchParams.get("inline") === "1" && isPreviewableUploadType(attachment.type);
-    applyBinaryContentHeaders(response, { preview });
+    applyResponsePolicy(response, { kind: "binary", preview });
     response.setHeader("Content-Type", preview ? attachment.type : "application/octet-stream");
     response.setHeader(
       "Content-Disposition",

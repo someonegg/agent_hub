@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { ApiErrorLogger, ApiRouterOptions } from "./api-router.js";
 import { sendJson } from "./router.js";
+import { resetTransientContentHeaders } from "./security.js";
 
 export class MalformedRequestError extends Error {}
 export function requestUrl(request: IncomingMessage): URL {
@@ -56,7 +57,7 @@ export function reportRequestError(
     response.destroy();
     return;
   }
-  response.removeHeader("Content-Disposition");
+  resetTransientContentHeaders(response);
   sendJson(
     response,
     500,

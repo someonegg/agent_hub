@@ -405,26 +405,32 @@ describe("secure HTTP foundation", () => {
 
     const redirect = await fetch(base + "/", { redirect: "manual" });
     expect(redirect.status).toBe(302);
+    expect(redirect.headers.get("content-security-policy")).toBeNull();
     expect(redirect.headers.get("cache-control")).toBe("private, no-store");
 
     const spa = await fetch(`${base}/app/`);
     expect(spa.status).toBe(200);
+    expect(spa.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(spa.headers.get("cache-control")).toBe("private, no-store");
 
     const asset = await fetch(`${base}/assets/app-abc123.js`);
     expect(asset.status).toBe(200);
+    expect(asset.headers.get("content-security-policy")).toBeNull();
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
 
     const icon = await fetch(`${base}/favicon.svg`);
     expect(icon.status).toBe(200);
+    expect(icon.headers.get("content-security-policy")).toBeNull();
     expect(icon.headers.get("cache-control")).toBe("no-cache");
 
     const escapedAsset = await fetch(`${base}/assets/%2e%2e/favicon.svg`);
     expect(escapedAsset.status).toBe(200);
+    expect(escapedAsset.headers.get("content-security-policy")).toBeNull();
     expect(escapedAsset.headers.get("cache-control")).toBe("no-cache");
 
     const missingAsset = await fetch(`${base}/assets/missing.js`);
     expect(missingAsset.status).toBe(404);
+    expect(missingAsset.headers.get("content-security-policy")).toBeNull();
     expect(missingAsset.headers.get("cache-control")).toBe("private, no-store");
   });
 
