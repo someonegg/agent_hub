@@ -32,7 +32,7 @@ import {
   requestUrl,
 } from "./request-errors.js";
 import { type ApiRouter, emptyApiRouter, sendJson } from "./router.js";
-import { applySecurityHeaders, CACHE_CONTROL } from "./security.js";
+import { applyResponsePolicy, type ResponsePolicy } from "./security.js";
 import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 import { createUploadContentRoutes } from "./upload-routes.js";
 
@@ -61,12 +61,20 @@ function sendText(
   message: string,
   headOnly: boolean,
   contentType = "text/plain; charset=utf-8",
+  policy: ResponsePolicy = { kind: "api" },
 ): void {
   response.statusCode = status;
-  response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
+  applyResponsePolicy(response, policy);
   response.setHeader("Content-Type", contentType);
   response.setHeader("Content-Length", Buffer.byteLength(message));
   response.end(headOnly ? undefined : message);
+}
+
+function sendRedirect(response: ServerResponse, location: string): void {
+  response.statusCode = 302;
+  applyResponsePolicy(response, { kind: "api" });
+  response.setHeader("Location", location);
+  response.end();
 }
 
 async function serveFile(
@@ -119,7 +127,6 @@ export function createServer(
   const files = config.hostingDirectory ? new FileStore(config.hostingDirectory) : undefined;
   const clientRootPrefix = `${clientRoot}${sep}`;
   const requestListener: RequestListener = async (request, response) => {
-    applySecurityHeaders(response, request);
     const headOnly = request.method === "HEAD";
 
     try {
@@ -139,11 +146,7 @@ export function createServer(
       }
       const { pathname, search } = requestUrl(request);
       if (isWorkspaceEntryAlias(pathname)) {
-        response.writeHead(302, {
-          Location: WORKSPACE_HOME + search,
-          "Cache-Control": CACHE_CONTROL.noStore,
-        });
-        response.end();
+        sendRedirect(response, WORKSPACE_HOME + search);
         return;
       }
       const nodeAlias = hub ? parseNodeWorkspaceAlias(pathname) : null;
@@ -155,11 +158,7 @@ export function createServer(
         return;
       }
       if (nodeAlias) {
-        response.writeHead(302, {
-          Location: `${WORKSPACE_HOME}nodes/${nodeAlias}/${search}`,
-          "Cache-Control": CACHE_CONTROL.noStore,
-        });
-        response.end();
+        sendRedirect(response, `${WORKSPACE_HOME}nodes/${nodeAlias}/${search}`);
         return;
       }
       const decodedPath = decodePath(nodePage ? (nodePage[2] ?? "/") : pathname);
@@ -218,6 +217,7 @@ export function createServer(
           index.replace("</head>", '<meta name="ahub-multi-node"></head>'),
           headOnly,
           "text/html; charset=utf-8",
+          { kind: "app-document", request },
         );
         return;
       }
@@ -227,11 +227,15 @@ export function createServer(
           ? 404
           : 200;
       if (canonicalPath.startsWith(clientRootPrefix)) {
-        let cacheControl: string = CACHE_CONTROL.noCache;
-        if (appPage) cacheControl = CACHE_CONTROL.noStore;
-        else if (canonicalPath.startsWith(`${clientRootPrefix}assets${sep}`))
-          cacheControl = CACHE_CONTROL.immutableAsset;
-        response.setHeader("Cache-Control", cacheControl);
+        applyResponsePolicy(
+          response,
+          appPage
+            ? { kind: "app-document", request }
+            : {
+                kind: "static-asset",
+                immutable: canonicalPath.startsWith(`${clientRootPrefix}assets${sep}`),
+              },
+        );
         if (
           await serveFile(response, canonicalPath, headOnly, pageStatus, (error) =>
             reportRequestError(request, response, error, options),

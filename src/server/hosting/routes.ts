@@ -12,7 +12,7 @@ import {
   requestUrl,
 } from "../http/request-errors.js";
 import { type ApiRouter, sendEmpty, sendJson } from "../http/router.js";
-import { applyBinaryContentHeaders, CACHE_CONTROL, contentDisposition } from "../http/security.js";
+import { applyResponsePolicy, contentDisposition } from "../http/security.js";
 import { DiffStore } from "./diff-store.js";
 import { FileStore, inlinePreviewMimeType } from "./file-store.js";
 import { HostingStore } from "./store.js";
@@ -148,13 +148,13 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
           : null;
       if (range === "invalid") {
         response.statusCode = 416;
-        response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
+        applyResponsePolicy(response, { kind: "api" });
         response.setHeader("Content-Range", `bytes */${entry.size}`);
         response.setHeader("Content-Length", 0);
         response.end();
         return true;
       }
-      applyBinaryContentHeaders(response, { preview: Boolean(inlineMime) });
+      applyResponsePolicy(response, { kind: "binary", preview: Boolean(inlineMime) });
       if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
       response.setHeader("Content-Type", inlineMime ?? "application/octet-stream");
       response.setHeader(
@@ -213,8 +213,6 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
       missing();
       return true;
     }
-    response.removeHeader("Content-Security-Policy");
-    response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
     const entry = await store.get(match[1]);
     if (!entry) {
       missing();
@@ -222,6 +220,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
     }
     if (!match[2]) {
       response.statusCode = 302;
+      applyResponsePolicy(response, { kind: "hosted-page" });
       response.setHeader(
         "Location",
         `/web/${entry.artifact.id}/${entry.artifact.snapshotId}/${url.search}`,
@@ -249,6 +248,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
       if ((await stat(file)).isDirectory()) {
         if (!path.endsWith("/")) {
           response.statusCode = 302;
+          applyResponsePolicy(response, { kind: "hosted-page" });
           response.setHeader("Location", path + "/" + url.search);
           response.end();
           return true;
@@ -264,6 +264,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         missing();
         return true;
       }
+      applyResponsePolicy(response, { kind: "hosted-page" });
       response.setHeader(
         "Content-Type",
         types[extname(file).toLowerCase()] ?? "application/octet-stream",

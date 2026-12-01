@@ -311,6 +311,9 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
     headers: { Range: "bytes=999-" },
   });
   expect(invalidRange.status).toBe(416);
+  expect(invalidRange.headers.get("content-security-policy")).toBeNull();
+  expect(invalidRange.headers.get("cache-control")).toBe("private, no-store");
+  expect(invalidRange.headers.get("x-content-type-options")).toBe("nosniff");
   expect(invalidRange.headers.get("content-range")).toBe("bytes */16");
   expect(invalidRange.headers.get("content-type")).toBeNull();
   expect(invalidRange.headers.get("content-disposition")).toBeNull();
