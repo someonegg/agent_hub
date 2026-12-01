@@ -22,5 +22,6 @@ export async function startNode(config: ServerConfig) {
     createApiRouter({ ...hub, uploads }),
     hub.close,
     createTerminalPreviewWebSocket(hub.interaction),
+    { uploads },
   );
 }

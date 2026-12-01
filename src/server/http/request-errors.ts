@@ -56,6 +56,7 @@ export function reportRequestError(
     response.destroy();
     return;
   }
+  response.removeHeader("Content-Disposition");
   sendJson(
     response,
     500,

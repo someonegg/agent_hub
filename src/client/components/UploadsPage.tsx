@@ -12,7 +12,7 @@ import {
 import { api } from "../api/client";
 import { formatDate, formatNumber, t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
-import { nodeApiPath } from "../node-path";
+import { nodePagePath } from "../node-path";
 import { RequestError } from "./RequestError";
 
 export function UploadsPage({ sessionId }: { sessionId: string }) {
@@ -100,10 +100,10 @@ function UploadEntry({ item, onDeleted }: { item: UploadAttachment; onDeleted: (
         if (!controller.current!.signal.aborted) setBusy(false);
       });
   };
-  const attachmentUrl = nodeApiPath(
-    `/api/v1/sessions/${encodeURIComponent(item.sessionId)}/uploads/${encodeURIComponent(item.id)}`,
+  const attachmentUrl = nodePagePath(
+    `/uploads/${encodeURIComponent(item.sessionId)}/${encodeURIComponent(item.id)}`,
   );
-  const contentUrl = `${attachmentUrl}/content`;
+  const previewUrl = `${attachmentUrl}?inline=1`;
   const thumbnailUnavailable = !supportsUploadThumbnail(item.type) || thumbnailBroken;
   const image = isPreviewableUploadType(item.type);
   return (
@@ -128,7 +128,7 @@ function UploadEntry({ item, onDeleted }: { item: UploadAttachment; onDeleted: (
           ) : (
             <img
               key={expanded ? "original" : "thumbnail"}
-              src={expanded ? contentUrl : `${attachmentUrl}/thumbnail`}
+              src={expanded ? previewUrl : `${attachmentUrl}/thumbnail`}
               alt={item.filename}
               loading="lazy"
               decoding="async"
@@ -142,7 +142,7 @@ function UploadEntry({ item, onDeleted }: { item: UploadAttachment; onDeleted: (
       ) : null}
       {broken ? <p>{t("previewUnavailableDownloadTheFileBelow")}</p> : null}
       <div className="upload-actions">
-        <a href={`${contentUrl}?download=1`} download={item.filename}>
+        <a href={attachmentUrl} download={item.filename}>
           {t("download")}
         </a>
         {!confirming ? (

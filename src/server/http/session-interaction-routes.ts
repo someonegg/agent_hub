@@ -13,7 +13,7 @@ import { MessageValidationError, normalizeMessage } from "../interaction/message
 import type { ApiRouteHandler } from "./api-route-handler.js";
 import { isSameOrigin } from "./origin.js";
 import { readJsonObject, RequestBodyError } from "./request-body.js";
-import { sendJson } from "./router.js";
+import { sendEmpty, sendJson } from "./router.js";
 import { SESSION_ID_PATTERN, SESSION_ROOT, sessionPath } from "./session-path.js";
 
 const INTERACTION_PATH = new RegExp(
@@ -41,7 +41,6 @@ export function createSessionInteractionRoutes(
       if (operation === "terminal" && request.method === "GET") {
         if (!interaction?.captureTerminal) return interactionUnavailable(response);
         if ([...url.searchParams].length) invalidBody("terminal does not accept query parameters");
-        response.setHeader("Cache-Control", "no-store");
         sendJson(response, 200, await interaction.captureTerminal(id));
         return true;
       }
@@ -130,8 +129,7 @@ function isInteractionKey(value: unknown): value is InteractionKey {
 }
 
 function noContent(response: ServerResponse): true {
-  response.statusCode = 204;
-  response.end();
+  sendEmpty(response, 204);
   return true;
 }
 

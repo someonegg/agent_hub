@@ -84,7 +84,7 @@ describe("interaction HTTP API", () => {
     });
     expect(response.status).toBe(426);
     expect(response.headers.get("upgrade")).toBe("websocket");
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     if (method === "HEAD") expect(await response.text()).toBe("");
     else expect(await response.json()).toMatchObject({ error: { code: "websocket_required" } });
   });

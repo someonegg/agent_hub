@@ -84,6 +84,26 @@ async function fixture(timeoutMs = 5000) {
         response.writeHead(204, { "Retry-After": "2" }).end();
       } else if (request.url?.startsWith("/web/")) {
         response.writeHead(302, { Location: "/web/page/snapshot/?view=1" }).end();
+      } else if (request.url?.startsWith("/uploads/")) {
+        if (request.url.includes("missing=1")) {
+          response.writeHead(404, {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "private, no-store",
+          });
+          response.end(JSON.stringify({ error: { code: "not_found" } }));
+        } else {
+          const thumbnail = request.url.endsWith("/thumbnail");
+          const preview = thumbnail || request.url.includes("inline=1");
+          let contentType = "application/octet-stream";
+          if (thumbnail) contentType = "image/webp";
+          else if (preview) contentType = "image/png";
+          response.writeHead(200, {
+            "Content-Type": contentType,
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": preview ? "private, max-age=86400" : "private, no-store",
+          });
+          response.end(`${id}:${request.headers.host}:${request.url}`);
+        }
       } else {
         response.setHeader("Content-Type", "application/json; charset=utf-8");
         response.setHeader("Content-Security-Policy", "connect-src ws://node.test");
@@ -290,7 +310,25 @@ it("isolates routes and preserves streams, upstream status, query, and response 
 
     const remote = upstreams[1]!;
     const remoteHost = new URL(address(remote.server)).host;
-    const path = "/v1/uploads?filename=hello.txt";
+    const attachmentId = "00000000-0000-4000-8000-000000000001";
+    for (const [uploadPath, cacheControl] of [
+      [`/uploads/${session}/${attachmentId}`, "private, no-store"],
+      [`/uploads/${session}/${attachmentId}?inline=1`, "private, max-age=86400"],
+      [`/uploads/${session}/${attachmentId}/thumbnail`, "private, max-age=86400"],
+    ] as const) {
+      const proxied = await fetch(url + "/nodes/Remote" + uploadPath);
+      expect(proxied.status).toBe(200);
+      expect(proxied.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+      expect(proxied.headers.get("cache-control")).toBe(cacheControl);
+      expect(await proxied.text()).toBe(`Remote:${remoteHost}:${uploadPath}`);
+    }
+    const missingUpload = await fetch(
+      `${url}/nodes/Remote/uploads/${session}/${attachmentId}?missing=1`,
+    );
+    expect(missingUpload.status).toBe(404);
+    expect(missingUpload.headers.get("content-security-policy")).toBeNull();
+    expect(missingUpload.headers.get("cache-control")).toBe("private, no-store");
+    const path = `/v1/sessions/${session}/uploads?filename=hello.txt`;
     const response = await fetch(url + "/api/nodes/Remote" + path, {
       method: "POST",
       headers: { Origin: url },
@@ -330,6 +368,7 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     const catalog = await fetch(url + "/api/nodes/local/v1/sessions?after=revision");
     expect(catalog.status).toBe(204);
     expect(catalog.headers.get("retry-after")).toBe("2");
+    expect(catalog.headers.get("content-security-policy")).toBeNull();
     expect(upstreams[0]!.requests[0]?.headers.origin).toBeUndefined();
     const hosted = await fetch(url + "/nodes/Remote/web/page/?view=1", { redirect: "manual" });
     expect(hosted.status).toBe(302);
@@ -349,7 +388,7 @@ it("checks Origin on API writes, Web writes, and upgrades and omits it upstream"
       ["POST", `/sessions/${session}/archive`],
       ["POST", `/sessions/${session}/exit`],
       ["DELETE", `/sessions/${session}`],
-      ["POST", "/uploads"],
+      ["POST", `/sessions/${session}/uploads`],
       ["DELETE", `/sessions/${session}/uploads/item`],
     ] as const;
     for (const [method, path] of routes) {

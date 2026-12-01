@@ -401,19 +401,31 @@ async function capture(
     "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AA==",
     "base64",
   );
-  await context.route("**/api/v1/**", async (route) => {
+  const uploadContentPath = `/uploads/${encodeURIComponent(session.id)}/${historyAttachment.id}`;
+  const uploadPreviewUrl = `${uploadContentPath}?inline=1`;
+  await context.route("**/uploads/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
-    if (path.endsWith("/uploads/docs-upload-1/thumbnail")) {
+    if (path === `${uploadContentPath}/thumbnail`) {
       thumbnailRequests += 1;
       if (thumbnailMissing) return route.fulfill({ status: 404 });
       return route.fulfill({ contentType: "image/png", body: imageBuffer });
     }
-    if (path.endsWith("/uploads/docs-upload-1/content"))
+    if (path === uploadContentPath) {
+      const preview = url.searchParams.get("inline") === "1";
       return route.fulfill({
-        contentType: historyAttachment.type,
+        contentType: preview ? historyAttachment.type : "application/octet-stream",
+        headers: {
+          "Content-Disposition": `${preview ? "inline" : "attachment"}; filename="${historyAttachment.filename}"`,
+        },
         body: historyAttachment.type === "image/bmp" ? bmpBuffer : imageBuffer,
       });
+    }
+    return route.continue();
+  });
+  await context.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
     if (path.endsWith("/uploads/docs-upload-1") && route.request().method() === "DELETE") {
       if (++deletionAttempts === 1)
         return route.fulfill({
@@ -427,7 +439,7 @@ async function capture(
       return route.fulfill({
         json: { items: historyDeleted ? [] : [historyAttachment] },
       });
-    if (path === "/api/v1/uploads" && route.request().method() === "POST") {
+    if (path.endsWith("/uploads") && route.request().method() === "POST") {
       uploadedNames.push(url.searchParams.get("filename"));
       return route.fulfill({
         json: historyAttachment,
@@ -706,7 +718,7 @@ async function capture(
           .click();
         const image = history.getByRole("img", { name: filename, exact: true });
         await image.evaluate((element) => element.decode());
-        if (!(await image.getAttribute("src")).endsWith("/content"))
+        if ((await image.getAttribute("src")) !== uploadPreviewUrl)
           throw new Error(`${type} did not expand the original`);
         await history
           .getByRole("button", { name: label(`Collapse ${filename}`), exact: true })
@@ -752,7 +764,7 @@ async function capture(
       throw new Error("History did not load the thumbnail");
     await history.getByRole("button", { name: label("Expand dashboard.png"), exact: true }).click();
     await historyImage.evaluate((element) => element.decode());
-    if (!(await historyImage.getAttribute("src")).endsWith("/content"))
+    if ((await historyImage.getAttribute("src")) !== uploadPreviewUrl)
       throw new Error("Expansion did not load the original");
     await history
       .getByRole("button", { name: label("Collapse dashboard.png"), exact: true })

@@ -131,9 +131,10 @@ it("serves immutable snapshot paths, MIME and HEAD with independent headers and 
       })
     ).status,
   ).toBe(403);
-  expect(
-    (await fetch(base + "/api/v1/artifacts/" + artifact.id, { method: "DELETE" })).status,
-  ).toBe(204);
+  const deleted = await fetch(base + "/api/v1/artifacts/" + artifact.id, { method: "DELETE" });
+  expect(deleted.status).toBe(204);
+  expect(deleted.headers.get("content-security-policy")).toBeNull();
+  expect(deleted.headers.get("cache-control")).toBe("private, no-store");
   expect((await fetch(base + snapshot)).status).toBe(404);
   expect((await fetch(base + artifact.url)).status).toBe(404);
   expect(scan).not.toHaveBeenCalled();

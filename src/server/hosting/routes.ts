@@ -11,7 +11,8 @@ import {
   reportRequestError,
   requestUrl,
 } from "../http/request-errors.js";
-import { type ApiRouter, sendJson } from "../http/router.js";
+import { type ApiRouter, sendEmpty, sendJson } from "../http/router.js";
+import { applyBinaryContentHeaders, CACHE_CONTROL, contentDisposition } from "../http/security.js";
 import { DiffStore } from "./diff-store.js";
 import { FileStore, inlinePreviewMimeType } from "./file-store.js";
 import { HostingStore } from "./store.js";
@@ -48,19 +49,6 @@ const crossOriginError = {
   error: { code: "forbidden", message: "Cross-origin requests are not allowed" },
 };
 
-function contentDisposition(disposition: "attachment" | "inline", filename: string): string {
-  const ascii =
-    filename
-      .replace(/[^\x20-\x7e]/g, "_")
-      .replace(/["\\]/g, "_")
-      .trim() || "download";
-  const encoded = encodeURIComponent(filename).replace(
-    /['()*]/g,
-    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
-}
-
 function parseByteRange(
   header: string,
   size: number,
@@ -96,7 +84,6 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
       return true;
     }
     if (path.startsWith("/api/v1/diffs")) {
-      response.setHeader("Cache-Control", "private, no-store");
       const match = /^\/api\/v1\/diffs\/([^/]+)$/.exec(path);
       const entry = diffs && match && request.method === "GET" ? await diffs.get(match[1]) : null;
       if (diffs && match && request.method === "DELETE" && !isSameOrigin(request)) {
@@ -110,8 +97,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         (await diffs.exists(match[1]))
       ) {
         if (!head) await diffs.delete(match[1]);
-        response.statusCode = head ? 200 : 204;
-        response.end();
+        sendEmpty(response, head ? 200 : 204);
       } else {
         sendJson(
           response,
@@ -125,15 +111,13 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
       return true;
     }
     if (path.startsWith("/api/v1/files")) {
-      response.setHeader("Cache-Control", "private, no-store");
       const match = /^\/api\/v1\/files\/([^/]+)$/.exec(path);
       const entry =
         files && match && request.method === "GET" ? await files.getPreview(match[1]) : null;
       if (entry) {
         sendJson(response, 200, entry);
       } else if (files && match && head && (await files.previewExists(match[1]))) {
-        response.statusCode = 200;
-        response.end();
+        sendEmpty(response, 200);
       } else {
         sendJson(response, 404, { error: { code: "not_found", message: "File not found" } }, head);
       }
@@ -157,10 +141,6 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         url.searchParams.get("inline") === "1"
           ? inlinePreviewMimeType(entry.metadata.filename, entry.metadata.preview)
           : null;
-      response.setHeader("X-Content-Type-Options", "nosniff");
-      response.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-      response.setHeader("Cache-Control", "private, no-store");
-      if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
       const rangeHeader = request.headers.range;
       const range =
         inlineMime && !head && typeof rangeHeader === "string"
@@ -168,11 +148,14 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
           : null;
       if (range === "invalid") {
         response.statusCode = 416;
+        response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
         response.setHeader("Content-Range", `bytes */${entry.size}`);
         response.setHeader("Content-Length", 0);
         response.end();
         return true;
       }
+      applyBinaryContentHeaders(response, { preview: Boolean(inlineMime) });
+      if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
       response.setHeader("Content-Type", inlineMime ?? "application/octet-stream");
       response.setHeader(
         "Content-Disposition",
@@ -221,10 +204,8 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         sendJson(response, 403, crossOriginError);
         return true;
       }
-      if (await store.delete(deletion[1])) {
-        response.statusCode = 204;
-        response.end();
-      } else missing();
+      if (await store.delete(deletion[1])) sendEmpty(response, 204);
+      else missing();
       return true;
     }
     const match = /^\/web\/([a-f0-9]{32})\/(?:([a-f0-9]{32})\/(.*))?$/.exec(path);
@@ -233,7 +214,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
       return true;
     }
     response.removeHeader("Content-Security-Policy");
-    response.setHeader("Cache-Control", "private, no-store");
+    response.setHeader("Cache-Control", CACHE_CONTROL.noStore);
     const entry = await store.get(match[1]);
     if (!entry) {
       missing();

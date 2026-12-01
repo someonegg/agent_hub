@@ -100,7 +100,7 @@ export const api = {
     request<FilePreviewResponse>(`/api/v1/files/${encodeURIComponent(id)}`, signal),
   upload: (file: File, signal: AbortSignal, sessionId: string) =>
     request<UploadAttachment>(
-      `/api/v1/uploads?sessionId=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(file.name)}`,
+      `/api/v1/sessions/${encodeURIComponent(sessionId)}/uploads?filename=${encodeURIComponent(file.name)}`,
       signal,
       {
         method: "POST",

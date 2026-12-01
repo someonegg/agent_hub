@@ -20,6 +20,9 @@ import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 const API_PATH = new RegExp(`^/api/nodes/(${NODE_ID_PATTERN})(/v1(?:/.*)?)$`);
 const WEB_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/web(?:/.*)?)$`);
 const FILE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/files/[^/]+)$`);
+const UPLOAD_CONTENT_PATH = new RegExp(
+  `^/nodes/(${NODE_ID_PATTERN})(/uploads/[^/]+/[^/]+(?:/thumbnail)?)$`,
+);
 const TERMINAL_PATH = new RegExp(`^${SESSION_ROOT}/${SESSION_ID_PATTERN}/terminal-preview$`);
 const HOP_HEADERS = [
   "connection",
@@ -141,7 +144,8 @@ export function createNodeProxy(
       const api = API_PATH.exec(pathname);
       const web = WEB_PATH.exec(pathname);
       const file = FILE_PATH.exec(pathname);
-      const match = api ?? web ?? file;
+      const uploadContent = UPLOAD_CONTENT_PATH.exec(pathname);
+      const match = api ?? web ?? file ?? uploadContent;
       if (!match) return emptyApiRouter(request, response);
       const node = nodes.get(match[1]);
       if (!node) {
@@ -213,7 +217,7 @@ export function createNodeProxy(
           response.removeHeader("Content-Security-Policy");
           if (incoming.headers.location?.startsWith("/web/"))
             headers.location = `/nodes/${node.id}${incoming.headers.location}`;
-        } else if (contentType === "application/json") {
+        } else if (api || contentType === "application/json") {
           response.removeHeader("Content-Security-Policy");
           delete headers["content-security-policy"];
         }

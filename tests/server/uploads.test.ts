@@ -8,12 +8,19 @@ import { describe, expect, it, vi } from "vitest";
 
 import { RequestBodyError } from "../../src/server/http/request-body.js";
 import { sendJson } from "../../src/server/http/router.js";
-import { createUploadRoutes, uploadDirectory } from "../../src/server/http/upload-routes.js";
+import {
+  createUploadContentRoutes,
+  createUploadRoutes,
+  uploadDirectory,
+} from "../../src/server/http/upload-routes.js";
 import { UploadStore } from "../../src/server/uploads/store.js";
 import type { UploadAttachment } from "../../src/shared/uploads.js";
 import { MAX_UPLOAD_BYTES } from "../../src/shared/uploads.js";
 import { cleanupAfterEach } from "../helpers/cleanup.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
+
+const uploadSessionId = "session-one-000000000000";
+const uploadApiPath = `/api/v1/sessions/${uploadSessionId}/uploads`;
 
 vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof fs>()),
@@ -36,9 +43,13 @@ async function fixture() {
       .fn()
       .mockImplementation(async (id: string) => (id === "missing-0000000000000000" ? null : {})),
   });
+  const contentRoute = createUploadContentRoutes(store);
   const server = createServer(async (request, response) => {
     try {
-      await route.handle(request, response, new URL(request.url!, "http://localhost"));
+      if (await contentRoute(request, response)) return;
+      const url = new URL(request.url!, "http://localhost");
+      if (route.matches(url) && (await route.handle(request, response, url))) return;
+      sendJson(response, 404, { error: { code: "not_found" } });
     } catch (error) {
       sendJson(response, error instanceof RequestBodyError ? error.status : 500, {
         error: { code: error instanceof RequestBodyError ? error.code : "internal_error" },
@@ -70,7 +81,7 @@ describe("uploads", () => {
         "data.deleting",
       ].map(async (filename) => {
         const response = await fetch(
-          `${origin}/api/v1/uploads?sessionId=session-one-000000000000&filename=${encodeURIComponent(filename)}`,
+          `${origin}${uploadApiPath}?filename=${encodeURIComponent(filename)}`,
           { method: "POST", body: "hello\u0000world" },
         );
         expect(response.status).toBe(201);
@@ -85,12 +96,12 @@ describe("uploads", () => {
     expect(new Set(results).size).toBe(7);
     expect(results[0]).toMatch(/[0-9a-f-]{36}\.txt$/);
     expect(results[2]).toMatch(/[0-9a-f-]{36}$/);
-    expect(await store.list("session-one-000000000000")).toHaveLength(7);
+    expect(await store.list(uploadSessionId)).toHaveLength(7);
   });
 
   it("rejects declared oversize and cross-origin requests", async () => {
     const { origin } = await fixture();
-    const forbidden = await fetch(`${origin}/api/v1/uploads?sessionId=session-one-000000000000`, {
+    const forbidden = await fetch(`${origin}${uploadApiPath}`, {
       method: "POST",
       headers: { Origin: "https://example.com" },
       body: "data",
@@ -98,7 +109,7 @@ describe("uploads", () => {
     expect(forbidden.status).toBe(403);
     const status = await new Promise<number>((resolve, reject) => {
       const request = httpRequest(
-        `${origin}/api/v1/uploads?sessionId=session-one-000000000000`,
+        `${origin}${uploadApiPath}`,
         { method: "POST", headers: { "Content-Length": MAX_UPLOAD_BYTES + 1 } },
         (response) => {
           response.resume();
@@ -113,24 +124,20 @@ describe("uploads", () => {
   it("rejects actual chunked oversize and removes partial files", async () => {
     const { origin, store } = await fixture();
     const status = await new Promise<number>((resolve, reject) => {
-      const request = httpRequest(
-        `${origin}/api/v1/uploads?sessionId=session-one-000000000000`,
-        { method: "POST" },
-        (response) => {
-          response.resume();
-          resolve(response.statusCode!);
-        },
-      );
+      const request = httpRequest(`${origin}${uploadApiPath}`, { method: "POST" }, (response) => {
+        response.resume();
+        resolve(response.statusCode!);
+      });
       request.on("error", reject);
       request.write(Buffer.alloc(MAX_UPLOAD_BYTES));
       request.end(Buffer.alloc(1));
     });
     expect(status).toBe(413);
-    expect(await store.list("session-one-000000000000")).toEqual([]);
+    expect(await store.list(uploadSessionId)).toEqual([]);
   });
   it("removes files when the sender disconnects", async () => {
     const { origin, directory } = await fixture();
-    const request = httpRequest(`${origin}/api/v1/uploads?sessionId=session-one-000000000000`, {
+    const request = httpRequest(`${origin}${uploadApiPath}`, {
       method: "POST",
     });
     request.on("error", () => undefined);
@@ -161,14 +168,14 @@ describe("uploads", () => {
 it("returns a storage error without creating an upload when its directory is a file", async () => {
   const { origin, directory } = await fixture();
   // A successful request creates the configured nested directory.
-  await fetch(`${origin}/api/v1/uploads?sessionId=session-one-000000000000`, {
+  await fetch(`${origin}${uploadApiPath}`, {
     method: "POST",
     body: "first",
   });
   const { writeFile } = await import("node:fs/promises");
   await rm(directory, { recursive: true });
   await writeFile(directory, "not a directory");
-  const response = await fetch(`${origin}/api/v1/uploads?sessionId=session-one-000000000000`, {
+  const response = await fetch(`${origin}${uploadApiPath}`, {
     method: "POST",
     body: "second",
   });
@@ -186,13 +193,13 @@ it("removes the partial file when a disk write fails", async () => {
   await rm(join(directory, "probe"));
   const write = vi.spyOn(prototype, "writeFile").mockRejectedValueOnce(new Error("Disk full"));
   try {
-    const response = await fetch(`${origin}/api/v1/uploads?sessionId=session-one-000000000000`, {
+    const response = await fetch(`${origin}${uploadApiPath}`, {
       method: "POST",
       body: "payload",
     });
     expect(response.status).toBe(500);
     expect(write).toHaveBeenCalledOnce();
-    expect(await store.list("session-one-000000000000")).toEqual([]);
+    expect(await store.list(uploadSessionId)).toEqual([]);
   } finally {
     write.mockRestore();
   }
@@ -206,12 +213,12 @@ it.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
     const { chmod } = await import("node:fs/promises");
     await chmod(directory, 0o500);
     try {
-      const response = await fetch(`${origin}/api/v1/uploads?sessionId=session-one-000000000000`, {
+      const response = await fetch(`${origin}${uploadApiPath}`, {
         method: "POST",
         body: "payload",
       });
       expect(response.status).toBe(500);
-      expect(await store.list("session-one-000000000000")).toEqual([]);
+      expect(await store.list(uploadSessionId)).toEqual([]);
     } finally {
       await chmod(directory, 0o700);
     }
@@ -220,17 +227,16 @@ it.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
 
 it("requires a known session and isolates content, deletion, and active file types", async () => {
   const { origin, store } = await fixture();
-  expect((await fetch(`${origin}/api/v1/uploads`, { method: "POST", body: "x" })).status).toBe(400);
   expect(
     (
-      await fetch(`${origin}/api/v1/uploads?sessionId=missing-0000000000000000`, {
+      await fetch(`${origin}/api/v1/sessions/missing-0000000000000000/uploads`, {
         method: "POST",
         body: "x",
       })
     ).status,
   ).toBe(404);
   const response = await fetch(
-    `${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=active.svg`,
+    `${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=active.svg`,
     {
       method: "POST",
       headers: { "Content-Type": "image/svg+xml" },
@@ -238,15 +244,16 @@ it("requires a known session and isolates content, deletion, and active file typ
     },
   );
   const attachment = (await response.json()) as UploadAttachment;
-  const content = `/api/v1/sessions/one-00000000000000000/uploads/${attachment.id}/content`;
+  const content = `/uploads/one-00000000000000000/${attachment.id}`;
   expect(
     (await fetch(origin + content.replace("/one-00000000000000000/", "/two-00000000000000000/")))
       .status,
   ).toBe(404);
-  expect((await fetch(origin + content)).headers.get("content-type")).toBe(
-    "application/octet-stream",
-  );
-  expect((await fetch(origin + content)).headers.get("content-disposition")).toMatch(/^attachment/);
+  const active = await fetch(`${origin}${content}?inline=1`);
+  expect(active.headers.get("content-type")).toBe("application/octet-stream");
+  expect(active.headers.get("content-disposition")).toMatch(/^attachment;/);
+  expect(active.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(active.headers.get("cache-control")).toBe("private, no-store");
   expect((await fetch(origin + content.replace(attachment.id, "..%2F..%2Fsecret"))).status).toBe(
     400,
   );
@@ -264,26 +271,29 @@ it("requires a known session and isolates content, deletion, and active file typ
 });
 
 it.each([
-  ["/api/v1/uploads?sessionId=one-00000000000000000", "GET", "POST"],
-  ["/api/v1/sessions/one-00000000000000000/uploads", "POST", "GET"],
+  ["/api/v1/sessions/one-00000000000000000/uploads", "DELETE", "GET, POST"],
   [
     "/api/v1/sessions/one-00000000000000000/uploads/00000000-0000-4000-8000-000000000001",
     "GET",
     "DELETE",
   ],
+  ["/api/v1/sessions/one-00000000000000000/uploads", "HEAD", "GET, POST"],
+  ["/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001", "DELETE", "GET, HEAD"],
   [
-    "/api/v1/sessions/one-00000000000000000/uploads/00000000-0000-4000-8000-000000000001/content",
-    "DELETE",
-    "GET",
+    "/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001/thumbnail",
+    "POST",
+    "GET, HEAD",
   ],
 ])("restricts %s to its supported method", async (path, method, allowed) => {
   const { origin } = await fixture();
   const response = await fetch(origin + path, { method });
   expect(response.status).toBe(405);
   expect(response.headers.get("allow")).toBe(allowed);
-  expect(await response.json()).toEqual({
-    error: { code: "method_not_allowed", message: "Method not allowed" },
-  });
+  if (method === "HEAD") expect(await response.text()).toBe("");
+  else
+    expect(await response.json()).toEqual({
+      error: { code: "method_not_allowed", message: "Method not allowed" },
+    });
 });
 
 it("returns all uploads newest first and persists metadata across restarts", async () => {
@@ -309,7 +319,7 @@ it("returns all uploads newest first and persists metadata across restarts", asy
   );
   expect(
     (
-      await fetch(`${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=same.png`, {
+      await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=same.png`, {
         method: "POST",
         headers: { "Content-Type": "image/png" },
         body: "png",
@@ -361,7 +371,7 @@ it.each([
 ])("recovers deletion interrupted at %s using %s", async (step, recovery) => {
   const { origin, directory, store } = await fixture();
   const attachment = (await (
-    await fetch(`${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=a.txt`, {
+    await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=a.txt`, {
       method: "POST",
       body: "data",
     })
@@ -379,7 +389,9 @@ it.each([
   failure.mockRestore();
   expect(await store.list("one-00000000000000000")).toEqual([]);
   expect(await store.get("one-00000000000000000", attachment.id)).toBeNull();
-  expect((await fetch(target + "/content")).status).toBe(404);
+  expect((await fetch(`${origin}/uploads/one-00000000000000000/${attachment.id}`)).status).toBe(
+    404,
+  );
   expect(JSON.parse(await readFile(tombstone, "utf8"))).toEqual(attachment);
   if (step === "content") expect(await readFile(attachment.path, "utf8")).toBe("data");
   else await expect(readFile(attachment.path)).rejects.toMatchObject({ code: "ENOENT" });
@@ -427,12 +439,12 @@ it("accepts byte streams and recovers interrupted writes without HTTP dependenci
 it("deletes an attachment and accepts new uploads while another upload is unfinished", async () => {
   const { origin, directory, store } = await fixture();
   const attachment = (await (
-    await fetch(`${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=old.txt`, {
+    await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=old.txt`, {
       method: "POST",
       body: "old",
     })
   ).json()) as UploadAttachment;
-  const request = httpRequest(`${origin}/api/v1/uploads?sessionId=one-00000000000000000`, {
+  const request = httpRequest(`${origin}/api/v1/sessions/one-00000000000000000/uploads`, {
     method: "POST",
   });
   request.on("error", () => undefined);
@@ -459,7 +471,7 @@ it("deletes an attachment and accepts new uploads while another upload is unfini
     await deletion;
     expect(
       (
-        await fetch(`${origin}/api/v1/uploads?sessionId=one-00000000000000000`, {
+        await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads`, {
           method: "POST",
           body: "new",
         })
@@ -476,7 +488,7 @@ it("deletes an attachment and accepts new uploads while another upload is unfini
 it("accepts uploads while a single-file deletion is stalled", async () => {
   const { origin, store } = await fixture();
   const attachment = (await (
-    await fetch(`${origin}/api/v1/uploads?sessionId=one-00000000000000000`, {
+    await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads`, {
       method: "POST",
       body: "old",
     })
@@ -502,7 +514,7 @@ it("accepts uploads while a single-file deletion is stalled", async () => {
     await deleting;
     expect(
       (
-        await fetch(`${origin}/api/v1/uploads?sessionId=one-00000000000000000`, {
+        await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads`, {
           method: "POST",
           body: "new",
         })
@@ -522,7 +534,7 @@ it.each(["../outside", "..%2Foutside", "short", "/absolute", "a".repeat(101)])(
     const { origin, store } = await fixture();
     expect(
       (
-        await fetch(`${origin}/api/v1/uploads?sessionId=${encodeURIComponent(id)}`, {
+        await fetch(`${origin}/api/v1/sessions/${encodeURIComponent(id)}/uploads`, {
           method: "POST",
           body: "x",
         })
@@ -530,6 +542,9 @@ it.each(["../outside", "..%2Foutside", "short", "/absolute", "a".repeat(101)])(
     ).toBe(400);
     expect(
       (await fetch(`${origin}/api/v1/sessions/${encodeURIComponent(id)}/uploads`)).status,
+    ).toBe(400);
+    expect(
+      (await fetch(`${origin}/uploads/${encodeURIComponent(id)}/${randomUUID()}`)).status,
     ).toBe(400);
     await expect(store.list(id)).rejects.toThrow("Invalid session ID");
     await expect(store.get(id, randomUUID())).rejects.toThrow("Invalid session ID");
@@ -564,7 +579,7 @@ it.each(["sessionId", "id", "path", "extension", "size", "uploadedAt"] as const)
     await expect(store.list(id)).rejects.toThrow("Corrupt upload metadata");
     await expect(store.delete(id, attachment.id)).rejects.toThrow("Corrupt upload metadata");
     const path = `${origin}/api/v1/sessions/${id}/uploads/${attachment.id}`;
-    expect((await fetch(path + "/content")).status).toBe(500);
+    expect((await fetch(`${origin}/uploads/${id}/${attachment.id}`)).status).toBe(500);
     expect((await fetch(path, { method: "DELETE" })).status).toBe(500);
     const tombstone = metadata.replace(/\.json$/, ".deleting");
     await fs.rename(metadata, tombstone);
@@ -595,7 +610,7 @@ it.each(["folder", "metadata", "content"])("rejects %s symlink escapes", async (
   await expect(store.get(id, attachment.id)).rejects.toThrow("Unsafe upload");
   await expect(store.delete(id, attachment.id)).rejects.toThrow("Unsafe upload");
   const url = `${origin}/api/v1/sessions/${id}/uploads/${attachment.id}`;
-  expect((await fetch(url + "/content")).status).toBe(500);
+  expect((await fetch(`${origin}/uploads/${id}/${attachment.id}`)).status).toBe(500);
   expect((await fetch(url, { method: "DELETE" })).status).toBe(500);
   if (target === "folder") {
     await expect(store.cleanup(id)).rejects.toThrow("Unsafe upload");
@@ -619,7 +634,7 @@ it("generates small thumbnails after upload and serves cached WebP without chang
     .png()
     .toBuffer();
   const response = await fetch(
-    `${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=large.png`,
+    `${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=large.png`,
     {
       method: "POST",
       headers: { "Content-Type": "image/png" },
@@ -630,17 +645,26 @@ it("generates small thumbnails after upload and serves cached WebP without chang
   const attachment = (await response.json()) as UploadAttachment;
   const thumbnailPath = join(attachment.path, "..", attachment.id + ".thumb.webp");
   await vi.waitFor(async () => expect((await readFile(thumbnailPath)).length).toBeGreaterThan(0));
-  const url = `${origin}/api/v1/sessions/${attachment.sessionId}/uploads/${attachment.id}`;
+  const url = `${origin}/uploads/${attachment.sessionId}/${attachment.id}`;
   const thumbnail = await fetch(url + "/thumbnail");
   expect(thumbnail.status).toBe(200);
   expect(thumbnail.headers.get("content-type")).toBe("image/webp");
+  expect(thumbnail.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   expect(thumbnail.headers.get("cache-control")).toBe("private, max-age=86400");
+  const thumbnailHead = await fetch(url + "/thumbnail", { method: "HEAD" });
+  expect(thumbnailHead.status).toBe(200);
+  expect(await thumbnailHead.text()).toBe("");
   const bytes = Buffer.from(await thumbnail.arrayBuffer());
   expect(await sharp(bytes).metadata()).toMatchObject({ width: 360, height: 270, format: "webp" });
   expect(bytes.length).toBeLessThan(original.length);
-  const content = await fetch(url + "/content");
+  const content = await fetch(`${url}?inline=1`);
+  expect(content.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   expect(content.headers.get("cache-control")).toBe(thumbnail.headers.get("cache-control"));
+  expect(content.headers.get("content-disposition")).toMatch(/^inline;/);
   expect(Buffer.from(await content.arrayBuffer())).toEqual(original);
+  const contentHead = await fetch(`${url}?inline=1`, { method: "HEAD" });
+  expect(contentHead.status).toBe(200);
+  expect(await contentHead.text()).toBe("");
   expect(await readFile(thumbnailPath)).toEqual(bytes);
   await store.delete(attachment.sessionId, attachment.id);
   expect(await readdir(join(attachment.path, ".."))).toEqual([]);
@@ -682,7 +706,7 @@ it("backfills legacy thumbnails once for concurrent requests and reuses them aft
 it("keeps malformed image uploads successful and never substitutes originals for unavailable thumbnails", async () => {
   const { origin } = await fixture();
   const upload = await fetch(
-    `${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=bad.png`,
+    `${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=bad.png`,
     {
       method: "POST",
       headers: { "Content-Type": "image/png" },
@@ -691,9 +715,9 @@ it("keeps malformed image uploads successful and never substitutes originals for
   );
   expect(upload.status).toBe(201);
   const attachment = (await upload.json()) as UploadAttachment;
-  const url = `${origin}/api/v1/sessions/${attachment.sessionId}/uploads/${attachment.id}`;
+  const url = `${origin}/uploads/${attachment.sessionId}/${attachment.id}`;
   expect((await fetch(url + "/thumbnail")).status).toBe(404);
-  expect(await (await fetch(url + "/content")).text()).toBe("not an image");
+  expect(await (await fetch(`${url}?inline=1`)).text()).toBe("not an image");
   expect(
     (await fetch(url.replace(attachment.sessionId, "two-00000000000000000") + "/thumbnail")).status,
   ).toBe(404);
@@ -758,7 +782,7 @@ it("skips BMP thumbnail generation while preserving inline originals and downloa
   bmp.writeUInt16LE(24, 28);
   bmp[56] = 255;
   const response = await fetch(
-    `${origin}/api/v1/uploads?sessionId=one-00000000000000000&filename=photo.bmp`,
+    `${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=photo.bmp`,
     {
       method: "POST",
       headers: { "Content-Type": "image/bmp" },
@@ -768,13 +792,15 @@ it("skips BMP thumbnail generation while preserving inline originals and downloa
   expect(response.status).toBe(201);
   const attachment = (await response.json()) as UploadAttachment;
   expect(thumbnail).not.toHaveBeenCalled();
-  const url = `${origin}/api/v1/sessions/${attachment.sessionId}/uploads/${attachment.id}`;
-  const content = await fetch(url + "/content");
+  const url = `${origin}/uploads/${attachment.sessionId}/${attachment.id}`;
+  const content = await fetch(`${url}?inline=1`);
   expect(content.headers.get("content-type")).toBe("image/bmp");
+  expect(content.headers.get("cache-control")).toBe("private, max-age=86400");
   expect(Buffer.from(await content.arrayBuffer())).toEqual(bmp);
   expect((await fetch(url + "/thumbnail")).status).toBe(404);
-  const download = await fetch(url + "/content?download=1");
-  expect(download.headers.get("content-disposition")).toMatch(/^attachment/);
-  expect(download.headers.get("cache-control")).toBe("no-store");
+  const download = await fetch(url);
+  expect(download.headers.get("content-type")).toBe("application/octet-stream");
+  expect(download.headers.get("content-disposition")).toMatch(/^attachment;/);
+  expect(download.headers.get("cache-control")).toBe("private, no-store");
   expect(await readdir(join(attachment.path, ".."))).toHaveLength(2);
 });

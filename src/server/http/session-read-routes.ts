@@ -13,7 +13,7 @@ import {
 } from "../updates/session-updates-service.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
 import { invalid, only, optional } from "./query-params.js";
-import { sendJson } from "./router.js";
+import { sendEmpty, sendJson } from "./router.js";
 import { isOpaqueId, readPathname, SESSION_ROOT, sessionPath } from "./session-path.js";
 
 /** Shape produced by the update-revision HMAC factory (base64url SHA-256). */
@@ -64,7 +64,6 @@ export function createSessionReadRoutes(dependencies: {
           // Plain reads go straight to the reader; waiter capacity bounds only long polls.
           const result = await dependencies.sessions.messages(id, query);
           if (result === null) return notFound(response, headOnly, "session_not_found");
-          response.setHeader("Cache-Control", "no-store");
           sendJson(response, 200, result, headOnly);
           return true;
         }
@@ -108,10 +107,7 @@ export function createSessionReadRoutes(dependencies: {
         return true;
       }
       if (error instanceof DOMException && error.name === "AbortError") {
-        if (!response.destroyed) {
-          response.statusCode = 204;
-          response.end();
-        }
+        if (!response.destroyed) sendEmpty(response, 204);
         return true;
       }
       if (!(error instanceof RepositoryQueryError)) return false;
@@ -138,14 +134,11 @@ async function sendWaitResponse(
   };
   request.once("aborted", disconnect);
   response.once("close", disconnect);
-  response.setHeader("Cache-Control", "no-store");
   try {
     const result = await read(abort.signal);
     if (abort.signal.aborted || response.destroyed) return true;
-    if (result === null) {
-      response.statusCode = 204;
-      response.end();
-    } else sendJson(response, 200, result, headOnly);
+    if (result === null) sendEmpty(response, 204);
+    else sendJson(response, 200, result, headOnly);
     return true;
   } finally {
     request.removeListener("aborted", disconnect);
