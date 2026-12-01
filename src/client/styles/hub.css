@@ -114,7 +114,8 @@
   line-height: var(--leading-ui);
   align-items: center;
 }
-.session-nav-agent {
+.session-nav-agent,
+.session-nav-task {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;

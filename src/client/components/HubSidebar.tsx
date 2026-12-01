@@ -181,6 +181,11 @@ export function HubSidebar({
                         >
                           <span className="session-nav-copy">
                             <span>{session.title}</span>
+                            {session.taskName ? (
+                              <small className="session-nav-task" title={session.taskName}>
+                                {t("task")} {session.taskName}
+                              </small>
+                            ) : null}
                             {(catalog.list?.agents?.length ?? 0) > 1 ? (
                               <small className="session-nav-agent">{session.agent}</small>
                             ) : null}

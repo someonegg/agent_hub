@@ -212,9 +212,10 @@ async function record(
           { nickname: "work", runtimeName: "Claude Code" },
         ],
         projects: [{ directory: macProject }],
-        sessions: created
-          ? [{ ...session(), agent: "default" }, resumableSession]
-          : [resumableSession],
+        sessions: [
+          ...(created ? [{ ...session(), agent: "default" }] : []),
+          { ...resumableSession, taskName: "atlas-dashboard-refresh" },
+        ],
       });
     }
     if (path === newSessionMessages && method === "GET") {

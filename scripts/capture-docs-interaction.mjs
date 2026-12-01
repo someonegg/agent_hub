@@ -484,6 +484,7 @@ async function capture(
             {
               ...session,
               agent: "default",
+              taskName: "atlas-dashboard-refresh",
               projectDirectory: session.projectDirectory,
             },
             ...[
