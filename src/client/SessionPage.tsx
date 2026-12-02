@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SessionAgent } from "../shared/api-contract";
@@ -9,7 +9,7 @@ import { InternalLink } from "./components/InternalLink";
 import { SessionReader } from "./components/SessionReader";
 import { t } from "./i18n";
 import { workspaceHome } from "./node-path";
-import type { SessionCache } from "./state/session-cache";
+import type { ReadingPosition, SessionCache } from "./state/session-cache";
 import { useHubOperation } from "./state/use-hub-operation";
 import { useSessionReader } from "./state/use-session-reader";
 
@@ -41,16 +41,29 @@ export function SessionPage({
   const reader = useSessionReader(sessionId, cache);
   const [managementOperation, setManagementOperation] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
+  const deleted = useRef(false);
+  const missing = useRef(reader.missing);
+  missing.current = reader.missing;
   useEffect(() => {
+    deleted.current = false;
     setHandoffBusy(false);
   }, [sessionId]);
   const operation = useHubOperation(sessionId, (op) => {
     onCatalogChanged?.();
     if (op.type === "delete") {
+      deleted.current = true;
       cache?.storeMessages(sessionId, null);
+      cache?.storeReadingPosition(sessionId, null);
       onNavigate?.(null);
     } else void reader.refreshLatest();
   });
+  const handleReadingPositionChange = useCallback(
+    (position: ReadingPosition) => {
+      if (deleted.current || missing.current) return;
+      cache?.storeReadingPosition(sessionId, position);
+    },
+    [cache, sessionId],
+  );
   const showManagementStatus = operation.operation
     ? operation.operation.type === "archive" || operation.operation.type === "delete"
     : managementOperation;
@@ -114,6 +127,8 @@ export function SessionPage({
           context={reader.context}
           onNavigate={onNavigate}
           onMessageScrollChange={onMessageScrollChange}
+          readingPosition={cache?.readingPosition(sessionId) ?? null}
+          onReadingPositionChange={handleReadingPositionChange}
           readerLoading={reader.readerLoading}
           readerBusy={reader.operation !== null}
           onLoadMore={reader.loadMore}
