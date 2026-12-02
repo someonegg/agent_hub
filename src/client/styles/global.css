@@ -65,6 +65,14 @@ p {
   border-radius: 999px;
   background: currentColor;
 }
+.session-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.session-status-icon svg {
+  display: block;
+}
 .archive-label {
   color: var(--archive-ink);
 }
