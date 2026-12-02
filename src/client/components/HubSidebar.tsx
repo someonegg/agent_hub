@@ -191,6 +191,9 @@ export function HubSidebar({
                                 className="session-nav-task"
                                 title={`${t("task")}: ${session.taskName}`}
                               >
+                                <span className="session-nav-task-prefix" aria-hidden="true">
+                                  #
+                                </span>
                                 {session.taskName}
                               </small>
                             ) : null}
