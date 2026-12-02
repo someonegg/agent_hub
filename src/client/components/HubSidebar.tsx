@@ -65,10 +65,12 @@ export function HubSidebar({
       ),
     [catalog.list, language],
   );
+  const agents = catalog.list?.agents ?? [];
+  const showAgent = agents.length > 1;
   return (
     <aside id="hub-sidebar" ref={sidebar} className="hub-sidebar" aria-label={t("sessionList")}>
       <div className="catalog-filters">
-        {(catalog.list?.agents?.length ?? 0) > 1 ? (
+        {showAgent ? (
           <label className="agent-filter">
             {t("agent")}
             <select
@@ -77,7 +79,7 @@ export function HubSidebar({
               onChange={(event) => onAgentFilter?.(event.target.value)}
             >
               <option value="">{t("allAgents")}</option>
-              {catalog.list!.agents.map((agent) => (
+              {agents.map((agent) => (
                 <option key={agent.nickname} value={agent.nickname}>
                   {agent.nickname} · {agent.runtimeName}
                 </option>
@@ -180,20 +182,34 @@ export function HubSidebar({
                           onNavigate={() => navigate(session.id)}
                         >
                           <span className="session-nav-copy">
-                            <span>{session.title}</span>
+                            <span className="session-nav-header">
+                              <span className="session-nav-title">{session.title}</span>
+                              <StatusBadge status={session.status} compact />
+                            </span>
                             {session.taskName ? (
-                              <small className="session-nav-task" title={session.taskName}>
-                                {t("task")} {session.taskName}
+                              <small
+                                className="session-nav-task"
+                                title={`${t("task")}: ${session.taskName}`}
+                              >
+                                {session.taskName}
                               </small>
                             ) : null}
-                            {(catalog.list?.agents?.length ?? 0) > 1 ? (
-                              <small className="session-nav-agent">{session.agent}</small>
-                            ) : null}
-                            {updatedAtLabel ? (
-                              <time dateTime={session.updatedAt!}>{updatedAtLabel}</time>
+                            {showAgent || updatedAtLabel ? (
+                              <span className="session-nav-meta">
+                                {showAgent ? (
+                                  <small className="session-nav-agent">{session.agent}</small>
+                                ) : null}
+                                {showAgent && updatedAtLabel ? (
+                                  <span className="session-nav-sep" aria-hidden="true">
+                                    ·
+                                  </span>
+                                ) : null}
+                                {updatedAtLabel ? (
+                                  <time dateTime={session.updatedAt!}>{updatedAtLabel}</time>
+                                ) : null}
+                              </span>
                             ) : null}
                           </span>
-                          <StatusBadge status={session.status} />
                         </InternalLink>
                       </li>
                     );

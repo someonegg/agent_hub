@@ -59,6 +59,12 @@ p {
   line-height: 1.2;
   text-transform: none;
 }
+.session-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
 .archive-label {
   color: var(--archive-ink);
 }
