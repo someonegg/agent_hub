@@ -4,8 +4,6 @@
   display: block;
   min-width: 0;
   padding-bottom: var(--space-xl);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 12rem;
 }
 .trace-event.human {
   --trace-color: var(--human);
