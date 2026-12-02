@@ -4,7 +4,7 @@ Each task represents one coherent goal and may span repositories and execution s
 
 ## 1. Create or Recover the Record
 
-Before substantive work, copy [the template](../assets/task/) to `~/.agent-hub/tasks/<task-id>/`. Resolve `~` against the current user's home directory. Use a UTC timestamp plus a random suffix, such as `20261031T060000Z-a8c41f20`; never overwrite an existing directory.
+Before substantive work, copy [the template](../assets/task/) to `~/.agent-hub/tasks/<task-id>/`. Resolve `~` against the current user's home directory. Use a short, meaningful lowercase ASCII kebab-case slug (letters, digits, and hyphens) describing the task plus a short random suffix to avoid collisions, such as `fix-login-timeout-a8c4`; never overwrite an existing directory.
 
 - `task.yaml` holds current state. Follow its field definitions and use absolute paths for original repositories and workspaces.
 - `progress.md` holds append-only decisions, progress, evidence, and corrections with UTC timestamps.
