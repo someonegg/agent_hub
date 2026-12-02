@@ -35,3 +35,24 @@ it("discards an oversized history without evicting other histories", () => {
   expect(cache.messages(SESSION_ID)).toBeNull();
   expect(cache.messages("another-session")).toBe(page);
 });
+
+it("keeps reading positions per node independent of message cache eviction and resets", () => {
+  const messages = new SessionMessageCache(pageBytes);
+  const local = new SessionCache(messages, "local");
+  const remote = new SessionCache(messages, "remote");
+  const position = { mode: "bottom" } as const;
+
+  local.storeMessages(SESSION_ID, page);
+  local.storeReadingPosition(SESSION_ID, position);
+  remote.storeMessages(SESSION_ID, page);
+
+  expect(local.messages(SESSION_ID)).toBeNull();
+  expect(local.readingPosition(SESSION_ID)).toEqual(position);
+  expect(remote.readingPosition(SESSION_ID)).toBeNull();
+
+  local.storeMessages(SESSION_ID, null);
+  expect(local.readingPosition(SESSION_ID)).toEqual(position);
+
+  local.storeReadingPosition(SESSION_ID, null);
+  expect(local.readingPosition(SESSION_ID)).toBeNull();
+});

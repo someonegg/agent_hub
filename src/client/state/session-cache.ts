@@ -1,5 +1,19 @@
 import type { SessionListResponse, SessionMessagesResponse } from "../../shared/api-contract";
 
+export type ReadingPosition =
+  | { mode: "bottom" }
+  | {
+      mode: "anchor";
+      itemId: string;
+      ordinal: number;
+      offsetTop: number;
+      scrollTop: number;
+    }
+  | {
+      mode: "offset";
+      scrollTop: number;
+    };
+
 const MESSAGE_CACHE_BUDGET_BYTES = 32 * 1024 * 1024;
 
 export class SessionMessageCache {
@@ -60,6 +74,7 @@ export class SessionMessageCache {
 
 export class SessionCache {
   list: SessionListResponse | null = null;
+  #readingPositions = new Map<string, ReadingPosition>();
 
   constructor(
     private readonly messageCache: SessionMessageCache,
@@ -72,5 +87,17 @@ export class SessionCache {
 
   storeMessages(id: string, page: SessionMessagesResponse | null) {
     this.messageCache.store(JSON.stringify([this.node, id]), page);
+  }
+
+  readingPosition(id: string): ReadingPosition | null {
+    return this.#readingPositions.get(id) ?? null;
+  }
+
+  storeReadingPosition(id: string, position: ReadingPosition | null) {
+    if (!position) {
+      this.#readingPositions.delete(id);
+      return;
+    }
+    this.#readingPositions.set(id, position);
   }
 }

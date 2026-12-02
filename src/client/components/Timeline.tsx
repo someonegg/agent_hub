@@ -60,7 +60,12 @@ export const Timeline = memo(function Timeline({
     <>
       <ol className="timeline" aria-label={t("sessionTimeline")}>
         {entries.map((item) => (
-          <li className={`trace-event ${classFor(item)}`} key={`${sessionId}:${item.id}`}>
+          <li
+            className={`trace-event ${classFor(item)}`}
+            key={`${sessionId}:${item.id}`}
+            data-item-id={item.id}
+            data-item-ordinal={item.ordinal}
+          >
             <EventMark item={item} />
             <TimelineContent
               item={item}

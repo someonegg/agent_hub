@@ -14,7 +14,9 @@ invalid times sort last.
 
 The reader starts at `after=0`, loading up to 300 items per page. History and
 tail waiting share one request slot; unarchived sessions tail at EOF. Session
-changes, hiding, or unmount cancel reads.
+changes, hiding, or unmount cancel reads. Loaded messages are cached in memory
+with a 32 MiB LRU budget; reading positions are kept in memory per Node and
+cleared on deletion or `404`, restoring within loaded items without auto-paging.
 
 Management polls one second after query completion. Hidden pages pause reads
 while submitted writes continue. Closing the creation dialog or switching

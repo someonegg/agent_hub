@@ -116,7 +116,10 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
       } catch (reason) {
         if (!controller.signal.aborted) {
           const missing = reason instanceof ApiClientError && reason.code === "session_not_found";
-          if (missing) cache?.storeMessages(sessionId, null);
+          if (missing) {
+            cache?.storeMessages(sessionId, null);
+            cache?.storeReadingPosition(sessionId, null);
+          }
           setState((s) => ({
             page: missing ? null : s.page,
             operation: null,

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SessionMessagesResponse } from "../../shared/api-contract";
@@ -8,7 +8,12 @@ import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { EventMark } from "./EventMark";
 import { MessageItem } from "./MessageItem";
-import { isNearScrollEnd } from "./scroll-position";
+import {
+  captureReadingPosition,
+  isNearScrollEnd,
+  type ReadingPosition,
+  restoreReadingPosition,
+} from "./scroll-position";
 import { SessionHeader } from "./SessionHeader";
 import { SessionInteraction } from "./SessionInteraction";
 import { Timeline } from "./Timeline";
@@ -20,6 +25,8 @@ interface SessionReaderProps {
   management?: ReactNode;
   onNavigate?: (sessionId: string) => void;
   onMessageScrollChange?: (element: HTMLDivElement | null) => void;
+  readingPosition?: ReadingPosition | null;
+  onReadingPositionChange?: (position: ReadingPosition) => void;
   context: SessionMessagesResponse;
   readerLoading: boolean;
   readerBusy: boolean;
@@ -35,6 +42,8 @@ export function SessionReader({
   management,
   onNavigate,
   onMessageScrollChange,
+  readingPosition = null,
+  onReadingPositionChange,
   context,
   readerLoading,
   readerBusy,
@@ -46,18 +55,86 @@ export function SessionReader({
   const [dockTarget, setDockTarget] = useState<HTMLElement | null>(null);
   const reader = useRef<HTMLDivElement | null>(null);
   const [messageScroll, setMessageScroll] = useState<HTMLDivElement | null>(null);
+  const restoredSession = useRef<string | null>(null);
+  const shouldSavePosition = useRef(false);
+  const followRef = useRef(false);
+  const onReadingPositionChangeRef = useRef(onReadingPositionChange);
+  onReadingPositionChangeRef.current = onReadingPositionChange;
+  const readingPositionRef = useRef(readingPosition);
+  readingPositionRef.current = readingPosition;
+  const hasMoreRef = useRef(context.hasMore);
+  hasMoreRef.current = context.hasMore;
+  const scrollSaveFrame = useRef<number | null>(null);
+  const cancelScrollSave = () => {
+    if (scrollSaveFrame.current !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(scrollSaveFrame.current);
+      scrollSaveFrame.current = null;
+    }
+  };
+  const readPosition = (element: HTMLDivElement, hasMore: boolean): ReadingPosition =>
+    followRef.current && !hasMore ? { mode: "bottom" } : captureReadingPosition(element, hasMore);
   useEffect(() => {
     onMessageScrollChange?.(messageScroll);
     return () => onMessageScrollChange?.(null);
   }, [messageScroll, onMessageScrollChange]);
+  // Restore once per mounted session before paint so the passive scroll/ResizeObserver
+  // effect sees the restored follow state without flashing the top of the timeline.
+  useLayoutEffect(() => {
+    if (!messageScroll) return;
+    if (restoredSession.current === context.session.id) return;
+    if (context.items.length === 0 && readerLoading) return;
+    const saved = readingPositionRef.current;
+    if (saved) {
+      const outcome = restoreReadingPosition(messageScroll, saved, context.hasMore);
+      followRef.current =
+        !context.hasMore &&
+        (outcome === "bottom" || (outcome === "restored" && isNearScrollEnd(messageScroll)));
+      shouldSavePosition.current = outcome !== "skipped";
+    } else {
+      followRef.current = !context.hasMore && isNearScrollEnd(messageScroll);
+      shouldSavePosition.current = true;
+    }
+    restoredSession.current = context.session.id;
+  }, [messageScroll, context.session.id, context.items.length, context.hasMore, readerLoading]);
+  // Persist the final position only on unmount/session change (not on item appends, where
+  // scrollHeight can grow before ResizeObserver scrolls back to bottom).
+  useLayoutEffect(() => {
+    if (!messageScroll) return;
+    const sessionId = context.session.id;
+    const save = onReadingPositionChangeRef.current;
+    return () => {
+      cancelScrollSave();
+      if (restoredSession.current === sessionId && shouldSavePosition.current) {
+        save?.(readPosition(messageScroll, hasMoreRef.current));
+      }
+    };
+  }, [messageScroll, context.session.id]);
   useEffect(() => {
     if (!messageScroll) return;
-    let follow = isNearScrollEnd(messageScroll);
+    if (context.hasMore) {
+      followRef.current = false;
+    } else if (restoredSession.current !== context.session.id) {
+      followRef.current = isNearScrollEnd(messageScroll);
+    }
     let height = messageScroll.scrollHeight;
     let viewportHeight = messageScroll.clientHeight;
+    const flushScrollPosition = () => {
+      scrollSaveFrame.current = null;
+      if (restoredSession.current !== context.session.id || !shouldSavePosition.current) return;
+      onReadingPositionChangeRef.current?.(readPosition(messageScroll, context.hasMore));
+    };
     const onScroll = () => {
-      const nearEnd = isNearScrollEnd(messageScroll);
-      if (height === messageScroll.scrollHeight || nearEnd) follow = nearEnd;
+      const nearEnd = !context.hasMore && isNearScrollEnd(messageScroll);
+      if (height === messageScroll.scrollHeight || nearEnd) followRef.current = nearEnd;
+      if (restoredSession.current !== context.session.id) return;
+      shouldSavePosition.current = true;
+      if (typeof requestAnimationFrame === "function") {
+        if (scrollSaveFrame.current === null) {
+          scrollSaveFrame.current = requestAnimationFrame(flushScrollPosition);
+        }
+      } else {
+        flushScrollPosition();
+      }
     };
     const observer =
       typeof ResizeObserver === "undefined"
@@ -65,7 +142,7 @@ export function SessionReader({
         : new ResizeObserver(() => {
             const next = messageScroll.scrollHeight;
             if (
-              follow &&
+              followRef.current &&
               !context.hasMore &&
               (next > height || viewportHeight !== messageScroll.clientHeight)
             )
@@ -77,6 +154,7 @@ export function SessionReader({
     observer?.observe(messageScroll);
     messageScroll.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      cancelScrollSave();
       observer?.disconnect();
       messageScroll.removeEventListener("scroll", onScroll);
     };
