@@ -55,12 +55,12 @@
     "remark-math": "^6.0.0",
     "sharp": "^0.35.5",
     "string-width": "^8.3.0",
-    "ws": "^8.22.0"
+    "ws": "^8.23.0"
   },
   "overrides": {
     "katex": "$katex",
     "@ahub/client-lint": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     }
   },
   "devDependencies": {
