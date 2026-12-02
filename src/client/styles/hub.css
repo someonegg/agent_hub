@@ -114,14 +114,6 @@
   line-height: var(--leading-ui);
   align-items: center;
 }
-.session-nav-agent,
-.session-nav-task {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-small);
-}
 .hub-content {
   min-width: 0;
 }
@@ -262,20 +254,52 @@
   background: var(--current);
 }
 .session-nav-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
-.session-nav-copy > span {
-  display: block;
-  white-space: nowrap;
+.session-nav-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.session-nav-title {
+  flex: 1;
+  min-width: 0;
+}
+.session-nav-title,
+.session-nav-task,
+.session-nav-agent {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.session-nav-copy time {
-  display: block;
-  margin-top: 2px;
+.session-nav-task,
+.session-nav-meta {
   color: var(--ink-soft);
   font-size: var(--text-status);
+  line-height: 1.35;
+}
+.session-nav-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.session-nav-agent {
+  min-width: 0;
+  font-size: inherit;
+}
+.session-nav-sep {
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+.session-nav-meta time {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .hub-topbar {
   min-height: 52px;
