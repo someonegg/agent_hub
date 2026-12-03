@@ -1,4 +1,4 @@
-# Agent Hub
+# <img src="public/icons/icon-192.png" alt="" width="32" height="32" align="absmiddle"> Agent Hub
 
 [English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md)
 
