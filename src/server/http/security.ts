@@ -28,7 +28,7 @@ export type ResponsePolicy =
   | { readonly kind: "app-document"; readonly request: IncomingMessage }
   | { readonly kind: "static-asset"; readonly immutable: boolean }
   | { readonly kind: "api" }
-  | { readonly kind: "binary"; readonly preview: boolean }
+  | { readonly kind: "binary"; readonly preview: boolean; readonly sandbox?: boolean }
   | { readonly kind: "hosted-page" };
 
 function appContentSecurityPolicy(request: IncomingMessage): string {
@@ -62,7 +62,11 @@ export function applyResponsePolicy(response: ServerResponse, policy: ResponsePo
       );
       return;
     case "binary":
-      response.setHeader("Content-Security-Policy", SANDBOX_CSP);
+      if (policy.sandbox ?? true) {
+        response.setHeader("Content-Security-Policy", SANDBOX_CSP);
+      } else {
+        response.removeHeader("Content-Security-Policy");
+      }
       response.setHeader(
         "Cache-Control",
         policy.preview ? CACHE_CONTROL.privatePreview : CACHE_CONTROL.noStore,

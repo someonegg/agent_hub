@@ -83,11 +83,11 @@ Session Markdown accepts canonical `/web/<id>/` links.
 
 ### Hosted files
 
-| Endpoint                           | Contract                                                                                                                   |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported audio and video inline |
-| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                   |
-| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` (`null` for audio/video and download-only files); `HEAD` checks availability    |
+| Endpoint                           | Contract                                                                                                                         |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported audio, video, and PDF inline |
+| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                         |
+| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` (`null` for audio/video/PDF and download-only files); `HEAD` checks availability      |
 
 Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
 the shared lock, copying a regular file to `content` and writing `metadata.json`
@@ -106,12 +106,16 @@ Publication records the `preview` kind by filename extension.
 | `text`       | `.txt`, `.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf` |
 | `audio`      | `.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`, `.opus`                          |
 | `video`      | `.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`                                           |
+| `pdf`        | `.pdf`                                                                            |
 
-Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files that
-qualify for no preview use `preview: null`. Inline media `GET` supports a single
-byte range. File streams use `nosniff` and a `sandbox` CSP. Inline media
-responses use `private, max-age=86400`; downloads, metadata APIs, and preview
-pages use `private, no-store`.
+Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files without
+a preview use `preview: null`. The preview page navigates to the inline URL
+when the recorded preview kind is `pdf`.
+
+Inline file `GET` supports a single byte range and uses `private, max-age=86400`.
+Downloads, metadata APIs, and preview pages use `private, no-store`. All file
+streams use `nosniff` and `X-Frame-Options: DENY`. The `sandbox` CSP applies to
+downloads and inline audio/video. Native PDF viewers require its omission.
 
 ### Temporary diffs
 

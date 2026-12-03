@@ -214,4 +214,34 @@ describe("hosted file links and preview page", () => {
     expect(video).toHaveAttribute("src", `/files/${SAMPLE_ID}?inline=1`);
     expect(video).toHaveAttribute("preload", "metadata");
   });
+
+  it("redirects PDF previews directly to the inline file URL", async () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", {
+      pathname: `/nodes/n1/files/${SAMPLE_ID}/view`,
+      origin: window.location.origin,
+      replace,
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: SAMPLE_ID,
+          filename: "manual.pdf",
+          title: "Manual",
+          size: 1024,
+          preview: "pdf",
+          createdAt: "2026-11-28T00:00:00.000Z",
+          url: `/files/${SAMPLE_ID}/view`,
+          downloadUrl: `/files/${SAMPLE_ID}`,
+          content: null,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<FilePreviewPage />);
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/nodes/n1/files/${SAMPLE_ID}?inline=1`),
+    );
+  });
 });
