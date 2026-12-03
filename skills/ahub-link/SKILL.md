@@ -41,7 +41,7 @@ Use `ahub-cli file publish` to share any regular file (archives, binaries, media
 
    Use `--filename <name>` to set the download filename when publishing a temporary file or renaming the download. For custom storage, append `--home-dir`.
 
-3. Share the returned `url` by default. The page previews supported text, audio, and video and offers a download for every file. Use `downloadUrl` for a direct download.
+3. Share the returned `url` for the file page by default. Use `downloadUrl` for a direct download.
 4. Each file publication creates an independent resource.
 
 ## Publish review diffs
