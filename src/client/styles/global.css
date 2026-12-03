@@ -29,9 +29,6 @@ h2,
 p {
   margin-top: 0;
 }
-.muted {
-  color: var(--ink-soft);
-}
 .eyebrow {
   font-size: var(--text-small);
   letter-spacing: normal;
@@ -78,12 +75,6 @@ p {
 }
 .live-label {
   color: var(--live-ink);
-}
-.detail-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.45rem;
 }
 button,
 input,

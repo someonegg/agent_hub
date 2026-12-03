@@ -127,14 +127,6 @@ body:has(.session-layout) {
 .reader-header + .timeline {
   padding-top: var(--space-large);
 }
-.load-more {
-  padding: 0.48rem 0.72rem;
-  color: var(--current);
-  background: transparent;
-  border: 1px solid var(--current);
-  cursor: pointer;
-  margin-left: 0;
-}
 .infinite-scroll-sentinel {
   min-height: 1px;
   margin-top: 0.25rem;
