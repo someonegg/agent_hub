@@ -98,11 +98,15 @@ export function InteractionRegion({
   useLayoutEffect(() => {
     if (composerExpanded !== null || !messagesReady || !interactionAvailable) return;
     const scroll = flow.current?.closest<HTMLElement>(".message-scroll");
+    const timeline = scroll?.querySelector<HTMLElement>(".timeline");
     const longConversation =
       hasMoreMessages ||
       (!!scroll &&
-        !!scroll.querySelector(".timeline") &&
-        scroll.scrollHeight > scroll.clientHeight);
+        !!timeline &&
+        scroll.scrollTop +
+          timeline.getBoundingClientRect().bottom -
+          scroll.getBoundingClientRect().top >
+          scroll.clientHeight);
     setComposerExpanded(hasDraft || (preference.expanded ?? !longConversation));
   }, [
     composerExpanded,

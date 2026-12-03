@@ -64,6 +64,7 @@ export function SessionReader({
   readingPositionRef.current = readingPosition;
   const hasMoreRef = useRef(context.hasMore);
   hasMoreRef.current = context.hasMore;
+  const hadMoreSession = useRef<string | null>(null);
   const scrollSaveFrame = useRef<number | null>(null);
   const cancelScrollSave = () => {
     if (scrollSaveFrame.current !== null && typeof cancelAnimationFrame === "function") {
@@ -111,9 +112,11 @@ export function SessionReader({
   }, [messageScroll, context.session.id]);
   useEffect(() => {
     if (!messageScroll) return;
+    const finishedPaging = hadMoreSession.current === context.session.id && !context.hasMore;
+    hadMoreSession.current = context.hasMore ? context.session.id : null;
     if (context.hasMore) {
       followRef.current = false;
-    } else if (restoredSession.current !== context.session.id) {
+    } else if (restoredSession.current !== context.session.id || finishedPaging) {
       followRef.current = isNearScrollEnd(messageScroll);
     }
     let height = messageScroll.scrollHeight;
