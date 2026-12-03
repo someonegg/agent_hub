@@ -1073,9 +1073,9 @@ describe("composer entry state", () => {
 
   it("uses rendered message height rather than message count", () => {
     const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
-    const bounds = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockReturnValue({ height: 800 } as DOMRect);
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(800);
     try {
       render(
         <div className="message-scroll">
@@ -1088,7 +1088,7 @@ describe("composer entry state", () => {
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     } finally {
       height.mockRestore();
-      bounds.mockRestore();
+      scrollHeight.mockRestore();
     }
   });
 });
