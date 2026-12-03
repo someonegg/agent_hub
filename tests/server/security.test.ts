@@ -93,6 +93,14 @@ describe("applyResponsePolicy", () => {
     applyResponsePolicy(download, { kind: "binary", preview: false });
     expect(download.getHeader("content-security-policy")).toBe("default-src 'none'; sandbox");
     expect(download.getHeader("cache-control")).toBe("private, no-store");
+
+    const unsandboxed = createResponse();
+    unsandboxed.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    applyResponsePolicy(unsandboxed, { kind: "binary", preview: true, sandbox: false });
+    expect(unsandboxed.getHeader("content-security-policy")).toBeUndefined();
+    expect(unsandboxed.getHeader("cache-control")).toBe("private, max-age=86400");
+    expect(unsandboxed.getHeader("x-content-type-options")).toBe("nosniff");
+    expect(unsandboxed.getHeader("x-frame-options")).toBe("DENY");
   });
 
   it("fills missing base security headers without overriding upstream policy headers", () => {

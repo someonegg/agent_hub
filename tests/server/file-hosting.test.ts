@@ -245,10 +245,14 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(mdDownload.headers.get("content-disposition")).toContain("attachment;");
   expect(await mdDownload.text()).toBe("# Summary\n\nAll good.\n");
 
-  const zipInline = await fetch(origin + zipEntry.downloadUrl + "?inline=1");
+  const zipInline = await fetch(origin + zipEntry.downloadUrl + "?inline=1", {
+    headers: { Range: "bytes=0-3" },
+  });
   expect(zipInline.status).toBe(200);
   expect(zipInline.headers.get("content-type")).toBe("application/octet-stream");
   expect(zipInline.headers.get("content-disposition")).toContain("attachment;");
+  expect(zipInline.headers.get("accept-ranges")).toBeNull();
+  expect(zipInline.headers.get("content-range")).toBeNull();
 
   const videoPath = join(root, "clip.mp4");
   const videoBytes = Buffer.from("0123456789abcdef");
@@ -322,7 +326,7 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   const pdfBytes = Buffer.from("%PDF-1.7\n1 0 obj\nendobj\n");
   await writeFile(pdfPath, pdfBytes);
   const pdfEntry = await store.publish(pdfPath);
-  expect(pdfEntry.preview).toBeNull();
+  expect(pdfEntry.preview).toBe("pdf");
 
   const page = await fetch(origin + pdfEntry.url);
   expect(page.status).toBe(200);
@@ -330,19 +334,35 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
 
   const api = await fetch(origin + `/api/v1/files/${pdfEntry.id}`);
   expect(api.status).toBe(200);
-  expect(await api.json()).toMatchObject({ preview: null, content: null });
+  expect(await api.json()).toMatchObject({ preview: "pdf", content: null });
 
-  for (const query of ["", "?inline=1"]) {
-    const download = await fetch(origin + pdfEntry.downloadUrl + query, {
-      headers: query ? { Range: "bytes=0-3" } : {},
-    });
-    expect(download.status).toBe(200);
-    expect(download.headers.get("content-type")).toBe("application/octet-stream");
-    expect(download.headers.get("content-disposition")).toContain("attachment;");
-    expect(download.headers.get("accept-ranges")).toBeNull();
-    expect(download.headers.get("content-range")).toBeNull();
-    expect(Buffer.from(await download.arrayBuffer())).toEqual(pdfBytes);
-  }
+  const pdfDownload = await fetch(origin + pdfEntry.downloadUrl);
+  expect(pdfDownload.status).toBe(200);
+  expect(pdfDownload.headers.get("content-type")).toBe("application/octet-stream");
+  expect(pdfDownload.headers.get("content-disposition")).toContain("attachment;");
+  expect(pdfDownload.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(pdfDownload.headers.get("cache-control")).toBe("private, no-store");
+  expect(pdfDownload.headers.get("accept-ranges")).toBeNull();
+  expect(Buffer.from(await pdfDownload.arrayBuffer())).toEqual(pdfBytes);
+
+  const pdfInline = await fetch(origin + pdfEntry.downloadUrl + "?inline=1");
+  expect(pdfInline.status).toBe(200);
+  expect(pdfInline.headers.get("content-type")).toBe("application/pdf");
+  expect(pdfInline.headers.get("content-disposition")).toContain("inline;");
+  expect(pdfInline.headers.get("accept-ranges")).toBe("bytes");
+  expect(pdfInline.headers.get("content-security-policy")).toBeNull();
+  expect(pdfInline.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(pdfInline.headers.get("x-frame-options")).toBe("DENY");
+  expect(pdfInline.headers.get("cache-control")).toBe("private, max-age=86400");
+  expect(Buffer.from(await pdfInline.arrayBuffer())).toEqual(pdfBytes);
+
+  const pdfPartial = await fetch(origin + pdfEntry.downloadUrl + "?inline=1", {
+    headers: { Range: "bytes=0-4" },
+  });
+  expect(pdfPartial.status).toBe(206);
+  expect(pdfPartial.headers.get("content-type")).toBe("application/pdf");
+  expect(pdfPartial.headers.get("content-range")).toBe(`bytes 0-4/${pdfBytes.byteLength}`);
+  expect(await pdfPartial.text()).toBe("%PDF-");
 });
 
 it("proxies file downloads and preview status across Hub and Node", async () => {

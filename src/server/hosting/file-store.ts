@@ -13,12 +13,23 @@ import {
 } from "node:fs/promises";
 import { basename, extname, join, resolve, sep } from "node:path";
 
-import type { FilePreviewKind, FilePreviewResponse } from "../../shared/api-contract.js";
+import type {
+  FilePreviewKind,
+  FilePreviewResponse,
+  TextFilePreviewKind,
+} from "../../shared/api-contract.js";
 import { HostingStore } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
 
 const FILE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const PREVIEW_KINDS = new Set<FilePreviewKind>(["markdown", "json", "text", "audio", "video"]);
+const PREVIEW_KINDS = new Set<FilePreviewKind>([
+  "markdown",
+  "json",
+  "text",
+  "audio",
+  "video",
+  "pdf",
+]);
 const TEXT_EXTENSIONS = new Set([
   ".txt",
   ".log",
@@ -90,6 +101,7 @@ export function inlinePreviewMimeType(
   const extension = extname(filename).toLowerCase();
   if (preview === "audio") return AUDIO_MIME_TYPES[extension] ?? null;
   if (preview === "video") return VIDEO_MIME_TYPES[extension] ?? null;
+  if (preview === "pdf" && extension === ".pdf") return "application/pdf";
   return null;
 }
 
@@ -100,7 +112,12 @@ function previewKindForExtension(filename: string): FilePreviewKind | null {
   if (TEXT_EXTENSIONS.has(extension)) return "text";
   if (extension in AUDIO_MIME_TYPES) return "audio";
   if (extension in VIDEO_MIME_TYPES) return "video";
+  if (extension === ".pdf") return "pdf";
   return null;
+}
+
+function isTextPreview(preview: FilePreviewKind | null): preview is TextFilePreviewKind {
+  return preview === "markdown" || preview === "json" || preview === "text";
 }
 
 async function detectPreview(
@@ -109,8 +126,7 @@ async function detectPreview(
   size: number,
 ): Promise<FilePreviewKind | null> {
   const candidate = previewKindForExtension(filename);
-  if (!candidate) return null;
-  if (candidate === "audio" || candidate === "video") return candidate;
+  if (!isTextPreview(candidate)) return candidate;
   if (size > MAX_PREVIEW_BYTES) return null;
   const bytes = await readFile(source);
   if (bytes.includes(0)) return null;
@@ -188,8 +204,7 @@ export class FileStore {
     if (!entry) return null;
     const { metadata, filePath } = entry;
     const { preview } = metadata;
-    if (preview === null || preview === "audio" || preview === "video")
-      return { ...metadata, preview, content: null };
+    if (!isTextPreview(preview)) return { ...metadata, preview, content: null };
     try {
       return { ...metadata, preview, content: await readFile(filePath, "utf8") };
     } catch (error) {

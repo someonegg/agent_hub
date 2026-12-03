@@ -117,6 +117,12 @@ export function FilePreviewPage() {
   const downloadHref = entry ? nodePagePath(entry.downloadUrl) : "";
   const inlineHref = downloadHref ? `${downloadHref}?inline=1` : "";
 
+  useEffect(() => {
+    if (entry?.preview === "pdf" && inlineHref) {
+      window.location.replace(inlineHref);
+    }
+  }, [entry?.preview, inlineHref]);
+
   async function handleCopyLink() {
     if (!downloadHref) return;
     window.clearTimeout(copyTimer.current);
@@ -131,7 +137,7 @@ export function FilePreviewPage() {
   let content: ReactNode;
   if (error) {
     content = <p role="alert">{t(error)}</p>;
-  } else if (!entry) {
+  } else if (!entry || entry.preview === "pdf") {
     content = <p>{t("loadingFile")}</p>;
   } else {
     const fileActions = (

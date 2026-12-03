@@ -127,7 +127,11 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         response.end();
         return true;
       }
-      applyResponsePolicy(response, { kind: "binary", preview: Boolean(inlineMime) });
+      applyResponsePolicy(response, {
+        kind: "binary",
+        preview: Boolean(inlineMime),
+        sandbox: inlineMime !== "application/pdf",
+      });
       if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
       response.setHeader("Content-Type", inlineMime ?? "application/octet-stream");
       response.setHeader(
