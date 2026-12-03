@@ -445,6 +445,7 @@ execFileSync(
     `
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from PIL import Image
 paths = sorted(Path(sys.argv[1]).glob('*.png'))
 if not paths:
@@ -454,12 +455,16 @@ images = [Image.open(p).convert('RGB') for p in paths]
 palette = images[-1].quantize(colors=256, method=Image.Quantize.MEDIANCUT)
 frames = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in images]
 durations = [int(p.stem.split('-')[-1]) for p in paths]
-frames[0].save(sys.argv[2], save_all=True, append_images=frames[1:],
-               duration=durations, loop=0, optimize=True, disposal=1)
-size = Path(sys.argv[2]).stat().st_size
-print(f'GIF: {sum(durations) / 1000:.2f}s, {size / 1024:.0f} KiB')
-if size > 5 * 1024 * 1024:
-    raise SystemExit('GIF exceeds 5 MiB budget')
+output = Path(sys.argv[2])
+with TemporaryDirectory(dir=output.parent) as directory:
+    staged = Path(directory) / 'intro.gif'
+    frames[0].save(staged, save_all=True, append_images=frames[1:],
+                   duration=durations, loop=0, optimize=True, disposal=1)
+    size = staged.stat().st_size
+    print(f'GIF: {sum(durations) / 1000:.2f}s, {size / 1024:.0f} KiB')
+    if size > 5 * 1024 * 1024:
+        raise SystemExit('GIF exceeds 5 MiB budget')
+    staged.replace(output)
 `,
     frames,
     output,

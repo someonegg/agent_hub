@@ -111,9 +111,11 @@ node --import tsx scripts/test-hosting.mjs --write-docs --language zh-CN
 - The first two scripts use fabricated sessions and mocked requests without
   starting Codex or reading user sessions; `test:hosting` generates the diff
   screenshots.
-- Both capture scripts accept `<origin> <output-path>`. To verify CSP
-  compatibility against the built server, run `npm start` and
-  `node scripts/capture-docs-interaction.mjs http://127.0.0.1:4173 /tmp/interaction.png`.
+- The interaction capture script accepts `<origin> <output-directory>` and uses
+  fixed PNG filenames. To verify CSP compatibility against the built server,
+  run `npm start` and
+  `node scripts/capture-docs-interaction.mjs http://127.0.0.1:4173 /tmp/ahub-interaction`.
+  The intro recording script accepts `<origin> <output-path>`.
 - Scripts check page errors and horizontal overflow; also inspect readability
   and clipping at README widths, keep each GIF below 5 MiB, and stop the dev
   server afterward.

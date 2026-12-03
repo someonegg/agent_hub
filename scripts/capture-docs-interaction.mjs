@@ -1,6 +1,6 @@
 import { docsOptions, captureSource, docsLogLink, translateFixture } from "./docs-language.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,7 +17,7 @@ const {
   origin: inputOrigin,
   output,
   language,
-} = docsOptions("docs/images/ahub-session-interaction.png");
+} = docsOptions("docs/images/", { outputDirectory: true });
 const origin = new URL(inputOrigin).origin;
 const directory = await mkdtemp(join(tmpdir(), "ahub-interaction-"));
 const browserSession = `interaction-${language}-${Date.now()}`;
@@ -31,9 +31,10 @@ async function capture(
   timestamp,
   items,
   docsLogPath,
+  failureImage,
   mockDocsTerminal,
 ) {
-  const resolveMobile = (view) => output.replace(/[^/]+$/, `ahub-mobile-${view}.png`);
+  const resolveMobile = (view) => `${output}/ahub-mobile-${view}.png`;
   const context = await page
     .context()
     .browser()
@@ -54,6 +55,10 @@ async function capture(
   );
   const demo = await context.newPage();
   const previewToggle = demo.getByRole("button", { name: label("Terminal"), exact: true });
+  const setPreviewState = async (state) => {
+    if ((await previewToggle.getAttribute("aria-expanded")) !== state) await previewToggle.click();
+    await previewToggle.and(demo.locator(`[aria-expanded="${state}"]`)).waitFor();
+  };
   const composerToggle = demo.getByRole("button", { name: label("Message Input"), exact: true });
   const openComposer = async () => {
     await composerToggle.waitFor();
@@ -170,8 +175,7 @@ async function capture(
   const verifyToolbar = async () => {
     const expanded = await previewToggle.getAttribute("aria-expanded");
     for (const state of ["false", "true"]) {
-      if ((await previewToggle.getAttribute("aria-expanded")) !== state)
-        await previewToggle.click();
+      await setPreviewState(state);
       await demo.locator(".interaction-toolbar .terminal-activity").click();
       if ((await previewToggle.getAttribute("aria-expanded")) !== state)
         throw new Error("Activity status must not toggle terminal preview");
@@ -215,8 +219,7 @@ async function capture(
       )
         throw new Error("Session button has an inconsistent outer focus ring");
     }
-    if ((await previewToggle.getAttribute("aria-expanded")) !== expanded)
-      await previewToggle.click();
+    await setPreviewState(expanded);
   };
   const verifyKeyboardViewport = async () => {
     await demo.evaluate(() => {
@@ -535,7 +538,7 @@ async function capture(
   });
   async function prepareDesktopPreview() {
     await openComposer();
-    if ((await previewToggle.getAttribute("aria-expanded")) !== "true") await previewToggle.click();
+    await setPreviewState("true");
     await demo.getByLabel(label("Terminal content"), { exact: true }).waitFor();
     const composer = demo.getByRole("textbox", { name: label("Message to agent") });
     await composer.fill("Suggest the next step.");
@@ -678,8 +681,7 @@ async function capture(
       () => document.querySelector("textarea")?.value === "Draft survives switching sessions",
     );
     if (previewWasExpanded) {
-      if ((await previewToggle.getAttribute("aria-expanded")) !== "true")
-        await previewToggle.click();
+      await setPreviewState("true");
       await demo.getByLabel(label("Terminal content"), { exact: true }).waitFor();
     }
     await composer.fill("Suggest the next step.");
@@ -778,7 +780,7 @@ async function capture(
       throw new Error("Upload history horizontal overflow");
     if (history.viewportSize().width > 600) {
       await history.getByRole("main").screenshot({
-        path: output.replace(/[^/]+$/, "ahub-uploads.png"),
+        path: `${output}/ahub-uploads.png`,
         animations: "disabled",
       });
     }
@@ -928,7 +930,7 @@ async function capture(
     await demo.evaluate(() => document.querySelector(".message-scroll").scrollTo(0, 0));
     await assertDesktopCardsVisible();
     await demo.screenshot({
-      path: output,
+      path: `${output}/ahub-session-interaction.png`,
       animations: "disabled",
     });
     await demo.getByRole("button", { name: label("Settings"), exact: true }).click();
@@ -1034,9 +1036,10 @@ async function capture(
     await demo.keyboard.press("Escape");
     await addressDialog.waitFor({ state: "hidden" });
     await openComposer();
-    await previewToggle.click();
     const composer = demo.getByRole("textbox", { name: label("Message to agent") });
     await verifyCompactInteraction();
+    await setPreviewState("false");
+    await demo.locator(".terminal-preview").waitFor({ state: "hidden" });
     await composer.fill("Suggest the next step.");
     await stageAttachment();
     await settle();
@@ -1177,10 +1180,17 @@ async function capture(
     await demo.getByText(label("Confirming deletion"), { exact: true }).waitFor();
     if (errors.length) throw new Error(errors.join("\n"));
   } catch (error) {
-    await demo.screenshot({ path: "/tmp/ahub-capture-failure.png" });
-    throw new Error(
-      `${error.message}\nPage: ${demo.url()}\n${await demo.locator("body").innerText()}\n${errors.join("\n")}`,
-    );
+    let diagnostics;
+    try {
+      await demo.screenshot({ path: failureImage, timeout: 5000 });
+      diagnostics = `Failure screenshot: ${failureImage}`;
+    } catch (screenshotError) {
+      diagnostics = `Could not capture failure screenshot: ${screenshotError.message}`;
+    }
+    const pageErrors = errors.join("\n");
+    const details = [error.message, `Page: ${demo.url()}`, diagnostics];
+    if (pageErrors && pageErrors !== error.message) details.push(pageErrors);
+    throw new Error(details.join("\n"), { cause: error });
   } finally {
     await context.close();
   }
@@ -1191,25 +1201,34 @@ const previewLogLink = docsLogLink(language);
 const items = translateFixture(docsItems, language).map((item) =>
   item.id === "reply" ? { ...item, markdown: `${item.markdown}\n\n${previewLogLink}` } : item,
 );
-const captureArgs = [
-  origin,
-  output,
-  translateFixture(docsSession, language),
-  connectedInteraction,
-  docsTimestamp,
-  items,
-  docsLogPath,
-].map((value) => JSON.stringify(value));
-await writeFile(
-  recording,
-  `(page) => (${captureSource(capture, language)})(page, ${captureArgs.join(", ")}, ${mockDocsTerminal.toString()})`,
-);
 const cli = (...args) =>
   execFileSync("playwright-cli", [`-s=${browserSession}`, ...args], { stdio: "inherit" });
+const staging = await mkdtemp(join(output, ".ahub-interaction-"));
 try {
-  cli("open", "about:blank");
-  cli("run-code", "--filename", recording);
+  const captureArgs = [
+    origin,
+    staging,
+    translateFixture(docsSession, language),
+    connectedInteraction,
+    docsTimestamp,
+    items,
+    docsLogPath,
+    join(directory, "failure.png"),
+  ].map((value) => JSON.stringify(value));
+  await writeFile(
+    recording,
+    `(page) => (${captureSource(capture, language)})(page, ${captureArgs.join(", ")}, ${mockDocsTerminal.toString()})`,
+  );
+  try {
+    cli("open", "about:blank");
+    cli("run-code", "--filename", recording);
+  } finally {
+    cli("close");
+  }
+  for (const file of await readdir(staging)) {
+    await rename(join(staging, file), join(output, file));
+  }
 } finally {
-  cli("close");
+  await rm(staging, { recursive: true, force: true });
 }
 console.log(`Saved ${output}`);

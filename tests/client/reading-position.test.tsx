@@ -525,7 +525,7 @@ describe("SessionReader reading position integration", () => {
     view.unmount();
   });
 
-  it("does not follow or save bottom mode after paginating the last page", () => {
+  it("re-evaluates follow mode after paginating the last page", () => {
     stubSyncAnimationFrame();
     let resizeCallback: ResizeObserverCallback | null = null;
     class MockResizeObserver {
@@ -546,41 +546,45 @@ describe("SessionReader reading position integration", () => {
       () => scrollHeight,
       500,
       () => {
-        const view = render(
-          readerElement({
-            context: first,
-            onReadingPositionChange: (pos) => {
-              saved = pos;
-            },
-          }),
-        );
-        const scroll = view.container.querySelector<HTMLDivElement>(".message-scroll")!;
-        scroll.scrollTop = 490;
-        fireEvent.scroll(scroll);
+        const paginateLastPage = (finalHeight: number) => {
+          scrollHeight = 1000;
+          saved = null;
+          const onReadingPositionChange = (pos: ReadingPosition) => {
+            saved = pos;
+          };
+          const view = render(readerElement({ context: first, onReadingPositionChange }));
+          const scroll = view.container.querySelector<HTMLDivElement>(".message-scroll")!;
+          scroll.scrollTop = 490;
+          fireEvent.scroll(scroll);
 
-        // Second (final) page arrives below the viewport.
-        scrollHeight = 2000;
-        view.rerender(
-          readerElement({
-            context: makeContext({
-              hasMore: false,
-              items: [...first.items, makeMessage(3, "assistant", "Third")],
+          scrollHeight = finalHeight;
+          view.rerender(
+            readerElement({
+              context: makeContext({
+                hasMore: false,
+                items: [...first.items, makeMessage(3, "assistant", "Third")],
+              }),
+              onReadingPositionChange,
             }),
-            onReadingPositionChange: (pos) => {
-              saved = pos;
-            },
-          }),
-        );
+          );
 
-        scrollToSpy.mockClear();
-        scrollHeight = 2200;
-        act(() => {
-          resizeCallback?.([], {} as ResizeObserver);
-        });
+          scrollToSpy.mockClear();
+          scrollHeight = finalHeight + 200;
+          act(() => {
+            resizeCallback?.([], {} as ResizeObserver);
+          });
+          view.unmount();
+        };
+
+        // Long final page pushes the end below the viewport: stay unfollowed.
+        paginateLastPage(2000);
         expect(scrollToSpy).not.toHaveBeenCalled();
-
-        view.unmount();
         expect(saved).not.toEqual({ mode: "bottom" });
+
+        // Short final page keeps the viewport near the end: resume following.
+        paginateLastPage(1020);
+        expect(scrollToSpy).toHaveBeenCalledWith({ top: 1220, behavior: "instant" });
+        expect(saved).toEqual({ mode: "bottom" });
       },
     );
   });

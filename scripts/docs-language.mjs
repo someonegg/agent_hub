@@ -9,7 +9,7 @@ const { en, zh, zhTW, settingsEn, settingsZh, settingsZhTW } = await tsImport(
   import.meta.url,
 );
 
-export function docsOptions(defaultOutput) {
+export function docsOptions(defaultOutput, { outputDirectory = false } = {}) {
   const args = process.argv.slice(2);
   const index = args.indexOf("--language");
   let language = "en";
@@ -26,7 +26,7 @@ export function docsOptions(defaultOutput) {
         language === "en" ? "docs/images/" : `docs/images/${language}/`,
       ),
   );
-  mkdirSync(dirname(output), { recursive: true });
+  mkdirSync(outputDirectory ? output : dirname(output), { recursive: true });
   return { language, origin: args[0] ?? "http://127.0.0.1:4187", output };
 }
 

@@ -1073,9 +1073,14 @@ describe("composer entry state", () => {
 
   it("uses rendered message height rather than message count", () => {
     const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
-    const scrollHeight = vi
-      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
-      .mockReturnValue(800);
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return {
+          top: 0,
+          bottom: this.classList.contains("timeline") ? 800 : 400,
+        } as DOMRect;
+      });
     try {
       render(
         <div className="message-scroll">
@@ -1088,16 +1093,35 @@ describe("composer entry state", () => {
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     } finally {
       height.mockRestore();
-      scrollHeight.mockRestore();
+      bounds.mockRestore();
     }
   });
 
-  it("keeps the composer expanded for empty sessions even when the scroll area overflows", () => {
+  it("keeps the composer expanded when messages fit even if the scroll area overflows", () => {
     const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
     const scrollHeight = vi
       .spyOn(HTMLElement.prototype, "scrollHeight", "get")
       .mockReturnValue(400);
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return {
+          top: 0,
+          bottom: this.classList.contains("timeline") ? 180 : 200,
+        } as DOMRect;
+      });
     try {
+      const view = render(
+        <div className="message-scroll">
+          <ol className="timeline">
+            <li>Short message</li>
+          </ol>
+          <InteractionRegion {...props(interaction("connected"))} previewExpanded />
+        </div>,
+      );
+      expect(screen.getByRole("textbox")).toBeVisible();
+      view.unmount();
+
       render(
         <div className="message-scroll">
           <p>This session has no messages yet.</p>
@@ -1108,6 +1132,7 @@ describe("composer entry state", () => {
     } finally {
       height.mockRestore();
       scrollHeight.mockRestore();
+      bounds.mockRestore();
     }
   });
 });
