@@ -173,7 +173,7 @@
   -webkit-overflow-scrolling: touch;
 }
 .markdown-scroll-region:focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 1px solid var(--current);
   outline-offset: 2px;
 }
 .markdown-scroll-region::-webkit-scrollbar {
@@ -278,10 +278,6 @@
   transition:
     background-color 120ms ease,
     color 120ms ease;
-}
-.markdown-code-copy:focus-visible {
-  outline: 1.5px solid var(--current);
-  outline-offset: -2px;
 }
 @media (hover: hover) and (pointer: fine) {
   .markdown-code-copy:hover {

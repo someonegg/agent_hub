@@ -65,7 +65,7 @@
   --mist: #dce6e8;
   --current: #176b75;
   --human: #9d4e3a;
-  --signal: #c4862d;
+  --signal: #f0a202;
   --title-font: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
   --body-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   --mono-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -90,7 +90,7 @@
   --current: #3e7563;
   --current-hover: #2c594a;
   --human: #965b3e;
-  --signal: #a37732;
+  --signal: #f0a202;
   --hover-surface: #f5f6ee;
   --selected-surface: #edf1e9;
   --panel-surface: #edf1e9;
