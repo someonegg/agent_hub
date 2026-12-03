@@ -1091,4 +1091,23 @@ describe("composer entry state", () => {
       scrollHeight.mockRestore();
     }
   });
+
+  it("keeps the composer expanded for empty sessions even when the scroll area overflows", () => {
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockReturnValue(400);
+    try {
+      render(
+        <div className="message-scroll">
+          <p>This session has no messages yet.</p>
+          <InteractionRegion {...props(interaction("connected"))} previewExpanded={false} />
+        </div>,
+      );
+      expect(screen.getByRole("textbox")).toBeVisible();
+    } finally {
+      height.mockRestore();
+      scrollHeight.mockRestore();
+    }
+  });
 });

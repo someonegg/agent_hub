@@ -99,7 +99,10 @@ export function InteractionRegion({
     if (composerExpanded !== null || !messagesReady || !interactionAvailable) return;
     const scroll = flow.current?.closest<HTMLElement>(".message-scroll");
     const longConversation =
-      hasMoreMessages || (!!scroll && scroll.scrollHeight > scroll.clientHeight);
+      hasMoreMessages ||
+      (!!scroll &&
+        !!scroll.querySelector(".timeline") &&
+        scroll.scrollHeight > scroll.clientHeight);
     setComposerExpanded(hasDraft || (preference.expanded ?? !longConversation));
   }, [
     composerExpanded,
