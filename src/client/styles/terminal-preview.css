@@ -155,11 +155,12 @@
   width: 0.45rem;
   height: 0.45rem;
   flex: 0 0 auto;
-  color: var(--signal);
+  color: var(--terminal-muted);
   border: 1px solid currentColor;
   border-radius: 50%;
 }
 .terminal-activity-working .terminal-activity-dot {
+  color: var(--signal);
   background: currentColor;
 }
 .terminal-preview-body:focus-visible {
