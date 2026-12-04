@@ -121,14 +121,20 @@ export function SessionReader({
     }
     let height = messageScroll.scrollHeight;
     let viewportHeight = messageScroll.clientHeight;
+    let scrollTop = messageScroll.scrollTop;
     const flushScrollPosition = () => {
       scrollSaveFrame.current = null;
       if (restoredSession.current !== context.session.id || !shouldSavePosition.current) return;
       onReadingPositionChangeRef.current?.(readPosition(messageScroll, context.hasMore));
     };
     const onScroll = () => {
-      const nearEnd = !context.hasMore && isNearScrollEnd(messageScroll);
-      if (height === messageScroll.scrollHeight || nearEnd) followRef.current = nearEnd;
+      // Keep the pre-resize scroll position so we can restore the original bottom gap.
+      if (viewportHeight === messageScroll.clientHeight) {
+        const sameContentHeight = height === messageScroll.scrollHeight;
+        const nearEnd = !context.hasMore && isNearScrollEnd(messageScroll);
+        if (sameContentHeight) scrollTop = messageScroll.scrollTop;
+        if (sameContentHeight || nearEnd) followRef.current = nearEnd;
+      }
       if (restoredSession.current !== context.session.id) return;
       shouldSavePosition.current = true;
       if (typeof requestAnimationFrame === "function") {
@@ -143,15 +149,20 @@ export function SessionReader({
       typeof ResizeObserver === "undefined"
         ? null
         : new ResizeObserver(() => {
-            const next = messageScroll.scrollHeight;
-            if (
-              followRef.current &&
-              !context.hasMore &&
-              (next > height || viewportHeight !== messageScroll.clientHeight)
-            )
-              messageScroll.scrollTo({ top: next, behavior: "instant" });
-            height = next;
-            viewportHeight = messageScroll.clientHeight;
+            const nextHeight = messageScroll.scrollHeight;
+            const nextViewportHeight = messageScroll.clientHeight;
+            if (nextViewportHeight !== viewportHeight) {
+              const gap = Math.max(0, height - viewportHeight - scrollTop);
+              const top = Math.max(0, nextHeight - nextViewportHeight - gap);
+              if (top !== messageScroll.scrollTop) {
+                messageScroll.scrollTo({ top, behavior: "instant" });
+              }
+            } else if (nextHeight > height && followRef.current && !context.hasMore) {
+              messageScroll.scrollTo({ top: nextHeight, behavior: "instant" });
+            }
+            height = nextHeight;
+            viewportHeight = nextViewportHeight;
+            scrollTop = messageScroll.scrollTop;
           });
     if (reader.current) observer?.observe(reader.current);
     observer?.observe(messageScroll);
