@@ -55,8 +55,8 @@ export class SessionMessageCache {
       return;
     }
 
-    this.#totalBytes += bytes - (this.#entries.get(key)?.bytes ?? 0);
-    // Updating an existing Map key preserves its position in access order.
+    this.#remove(key);
+    this.#totalBytes += bytes;
     this.#entries.set(key, { page, bytes });
     for (const oldest of this.#entries.keys()) {
       if (this.#totalBytes <= this.budgetBytes) break;

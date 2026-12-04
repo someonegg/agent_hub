@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { api, ApiClientError } from "../../src/client/api/client";
+import { SessionCache, SessionMessageCache } from "../../src/client/state/session-cache";
 import { useSessionReader } from "../../src/client/state/use-session-reader";
 import { firstPage, SESSION_ID } from "./session.fixtures";
 beforeEach(() => {
@@ -79,16 +80,70 @@ it("retries a failed tail poll without waiting before resuming long polling", as
   expect(hook.result.current.readerRetrying).toBe(false);
 });
 
-it("reloads once from zero after an out-of-range ordinal", async () => {
-  const mock = vi
+it.each(["refresh", "poll"] as const)(
+  "reloads once from zero when %s finds an out-of-range ordinal",
+  async (operation) => {
+    const cache = new SessionCache(new SessionMessageCache(), undefined);
+    const mock = vi
+      .spyOn(api, "messages")
+      .mockResolvedValueOnce({ ...firstPage, nextAfter: 9, hasMore: operation === "refresh" })
+      .mockRejectedValueOnce(new ApiClientError(400, "after_out_of_range", "rewritten"))
+      .mockImplementationOnce(async () => {
+        expect(cache.messages(SESSION_ID)).toBeNull();
+        return { ...firstPage, nextAfter: 1 };
+      });
+    const hook = renderHook(() => useSessionReader(SESSION_ID, cache));
+    if (operation === "refresh") {
+      await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(9));
+      await act(() => hook.result.current.refreshLatest());
+    }
+    await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(1));
+    expect(mock).toHaveBeenCalledTimes(3);
+    expect(mock.mock.calls[1]![1]).toMatchObject({ after: 9, wait: operation === "poll" });
+    expect(mock.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
+    expect(hook.result.current.context?.items).toBe(firstPage.items);
+  },
+);
+
+it("refreshes during history pagination and appends even when the cache rejects the snapshot", async () => {
+  const first = { ...firstPage, nextAfter: 1 };
+  const second = { ...first.items[0]!, id: "second", ordinal: 2 };
+  const third = { ...second, id: "third", ordinal: 3 };
+  const cache = new SessionCache(
+    new SessionMessageCache(JSON.stringify(first).length * 2),
+    undefined,
+  );
+  let finishOldPage!: (page: typeof firstPage) => void;
+  const request = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, nextAfter: 9, hasMore: false })
-    .mockRejectedValueOnce(new ApiClientError(400, "after_out_of_range", "rewritten"))
-    .mockResolvedValueOnce({ ...firstPage, hasMore: true, nextAfter: 1 });
-  const hook = renderHook(() => useSessionReader(SESSION_ID));
-  await waitFor(() => expect(mock).toHaveBeenCalledTimes(3));
-  expect(mock.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
-  expect(hook.result.current.context?.items).toEqual(firstPage.items);
+    .mockResolvedValueOnce(first)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOldPage = resolve;
+        }),
+    )
+    .mockResolvedValueOnce({ ...first, items: [second], nextAfter: 2 })
+    .mockResolvedValueOnce({ ...first, items: [third], nextAfter: 3 });
+  const hook = renderHook(() => useSessionReader(SESSION_ID, cache));
+  await waitFor(() => expect(hook.result.current.context).toBe(first));
+  expect(cache.messages(SESSION_ID)).toBe(first);
+  act(() => {
+    void hook.result.current.loadMore();
+  });
+  await act(() => hook.result.current.refreshLatest());
+  expect(request.mock.calls[1]![2]!.aborted).toBe(true);
+  expect(request.mock.calls[2]![1]).toMatchObject({ after: 1, wait: false });
+  expect(cache.messages(SESSION_ID)).toBeNull();
+  await act(async () => {
+    finishOldPage({ ...first, nextAfter: 99 });
+  });
+  expect(hook.result.current.context?.items).toEqual([...first.items, second]);
+
+  await act(() => hook.result.current.loadMore());
+  expect(request.mock.calls[3]![1]).toMatchObject({ after: 2, wait: false });
+  expect(cache.messages(SESSION_ID)).toBeNull();
+  expect(hook.result.current.context?.items).toEqual([...first.items, second, third]);
 });
 it("cancels tail waiting while hidden and resumes on visibility", async () => {
   const mock = vi
