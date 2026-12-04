@@ -509,6 +509,59 @@ describe("SessionReader reading position integration", () => {
     );
   });
 
+  it.each([0, 72, 96, 180])(
+    "preserves a %i px bottom gap as the viewport shrinks and grows",
+    (gap) => {
+      let resizeCallback: ResizeObserverCallback | undefined;
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: ResizeObserverCallback) {
+            resizeCallback = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      let scrollHeight = 1000;
+      withScrollMetrics(
+        () => scrollHeight,
+        500,
+        () => {
+          const view = render(readerElement({}));
+          const scroll = view.container.querySelector<HTMLDivElement>(".message-scroll")!;
+          vi.spyOn(scroll, "scrollTo").mockImplementation((options) => {
+            scroll.scrollTop = (options as ScrollToOptions).top ?? scroll.scrollTop;
+          });
+          scroll.scrollTop = 500 - gap;
+          fireEvent.scroll(scroll);
+
+          const resize = (contentHeight: number, viewportHeight: number) => {
+            scrollHeight = contentHeight;
+            Object.defineProperty(scroll, "clientHeight", {
+              configurable: true,
+              value: viewportHeight,
+            });
+            // The browser can clamp scrollTop before ResizeObserver runs.
+            scroll.scrollTop = Math.min(scroll.scrollTop, contentHeight - viewportHeight);
+            fireEvent.scroll(scroll);
+            act(() => {
+              resizeCallback?.([], {} as ResizeObserver);
+            });
+          };
+
+          // A window resize can also reflow the message text.
+          resize(1100, 250);
+          expect(scroll.scrollTop).toBe(850 - gap);
+
+          resize(1000, 500);
+          expect(scroll.scrollTop).toBe(500 - gap);
+          view.unmount();
+        },
+      );
+    },
+  );
+
   it("does not write back reading position when an open session receives session_not_found", async () => {
     const cache = new SessionCache(new SessionMessageCache(), undefined);
     cache.storeMessages(SESSION_ID, makeContext());

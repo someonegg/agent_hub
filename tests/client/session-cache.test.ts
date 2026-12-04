@@ -4,9 +4,9 @@ import { SessionCache, SessionMessageCache } from "../../src/client/state/sessio
 import { firstPage, SESSION_ID } from "./session.fixtures";
 
 const page = { ...firstPage, items: [] };
-const pageBytes = JSON.stringify(page).length * 2;
+const pageBytes = JSON.stringify({ ...page, items: undefined }).length * 2;
 
-it("evicts by last open across nodes without promoting background writes", () => {
+it("promotes reads on open across nodes while ordinary queries leave the order alone", () => {
   const messages = new SessionMessageCache(pageBytes * 2);
   const local = new SessionCache(messages, "local");
   const remote = new SessionCache(messages, "remote");
@@ -14,12 +14,28 @@ it("evicts by last open across nodes without promoting background writes", () =>
   local.storeMessages(SESSION_ID, page);
   remote.storeMessages(SESSION_ID, page);
   expect(local.messages(SESSION_ID, true)).toBe(page);
-  remote.storeMessages(SESSION_ID, { ...page });
+  expect(remote.messages(SESSION_ID)).toBe(page);
   local.storeMessages("another-session", page);
 
   expect(remote.messages(SESSION_ID)).toBeNull();
   expect(local.messages(SESSION_ID)).toBe(page);
   expect(local.messages("another-session")).toBe(page);
+});
+
+it("promotes an overwritten entry before evicting across nodes", () => {
+  const updated = {
+    ...page,
+    session: { ...page.session, title: "Updated session title and state" },
+  };
+  const messages = new SessionMessageCache(pageBytes * 2);
+  const local = new SessionCache(messages, "local");
+  const remote = new SessionCache(messages, "remote");
+  local.storeMessages(SESSION_ID, page);
+  remote.storeMessages(SESSION_ID, page);
+  local.storeMessages(SESSION_ID, updated);
+
+  expect(local.messages(SESSION_ID)).toBe(updated);
+  expect(remote.messages(SESSION_ID)).toBeNull();
 });
 
 it("discards an oversized history without evicting other histories", () => {

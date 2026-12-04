@@ -140,7 +140,7 @@ export function SessionPage({
           <ErrorState
             title={reader.missing ? t("sessionNotFound") : t("couldNotLoadSession")}
             message={reader.readerError}
-            onRetry={reader.missing ? undefined : () => void reader.refreshLatest()}
+            onRetry={reader.missing ? undefined : () => void reader.retryFromStart()}
             retryLabel={t("retryOpeningSession")}
           />
           {reader.missing ? (

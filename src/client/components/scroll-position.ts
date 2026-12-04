@@ -2,7 +2,7 @@ import type { ReadingPosition } from "../state/session-cache";
 
 export type { ReadingPosition };
 
-const FOLLOW_OUTPUT_THRESHOLD_PX = 48;
+const FOLLOW_OUTPUT_THRESHOLD_PX = 96;
 
 export type RestoreReadingPositionOutcome = "bottom" | "restored" | "skipped";
 

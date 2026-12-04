@@ -1,5 +1,13 @@
 import type { ComponentProps } from "react";
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { HubOperation, InteractionResponse } from "../../src/shared/api-contract";
@@ -10,11 +18,13 @@ import {
   ManageSession as ControlledManageSession,
 } from "../../src/client/components/HubManagement";
 import { workspaceHome } from "../../src/client/node-path";
+import { SessionPage } from "../../src/client/SessionPage";
 import { browserStorage } from "../../src/client/state/browser-storage";
 import { setSessionComposerExpanded } from "../../src/client/state/composer-preferences";
 import { updatePreferences } from "../../src/client/state/preferences";
+import { SessionCache, SessionMessageCache } from "../../src/client/state/session-cache";
 import { useHubOperation } from "../../src/client/state/use-hub-operation";
-import { baseSession, SESSION_ID } from "./session.fixtures";
+import { baseSession, firstPage, SESSION_ID, UPDATE_REVISION } from "./session.fixtures";
 
 // @vitest-environment jsdom
 
@@ -59,6 +69,73 @@ const flush = async () => {
     for (let i = 0; i < 10; i++) await Promise.resolve();
   });
 };
+
+it.each(["resume", "exit", "archive"] as const)(
+  "refreshes the catalog and reads from the current cursor when %s succeeds",
+  async (operation) => {
+    const page = { ...firstPage, nextAfter: 1, hasMore: false };
+    const cache = new SessionCache(new SessionMessageCache(), undefined);
+    const interaction = { ...page.interaction, attachCommand: "tmux attach -t updated" };
+    const messages = vi
+      .spyOn(api, "messages")
+      .mockResolvedValueOnce(page)
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce({
+        ...page,
+        items: [],
+        interaction,
+        session: {
+          ...page.session,
+          title: "Updated session",
+          status: operation === "archive" ? "archived" : "normal",
+        },
+      })
+      .mockImplementation(() => new Promise(() => {}));
+    sessionStorage.setItem(`ahub.operation.${SESSION_ID}`, pending.operationId);
+    let finishOperation!: (result: HubOperation) => void;
+    vi.spyOn(api, "operation").mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOperation = resolve;
+        }),
+    );
+    const onCatalogChanged = vi.fn();
+    render(
+      <SessionPage sessionId={SESSION_ID} cache={cache} onCatalogChanged={onCatalogChanged} />,
+    );
+    await waitFor(() => expect(messages).toHaveBeenCalledTimes(2));
+    const message = screen.getByText("Hello");
+    const scroll = message.closest(".message-scroll")!;
+    scroll.scrollTop = 42;
+
+    await act(async () => {
+      finishOperation({
+        ...pending,
+        type: operation === "resume" ? "create" : operation,
+        ...(operation === "resume" ? { mode: "resume" } : {}),
+        status: "succeeded",
+        sessionId: SESSION_ID,
+      });
+    });
+
+    expect(onCatalogChanged).toHaveBeenCalledOnce();
+    expect(messages.mock.calls[1]![2]!.aborted).toBe(true);
+    expect(messages.mock.calls[2]![1]).toMatchObject({
+      after: 1,
+      wait: false,
+      stateRevision: UPDATE_REVISION,
+    });
+    expect(messages).toHaveBeenCalledTimes(operation === "archive" ? 3 : 4);
+    if (operation !== "archive") {
+      expect(messages.mock.calls[3]![1]).toMatchObject({ after: 1, wait: true });
+    }
+    expect(cache.messages(SESSION_ID)?.items).toBe(page.items);
+    expect(cache.messages(SESSION_ID)?.interaction).toBe(interaction);
+    expect(screen.getByText("Updated session")).toBeInTheDocument();
+    expect(screen.getByText("Hello")).toBe(message);
+    expect(scroll.scrollTop).toBe(42);
+  },
+);
 
 it.each([
   ["resume", "succeeded", "true"],

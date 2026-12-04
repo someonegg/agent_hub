@@ -12,14 +12,14 @@ import {
 } from "./retry-policy";
 import type { SessionCache } from "./session-cache";
 
-type Operation = "open" | "resume" | "page" | "poll" | "reload" | null;
+type Operation = "open" | "resume" | "page" | "poll";
 interface ActiveRequest {
   controller: AbortController;
-  operation: Exclude<Operation, null>;
+  operation: Operation;
 }
 interface ReadState {
   page: SessionMessagesResponse | null;
-  operation: Operation;
+  operation: Operation | null;
   error: string | null;
   retrying: boolean;
   missing: boolean;
@@ -37,14 +37,18 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
     ...initial,
     page: cache?.messages(sessionId) ?? null,
   }));
-  const current = useRef(state);
-  current.current = state;
+  const latestPage = useRef(state.page);
   const active = useRef<ActiveRequest | null>(null);
-  const suspended = useRef<Exclude<Operation, null> | null>(null);
+  const suspended = useRef<Operation | null>(null);
   const [visible, setVisible] = useState(() => !document.hidden);
 
+  const cancelRead = useCallback(() => {
+    active.current?.controller.abort();
+    active.current = null;
+  }, []);
+
   const read = useCallback(
-    async (operation: Exclude<Operation, null>) => {
+    async (operation: Operation) => {
       if (active.current) return false;
       if (document.hidden) {
         suspended.current = operation;
@@ -54,8 +58,7 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
       const controller = new AbortController();
       const request = { controller, operation };
       active.current = request;
-      const replace = operation === "open" || operation === "reload";
-      let page = replace ? null : current.current.page;
+      let page = operation === "open" ? null : latestPage.current;
       let recovered = false;
       let retrying = false;
       let retryMs = INITIAL_RETRY_MS;
@@ -76,13 +79,13 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
             if (controller.signal.aborted) return false;
             let nextPage: SessionMessagesResponse | null = null;
             if (result) {
-              nextPage = { ...result };
-              if (!replace && !recovered) {
-                nextPage.items =
-                  result.items.length === 0 && page
-                    ? page.items
-                    : [...(page?.items ?? []), ...result.items];
-              }
+              nextPage = page
+                ? {
+                    ...result,
+                    items: result.items.length ? [...page.items, ...result.items] : page.items,
+                  }
+                : result;
+              latestPage.current = nextPage;
               cache?.storeMessages(sessionId, nextPage);
             }
             setState((s) => ({
@@ -117,6 +120,7 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
         if (!controller.signal.aborted) {
           const missing = reason instanceof ApiClientError && reason.code === "session_not_found";
           if (missing) {
+            latestPage.current = null;
             cache?.storeMessages(sessionId, null);
             cache?.storeReadingPosition(sessionId, null);
           }
@@ -139,29 +143,27 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
   useEffect(() => {
     suspended.current = null;
     const page = cache?.messages(sessionId, true) ?? null;
-    current.current = { ...initial, page };
-    setState(current.current);
+    latestPage.current = page;
+    setState({ ...initial, page });
     void read(page ? "resume" : "open");
     return () => {
-      active.current?.controller.abort();
-      active.current = null;
+      cancelRead();
       suspended.current = null;
     };
-  }, [cache, read, sessionId]);
+  }, [cache, cancelRead, read, sessionId]);
 
   useEffect(() => {
     const visibility = () => {
       setVisible(!document.hidden);
       if (document.hidden) {
         if (active.current) suspended.current = active.current.operation;
-        active.current?.controller.abort();
-        active.current = null;
+        cancelRead();
         setState((s) => ({ ...s, operation: null, retrying: false }));
       }
     };
     document.addEventListener("visibilitychange", visibility);
     return () => document.removeEventListener("visibilitychange", visibility);
-  }, []);
+  }, [cancelRead]);
 
   useEffect(() => {
     if (!visible || state.operation) return;
@@ -175,15 +177,18 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
   }, [read, visible, state]);
 
   const loadMore = useCallback(
-    () => (current.current.page?.hasMore ? read("page") : Promise.resolve(false)),
+    () => (latestPage.current?.hasMore ? read("page") : Promise.resolve(false)),
     [read],
   );
   const refreshLatest = useCallback(() => {
-    active.current?.controller.abort();
-    active.current = null;
+    cancelRead();
+    return read(latestPage.current ? "resume" : "open");
+  }, [cancelRead, read]);
+  const retryFromStart = useCallback(() => {
+    cancelRead();
     cache?.storeMessages(sessionId, null);
-    return read("reload");
-  }, [cache, read, sessionId]);
+    return read("open");
+  }, [cache, cancelRead, read, sessionId]);
   return {
     context: state.page,
     operation: state.operation,
@@ -194,5 +199,6 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
     missing: state.missing,
     loadMore,
     refreshLatest,
+    retryFromStart,
   };
 }
