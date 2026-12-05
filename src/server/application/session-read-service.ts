@@ -7,6 +7,7 @@ import type {
 } from "../../shared/api-contract.js";
 import type { SessionDetail, SessionId } from "../../shared/domain.js";
 import { SessionApiMapper, type SessionDisplayTitleResolver } from "../api/session-api-mapper.js";
+import type { NormalizedSession } from "../domain/session-domain.js";
 import type { RuntimeReader } from "../interaction/runtime-capabilities.js";
 import {
   CatalogSnapshotStore,
@@ -96,34 +97,22 @@ export class SessionReadService implements SessionReader {
 
   async readMessages(id: SessionId): Promise<SessionMessagesRead | null> {
     const snapshot = await this.#store.current();
-    const source = this.#queries.session(snapshot, id);
+    const source = snapshot.sessions.get(id);
     if (!source) return null;
-    const session = this.#mapper.sessionDetail(source);
-    const interactionSession = await this.#runtimeDetail(session, snapshot);
+    const session = this.#mapper.sessionDetail(source.session);
+    const interactionSession = await this.#runtimeDetail(session, source);
     const state = await assembleSessionResponse(
-      { session, interactionSession },
+      { session, interactionSession, total: source.timeline.length },
       this.#interaction,
       createUpdateRevision,
     );
     return {
       state,
-      page: (query) => {
-        const result = this.#queries.messages(snapshot, id, query)!;
-        return {
-          ...state,
-          items: result.items,
-          nextAfter: result.nextAfter,
-          hasMore: result.hasMore,
-        };
-      },
+      page: (query) => ({ ...state, items: this.#queries.messages(source.timeline, query) }),
     };
   }
 
-  async #runtimeDetail(
-    detail: SessionDetail,
-    snapshot: Awaited<ReturnType<CatalogSnapshotStore["current"]>>,
-  ) {
-    const normalized = snapshot.sessions.get(detail.id)!;
+  async #runtimeDetail(detail: SessionDetail, normalized: NormalizedSession) {
     const interactionSession: InteractionSessionSnapshot = {
       archived: normalized.session.archived,
       interaction: normalized.interaction ?? null,

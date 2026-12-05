@@ -1,7 +1,6 @@
 # Sessions
 
-IDs and revisions are opaque strings. Message positions are nonnegative ordinals;
-use each returned `nextAfter` as the next request's `after`.
+IDs and revisions are opaque strings. Message ordinals start at 1 and are contiguous.
 
 ## Sources and identity
 
@@ -62,8 +61,7 @@ to interrupt work. Refresh telemetry has no HTTP API. `ENOENT`, `EACCES`, `EPERM
 missing scan roots are normal, other errors propagate. Successful snapshots do
 not guarantee complete filesystem coverage.
 
-HTTP session IDs use `[A-Za-z0-9_-]{20,100}`, distinct from native IDs;
-[path validation](../../src/server/http/session-path.ts) also checks ordinal bounds.
+HTTP session IDs use `[A-Za-z0-9_-]{20,100}`, distinct from native IDs.
 
 ### Agent identity and routing
 
@@ -133,17 +131,17 @@ concurrent observations and bound socket concurrency; errors revoke Live and res
 ## Conversation reads
 
 `GET /api/v1/sessions/:id/messages` is the single conversation read endpoint.
-Queries: `after` (nonnegative ordinal), `limit` (1–300, default 10), `wait`
-(boolean, default false), and optional `stateRevision` (43-character base64url).
-It returns `session`, `interaction`, `items`, `nextAfter`, `hasMore`, and
-`stateRevision`. `GET /api/v1/sessions/:id` returns
-`{ session, interaction, stateRevision }` and accepts no query parameters.
+Queries accept `after` or `before` (exclusive, nonnegative safe integers),
+`limit` (1–300, default 10), `wait` (default false), and `stateRevision`
+(43-character base64url). `before` cannot be combined with `wait=true`.
+`GET /api/v1/sessions/:id` returns `{ session, interaction, stateRevision, total }`
+and accepts no query parameters. Message reads add `items` in ascending order.
 
-Without `after`, reads return the latest messages in original order.
-Ordinals retain adapter order and may have gaps.
-`nextAfter` is the consumed boundary; `hasMore` indicates remaining messages.
-Pages use binary search and an approximately 4 MiB item budget; the first item
-always returns to guarantee progress, even if oversized.
+With no cursor, reads return the latest messages. To continue forward from a
+nonempty page, use its last ordinal as `after` until it equals `total`. To read
+earlier messages, use the first ordinal as `before` until it equals 1.
+The 4 MiB item budget fills forward for `after` and backward for tail and
+`before` reads. A nonempty range always yields at least one item.
 
 With `wait=true`, backlog returns immediately. At the end, a missing revision
 returns a baseline snapshot; a changed public session/interaction state also
@@ -156,8 +154,8 @@ uses one runtime observation for status and interaction; interaction effects
 revalidate observations before acting.
 
 `stateRevision` covers `session` except `updatedAt`, plus all of `interaction`;
-it does not validate history. Out-of-range ordinals return `400 after_out_of_range`
-(browser retries once from `after=0`); other rewrites may require page reload.
+it does not validate history. `after > total` and `before > total + 1` return
+`400 ordinal_out_of_range`.
 Terminal Preview has an independent revision protocol.
 
 Resume availability is `session.resume: { allowed, reason }`.

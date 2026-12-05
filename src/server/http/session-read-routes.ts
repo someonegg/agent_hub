@@ -43,22 +43,24 @@ export function createSessionReadRoutes(dependencies: {
       const { id, segments } = sessionPath(pathname);
       if (!isOpaqueId(id)) return notFound(response, headOnly);
       if (segments.length === 1 && segments[0] === "messages") {
-        only(url.searchParams, ["limit", "after", "wait", "stateRevision"]);
+        only(url.searchParams, ["limit", "after", "before", "wait", "stateRevision"]);
         const limit = optional(url.searchParams, "limit");
         const after = optional(url.searchParams, "after");
+        const before = optional(url.searchParams, "before");
         const wait = optional(url.searchParams, "wait");
         const stateRevision = optional(url.searchParams, "stateRevision");
         if (wait !== undefined && wait !== "true" && wait !== "false")
           invalid("wait must be true or false");
         if (stateRevision !== undefined && !REVISION_PATTERN.test(stateRevision))
           invalid("stateRevision is malformed");
+        if (before !== undefined && wait === "true")
+          invalid("before cannot be combined with wait=true");
         const query = {
-          ...(limit === undefined ? {} : { limit: integer(limit, "limit") }),
-          ...(after === undefined ? {} : { after: integer(after, "after") }),
+          limit: limit === undefined ? undefined : integer(limit, "limit"),
+          after: after === undefined ? undefined : integer(after, "after"),
+          before: before === undefined ? undefined : integer(before, "before"),
           wait: !headOnly && wait === "true",
-          ...(stateRevision === undefined
-            ? {}
-            : { stateRevision: stateRevision as UpdateRevision }),
+          stateRevision: stateRevision as UpdateRevision | undefined,
         };
         if (!query.wait) {
           // Plain reads go straight to the reader; waiter capacity bounds only long polls.

@@ -1,51 +1,56 @@
 import type { DomainTimelineRecord } from "../domain/session-domain.js";
-import type { CatalogSnapshot } from "./catalog-snapshot-store.js";
+
 export const MAX_ITEM_PAGE_BYTES = 4 * 1024 * 1024;
+
 export class RepositoryQueryError extends Error {
   constructor(
-    readonly code: "invalid_query" | "after_out_of_range",
+    readonly code: "invalid_query" | "ordinal_out_of_range",
     message: string,
   ) {
     super(message);
   }
 }
+
 export class SessionQueries {
   // Published timeline records are immutable; release cached sizes with their records.
   readonly #itemBytes = new WeakMap<DomainTimelineRecord, number>();
-  session(snapshot: CatalogSnapshot, id: string) {
-    return snapshot.sessions.get(id)?.session ?? null;
-  }
-  messages(snapshot: CatalogSnapshot, id: string, query: { limit?: number; after?: number }) {
-    validateItemQuery(query);
-    if (query.after !== undefined && (!Number.isSafeInteger(query.after) || query.after < 0))
-      throw new RepositoryQueryError("invalid_query", "after must be a nonnegative safe integer");
-    const normalized = snapshot.sessions.get(id);
-    if (!normalized) return null;
-    const timeline = normalized.timeline;
-    const end = timeline.at(-1)?.ordinal ?? 0;
-    if ((query.after ?? 0) > end)
+
+  messages(
+    timeline: readonly DomainTimelineRecord[],
+    query: { after?: number; before?: number; limit?: number },
+  ) {
+    const { after, before, limit = 10 } = query;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 300)
+      throw new RepositoryQueryError("invalid_query", "limit must be between 1 and 300");
+    if (before !== undefined && after !== undefined)
+      throw new RepositoryQueryError("invalid_query", "before cannot be combined with after");
+    const cursor = after ?? before;
+    if (cursor !== undefined && (!Number.isSafeInteger(cursor) || cursor < 0))
+      throw new RepositoryQueryError("invalid_query", "ordinal must be a nonnegative safe integer");
+
+    const total = timeline.length;
+    if (after !== undefined && after > total)
       throw new RepositoryQueryError(
-        "after_out_of_range",
+        "ordinal_out_of_range",
         "after exceeds the current timeline range",
       );
-    const limit = query.limit ?? 10;
-    let start = 0;
-    if (query.after === undefined) {
-      start = Math.max(0, timeline.length - limit);
-    } else {
-      let upper = timeline.length;
-      while (start < upper) {
-        const middle = start + Math.floor((upper - start) / 2);
-        if (timeline[middle]!.ordinal <= query.after) start = middle + 1;
-        else upper = middle;
-      }
-    }
+    if (before !== undefined && before > total + 1)
+      throw new RepositoryQueryError(
+        "ordinal_out_of_range",
+        "before exceeds the current timeline range",
+      );
+
+    const end = before === undefined ? total : Math.max(before - 1, 0);
+    return after === undefined
+      ? this.#readPage(timeline, end - 1, -1, limit).reverse()
+      : this.#readPage(timeline, after, 1, limit);
+  }
+
+  #readPage(timeline: readonly DomainTimelineRecord[], index: number, step: number, limit: number) {
     const items: DomainTimelineRecord[] = [];
     let bytes = 0;
-    let index = start;
-    for (; index < timeline.length; index++) {
+    for (; index >= 0 && index < timeline.length && items.length < limit; index += step) {
       const item = timeline[index]!;
-      if (items.length >= limit) break;
       let itemBytes = this.#itemBytes.get(item);
       if (itemBytes === undefined) {
         itemBytes = Buffer.byteLength(JSON.stringify(item), "utf8");
@@ -56,18 +61,6 @@ export class SessionQueries {
       items.push(item);
       bytes += size;
     }
-    return {
-      session: normalized.session,
-      items,
-      nextAfter: items.at(-1)?.ordinal ?? end,
-      hasMore: index < timeline.length,
-    };
+    return items;
   }
-}
-function validateItemQuery(query: { limit?: number }) {
-  if (
-    query.limit !== undefined &&
-    (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > 300)
-  )
-    throw new RepositoryQueryError("invalid_query", "limit must be between 1 and 300");
 }

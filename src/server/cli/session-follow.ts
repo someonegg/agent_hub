@@ -52,11 +52,12 @@ export async function followInspect(options: {
         emitted = true;
       }
       previousState = state;
-      const after = query.get("after");
-      if (result.hasMore && result.nextAfter <= Number(after ?? 0))
+      const previousAfter = Number(query.get("after") ?? 0);
+      const lastOrdinal = observed.items.at(-1)?.ordinal ?? previousAfter;
+      if (lastOrdinal < observed.total && lastOrdinal <= previousAfter)
         throw new CommandError("pagination_stalled", "Inspect pagination made no progress");
-      query.set("after", String(result.nextAfter));
-      if (!result.hasMore) {
+      query.set("after", String(lastOrdinal));
+      if (lastOrdinal >= observed.total) {
         query.set("wait", "true");
         break;
       }

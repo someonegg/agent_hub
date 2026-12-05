@@ -105,7 +105,7 @@ describe("request-scoped session responses", () => {
         const response =
           kind === "updates"
             ? await f.updates.wait(f.session.id, {
-                after: f.initialPage.nextAfter,
+                after: f.initialPage.items.at(-1)!.ordinal,
                 stateRevision: "different" as never,
               })
             : kind === "metadata"

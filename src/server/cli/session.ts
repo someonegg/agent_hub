@@ -33,7 +33,7 @@ const sessionHelp = `Usage: ahub-cli session <command> [options]
   create --project <directory> [--task <name>] [--cwd <directory>] [--agent <nickname>] [--worktree] [--permission-mode <default|auto|yolo> | --yolo]
   resume <id> [--permission-mode <default|auto|yolo> | --yolo]
   send <id> (--message <text> | --stdin) [--force]
-  inspect <id> [--limit 1-300] [--after <number>] [--follow [--count <N>]]
+  inspect <id> [--limit 1-300] [--after <number> | --before <number>] [--follow [--count <N>]]
   terminal <id>
   keys <id> <key...> [--force]
   interrupt <id>
@@ -72,6 +72,7 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
         force: { type: "boolean" },
         limit: { type: "string" },
         after: { type: "string" },
+        before: { type: "string" },
         follow: { type: "boolean" },
         count: { type: "string" },
         help: { type: "boolean" },
@@ -87,7 +88,7 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
     create: ["task", "cwd", "project", "agent", "worktree", "yolo", "permission-mode"],
     resume: ["yolo", "permission-mode"],
     send: ["message", "stdin", "force"],
-    inspect: ["limit", "after", "follow", "count"],
+    inspect: ["limit", "after", "before", "follow", "count"],
     terminal: [],
     keys: ["force"],
     interrupt: [],
@@ -175,7 +176,12 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
   )
     throw new CommandError("invalid_arguments", "count must be a positive safe integer");
   if (command === "inspect") {
-    for (const name of ["limit", "after"] as const) {
+    if (values.before !== undefined && (values.after !== undefined || values.follow))
+      throw new CommandError(
+        "invalid_arguments",
+        "--before cannot be combined with --after or --follow",
+      );
+    for (const name of ["limit", "after", "before"] as const) {
       const value = values[name];
       if (value === undefined) continue;
       if (
@@ -238,7 +244,7 @@ export async function runSessionCommand(args: string[]): Promise<void> {
       result = mapList(taskList, project, values.all);
     } else if (command === "inspect") {
       const query = new URLSearchParams();
-      for (const name of ["limit", "after"] as const) {
+      for (const name of ["limit", "after", "before"] as const) {
         if (values[name] !== undefined) query.set(name, values[name]);
       }
       if (following) {

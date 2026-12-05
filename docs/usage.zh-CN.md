@@ -84,7 +84,7 @@ ahub-cli session inspect <id> --follow
 ```
 
 传入 `list` 或 `create` 返回的 Hub ID。`list` 默认不含归档会话（加 `--all` 可包含）；
-`inspect` 通过 `--after <next-after>` 翻页，`--follow` 持续观察直到 `Ctrl+C`（不会因任务完成自动结束）。
+`inspect` 通过 `--after <ordinal>` 或 `--before <ordinal>` 翻页，`--follow` 持续观察直到 `Ctrl+C`（不会因任务完成自动结束）。
 
 `create` 支持 `--agent`、`--cwd`（保留项目归属）、`--worktree`、`--task` 与 `--permission-mode <default|auto|yolo>`（或 `--yolo`）；
 `resume` 保留原智能体并支持权限模式选项。输入命令（`send`、`keys`）默认要求终端已连接且空闲，

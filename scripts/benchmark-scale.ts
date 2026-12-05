@@ -42,7 +42,7 @@ try {
     telemetry.decodeBytes > (await stat(paths[0]!)).size - beforeSize
   )
     throw new Error("Append did not reuse its checkpoint");
-  const tail = (await reader.messages(selected.id, { after: page.nextAfter }))!;
+  const tail = (await reader.messages(selected.id, { after: page.total }))!;
   if (tail.items.length !== 1) throw new Error("Ordinal append was not readable");
   const replacement = paths[0]! + ".replacement";
   await writeFile(replacement, (await rollout(0, "replacement", 256)) + "\n");

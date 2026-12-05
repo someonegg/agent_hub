@@ -135,10 +135,14 @@ function makeMessage(
 }
 
 function makeContext(overrides: Partial<SessionMessagesResponse> = {}): SessionMessagesResponse {
+  const items = overrides.items ?? [
+    makeMessage(1, "user", "First"),
+    makeMessage(2, "assistant", "Second"),
+  ];
   return {
     ...firstPage,
-    hasMore: false,
-    items: [makeMessage(1, "user", "First"), makeMessage(2, "assistant", "Second")],
+    items,
+    total: items.at(-1)?.ordinal ?? 0,
     ...overrides,
   };
 }
@@ -409,7 +413,7 @@ describe("SessionReader reading position integration", () => {
       () => {
         const view = render(
           readerElement({
-            context: makeContext({ hasMore: true }),
+            context: makeContext({ total: 10 }),
             readingPosition: saved,
             onReadingPositionChange: onChange,
           }),
@@ -420,7 +424,7 @@ describe("SessionReader reading position integration", () => {
         // Once the user scrolls, the new position is recorded.
         const second = render(
           readerElement({
-            context: makeContext({ hasMore: true }),
+            context: makeContext({ total: 10 }),
             readingPosition: saved,
             onReadingPositionChange: onChange,
           }),
@@ -593,7 +597,7 @@ describe("SessionReader reading position integration", () => {
     let scrollHeight = 1000;
     let saved: ReadingPosition | null = null;
     const scrollToSpy = vi.spyOn(HTMLElement.prototype, "scrollTo");
-    const first = makeContext({ hasMore: true });
+    const first = makeContext({ total: 3 });
 
     withScrollMetrics(
       () => scrollHeight,
@@ -614,7 +618,6 @@ describe("SessionReader reading position integration", () => {
           view.rerender(
             readerElement({
               context: makeContext({
-                hasMore: false,
                 items: [...first.items, makeMessage(3, "assistant", "Third")],
               }),
               onReadingPositionChange,

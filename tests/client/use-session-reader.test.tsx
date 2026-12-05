@@ -6,26 +6,31 @@ import { api, ApiClientError } from "../../src/client/api/client";
 import { SessionCache, SessionMessageCache } from "../../src/client/state/session-cache";
 import { useSessionReader } from "../../src/client/state/use-session-reader";
 import { firstPage, SESSION_ID } from "./session.fixtures";
+const messages = (...ordinals: number[]) =>
+  ordinals.map((ordinal) => ({ ...firstPage.items[0]!, id: `message-${ordinal}`, ordinal }));
+const seven = { ...firstPage, items: messages(1, 2, 3, 4, 5, 6, 7), total: 7 };
+const throughNine = messages(1, 2, 3, 4, 5, 6, 7, 8, 9);
+
 beforeEach(() => {
   Object.defineProperty(document, "hidden", { configurable: true, value: false });
 });
 it("serializes forward pagination and tail waiting, appending each message once", async () => {
   const mock = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, nextAfter: 7, hasMore: true })
-    .mockResolvedValueOnce({ ...firstPage, items: [], nextAfter: 7, hasMore: false })
+    .mockResolvedValueOnce({ ...seven, total: 10 })
+    .mockResolvedValueOnce({ ...seven, items: messages(8, 9, 10), total: 10 })
     .mockImplementation(() => new Promise(() => {}));
   const hook = renderHook(() => useSessionReader(SESSION_ID));
-  await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(7));
+  await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(7));
   expect(mock).toHaveBeenCalledTimes(1);
   await act(() => hook.result.current.loadMore());
   await waitFor(() => expect(mock).toHaveBeenCalledTimes(3));
   expect(mock.mock.calls.map((call) => call[1])).toMatchObject([
     { after: 0 },
     { after: 7, wait: false },
-    { after: 7, wait: true },
+    { after: 10, wait: true },
   ]);
-  expect(hook.result.current.context?.items).toEqual(firstPage.items);
+  expect(hook.result.current.context?.items).toEqual(messages(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
   hook.unmount();
   expect(mock.mock.calls[2]![2]!.aborted).toBe(true);
 });
@@ -33,7 +38,7 @@ it("preserves timeline items when a poll only updates session state", async () =
   let finishPoll!: (page: typeof firstPage) => void;
   const request = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, hasMore: false })
+    .mockResolvedValueOnce(firstPage)
     .mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -48,7 +53,6 @@ it("preserves timeline items when a poll only updates session state", async () =
     finishPoll({
       ...firstPage,
       items: [],
-      hasMore: false,
       session: { ...firstPage.session, title: "Updated title" },
     });
   });
@@ -60,9 +64,9 @@ it("retries a failed tail poll without waiting before resuming long polling", as
   vi.useFakeTimers();
   const request = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, nextAfter: 7, hasMore: false })
+    .mockResolvedValueOnce(seven)
     .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-    .mockResolvedValueOnce({ ...firstPage, items: [], nextAfter: 7, hasMore: false })
+    .mockResolvedValueOnce({ ...seven, items: [] })
     .mockImplementation(() => new Promise(() => {}));
   const hook = renderHook(() => useSessionReader(SESSION_ID));
   await flush();
@@ -75,7 +79,7 @@ it("retries a failed tail poll without waiting before resuming long polling", as
     { ...poll, wait: false },
     poll,
   ]);
-  expect(hook.result.current.context?.items).toEqual(firstPage.items);
+  expect(hook.result.current.context?.items).toEqual(seven.items);
   expect(hook.result.current.readerError).toBeNull();
   expect(hook.result.current.readerRetrying).toBe(false);
 });
@@ -86,19 +90,23 @@ it.each(["refresh", "poll"] as const)(
     const cache = new SessionCache(new SessionMessageCache(), undefined);
     const mock = vi
       .spyOn(api, "messages")
-      .mockResolvedValueOnce({ ...firstPage, nextAfter: 9, hasMore: operation === "refresh" })
-      .mockRejectedValueOnce(new ApiClientError(400, "after_out_of_range", "rewritten"))
+      .mockResolvedValueOnce({
+        ...firstPage,
+        items: throughNine,
+        total: operation === "refresh" ? 10 : 9,
+      })
+      .mockRejectedValueOnce(new ApiClientError(400, "ordinal_out_of_range", "rewritten"))
       .mockImplementationOnce(async () => {
         expect(cache.messages(SESSION_ID)).toBeNull();
-        return { ...firstPage, nextAfter: 1 };
+        return firstPage;
       });
     const hook = renderHook(() => useSessionReader(SESSION_ID, cache));
     if (operation === "refresh") {
-      await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(9));
+      await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9));
       await act(() => hook.result.current.refreshLatest());
     }
-    await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(1));
-    expect(mock).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(1));
+    expect(mock).toHaveBeenCalledTimes(4);
     expect(mock.mock.calls[1]![1]).toMatchObject({ after: 9, wait: operation === "poll" });
     expect(mock.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
     expect(hook.result.current.context?.items).toBe(firstPage.items);
@@ -106,7 +114,7 @@ it.each(["refresh", "poll"] as const)(
 );
 
 it("refreshes during history pagination and appends even when the cache rejects the snapshot", async () => {
-  const first = { ...firstPage, nextAfter: 1 };
+  const first = { ...firstPage, total: 3 };
   const second = { ...first.items[0]!, id: "second", ordinal: 2 };
   const third = { ...second, id: "third", ordinal: 3 };
   const cache = new SessionCache(
@@ -123,10 +131,10 @@ it("refreshes during history pagination and appends even when the cache rejects 
           finishOldPage = resolve;
         }),
     )
-    .mockResolvedValueOnce({ ...first, items: [second], nextAfter: 2 })
-    .mockResolvedValueOnce({ ...first, items: [third], nextAfter: 3 });
+    .mockResolvedValueOnce({ ...first, items: [second] })
+    .mockResolvedValueOnce({ ...first, items: [third] });
   const hook = renderHook(() => useSessionReader(SESSION_ID, cache));
-  await waitFor(() => expect(hook.result.current.context).toBe(first));
+  await waitFor(() => expect(hook.result.current.context?.items).toBe(first.items));
   expect(cache.messages(SESSION_ID)).toBe(first);
   act(() => {
     void hook.result.current.loadMore();
@@ -136,7 +144,7 @@ it("refreshes during history pagination and appends even when the cache rejects 
   expect(request.mock.calls[2]![1]).toMatchObject({ after: 1, wait: false });
   expect(cache.messages(SESSION_ID)).toBeNull();
   await act(async () => {
-    finishOldPage({ ...first, nextAfter: 99 });
+    finishOldPage({ ...first, items: [second] });
   });
   expect(hook.result.current.context?.items).toEqual([...first.items, second]);
 
@@ -148,7 +156,7 @@ it("refreshes during history pagination and appends even when the cache rejects 
 it("cancels tail waiting while hidden and resumes on visibility", async () => {
   const mock = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, hasMore: false })
+    .mockResolvedValueOnce(firstPage)
     .mockImplementation(() => new Promise(() => {}));
   const hook = renderHook(() => useSessionReader(SESSION_ID));
   await waitFor(() => expect(mock).toHaveBeenCalledTimes(2));
@@ -179,9 +187,9 @@ it.each([
   vi.useFakeTimers();
   const request = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, nextAfter: 7, hasMore: operation === "page" })
+    .mockResolvedValueOnce({ ...seven, total: operation === "page" ? 10 : 7 })
     .mockRejectedValueOnce(error)
-    .mockResolvedValueOnce({ ...firstPage, items: [], nextAfter: 9, hasMore: true });
+    .mockResolvedValueOnce({ ...seven, items: messages(8, 9), total: 10 });
   const hook = renderHook(() => useSessionReader(SESSION_ID));
   await flush();
   if (operation === "page") {
@@ -201,8 +209,8 @@ it.each([
   await flush();
   expect(request).toHaveBeenCalledTimes(3);
   expect(request.mock.calls[2]![1]).toEqual(request.mock.calls[1]![1]);
-  expect(hook.result.current.context?.nextAfter).toBe(9);
-  expect(hook.result.current.context?.items).toEqual(firstPage.items);
+  expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9);
+  expect(hook.result.current.context?.items).toEqual(throughNine);
   expect(hook.result.current.readerError).toBeNull();
   expect(hook.result.current.readerRetrying).toBe(false);
 });
@@ -211,30 +219,30 @@ it("resumes an interrupted history page without retriggering its sentinel", asyn
   let finishOldPage!: (page: typeof firstPage) => void;
   const request = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, nextAfter: 7, hasMore: true })
+    .mockResolvedValueOnce({ ...seven, total: 10 })
     .mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finishOldPage = resolve;
         }),
     )
-    .mockResolvedValueOnce({ ...firstPage, items: [], nextAfter: 9, hasMore: true });
+    .mockResolvedValueOnce({ ...seven, items: messages(8, 9), total: 10 });
   const hook = renderHook(() => useSessionReader(SESSION_ID));
-  await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(7));
+  await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(7));
   act(() => {
     void hook.result.current.loadMore();
   });
   setHidden(true);
   expect(request.mock.calls[1]![2]!.aborted).toBe(true);
   setHidden(false);
-  await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(9));
+  await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9));
   expect(request).toHaveBeenCalledTimes(3);
   expect(request.mock.calls[2]![1]).toMatchObject({ after: 7, wait: false });
   await act(async () => {
-    finishOldPage({ ...firstPage, nextAfter: 99 });
+    finishOldPage({ ...seven, items: messages(8), total: 10 });
   });
-  expect(hook.result.current.context?.nextAfter).toBe(9);
-  expect(hook.result.current.context?.items).toEqual(firstPage.items);
+  expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9);
+  expect(hook.result.current.context?.items).toEqual(throughNine);
 });
 
 it("keeps terminal errors stopped after visibility changes", async () => {
@@ -253,11 +261,11 @@ it("keeps terminal errors stopped after visibility changes", async () => {
 it("discards suspended pagination when switching sessions while hidden", async () => {
   const request = vi
     .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...firstPage, nextAfter: 7, hasMore: true })
+    .mockResolvedValueOnce({ ...seven, total: 10 })
     .mockImplementationOnce(() => new Promise(() => {}))
-    .mockResolvedValueOnce({ ...firstPage, hasMore: true });
+    .mockResolvedValueOnce({ ...firstPage, total: 2 });
   const hook = renderHook(({ id }) => useSessionReader(id), { initialProps: { id: SESSION_ID } });
-  await waitFor(() => expect(hook.result.current.context?.nextAfter).toBe(7));
+  await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(7));
   act(() => {
     void hook.result.current.loadMore();
   });

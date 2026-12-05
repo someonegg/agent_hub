@@ -31,14 +31,35 @@ it("serves messages from the reader snapshot, with validated pagination and miss
   expect(first.interaction).toEqual({ supported: false, attachCommand: null });
   expect(first).not.toHaveProperty("interactionSession");
   expect(first.stateRevision).toMatch(/^[\w-]{43}$/);
-  const tail = await (await fetch(`${root}?after=${first.nextAfter}`)).json();
-  expect(tail.items.every((item: { ordinal: number }) => item.ordinal > first.nextAfter)).toBe(
-    true,
-  );
-  expect((await fetch(`${root}?after=9007199254740991`)).status).toBe(400);
-  expect((await fetch(`${root}?limit=0`)).status).toBe(400);
-  expect((await fetch(`${root}?after=-1`)).status).toBe(400);
-  expect((await fetch(`${root}?after=0&after=1`)).status).toBe(400);
+  const tail = await (await fetch(`${root}?after=${first.items.at(-1)!.ordinal}`)).json();
+  expect(
+    tail.items.every((item: { ordinal: number }) => item.ordinal > first.items.at(-1)!.ordinal),
+  ).toBe(true);
+  const metadata = await (await fetch(root.replace(/\/messages$/, ""))).json();
+  const { items, ...pageMetadata } = first;
+  expect(metadata).toEqual(pageMetadata);
+  const previous = await (await fetch(`${root}?before=2&limit=1`)).json();
+  expect(previous.items).toEqual(items);
+  expect(previous.total).toBe(first.total);
+
+  for (const query of [`after=${first.total + 1}`, `before=${first.total + 2}`]) {
+    const invalid = await fetch(`${root}?${query}`);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: { code: "ordinal_out_of_range" } });
+  }
+  for (const query of [
+    "limit=0",
+    "after=-1",
+    "after=0&after=1",
+    "before=9007199254740992",
+    "after=0&before=1",
+    "before=1&wait=true",
+  ]) {
+    const invalid = await fetch(`${root}?${query}`);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ error: { code: "invalid_query" } });
+    expect((await fetch(`${root}?${query}`, { method: "HEAD" })).status).toBe(400);
+  }
   expect((await fetch(`${base}/api/v1/sessions/${"a".repeat(43)}/messages`)).status).toBe(404);
 });
 
@@ -57,7 +78,7 @@ it("long-polls messages with baseline, timeout and disconnect cleanup", async ()
   const id = (await sessions.list()).sessions[0]!.id;
   const root = `${base}/api/v1/sessions/${id}/messages`;
   const page = await (await fetch(`${root}?after=0&limit=300`)).json();
-  const query = `after=${page.nextAfter}&wait=true`;
+  const query = `after=${page.total}&wait=true`;
   const baseline = await (await fetch(`${root}?${query}`)).json();
   expect(baseline.items).toEqual([]);
   expect((await fetch(`${root}?${query}&stateRevision=${baseline.stateRevision}`)).status).toBe(
@@ -65,14 +86,6 @@ it("long-polls messages with baseline, timeout and disconnect cleanup", async ()
   );
   expect((await fetch(`${root}?wait=1`)).status).toBe(400);
   expect((await fetch(`${root}?stateRevision=invalid`)).status).toBe(400);
-  for (const resource of [
-    "items",
-    "updates",
-    "items/id/tool",
-    "items/id/directive",
-    "items/id/internal",
-  ])
-    expect((await fetch(`${base}/api/v1/sessions/${id}/${resource}`)).status).toBe(404);
   const abort = new AbortController();
   const pending = fetch(`${root}?${query}&stateRevision=${baseline.stateRevision}`, {
     signal: abort.signal,
@@ -96,7 +109,7 @@ it("serves plain and HEAD message reads even when long-poll capacity is full", a
     .wait(
       id,
       {
-        after: page.nextAfter,
+        after: page.total,
         wait: true,
         stateRevision: page.stateRevision,
       },

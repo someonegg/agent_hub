@@ -41,7 +41,7 @@ Describe specifications rather than prescribed steps or file-by-file edits. Trus
 - `resume <id>` retains the original Agent and uses an available original working or project directory; it accepts no directory overrides.
 - Both accept `--permission-mode <default|auto|yolo>`: `default` preserves native configuration, `auto` uses native automatic approval, and `yolo` bypasses native approval checks. Use `auto` unless the user specifies otherwise.
 - Successful create/resume means the session was observed live, connected, and idle. Save `sessionId` and `tmux` (`socketPath`, `sessionName`); diagnostics may be null.
-- Before sending, inspect and follow `nextAfter` until `hasMore=false`. Save the final `nextAfter` as the turn's baseline, then observe new replies from that position.
+- Before sending, inspect to read the latest messages and save `total` as the turn's baseline, then observe new replies from that position.
 - Consider the framing above when sending an assignment. Prefer `--stdin` from a file or pipe for long messages to avoid shell interpolation and quoting errors. `sent` confirms delivery only.
 
 Replace the example IDs, positions, and paths with actual values:
@@ -56,11 +56,11 @@ ahub-cli session create --project /absolute/project --permission-mode auto --jso
 # To resume instead: ahub-cli session resume SESSION_ID --permission-mode auto --json
 
 ahub-cli session inspect SESSION_ID --json
-# If hasMore, continue with --after <nextAfter>; save the final nextAfter as BASELINE.
+# Save total as BASELINE.
 
 ahub-cli session send SESSION_ID --stdin --json < /absolute/task.txt
 ahub-cli session inspect SESSION_ID --after BASELINE --follow --count 10 --json
-# Retain the latest nextAfter. Continue observing, respond, or verify deliverables.
+# Retain the latest item ordinal. Continue observing, respond, or verify deliverables.
 
 # After verifying deliverables, if the user requested session exit:
 ahub-cli session exit SESSION_ID --json
@@ -69,9 +69,9 @@ ahub-cli session exit SESSION_ID --json
 ## Observe replies and input requests
 
 - Prefer `--json`. Single inspection returns one object; follow emits NDJSON. Parse each line independently as a result or `error` object. Text follow emits separate blocks.
-- Without `--after`, inspect returns the latest 10 visible records; `--after 0` starts from the beginning. Continue with the returned `nextAfter`.
+- By default, inspect returns the latest 10 visible records. Use `--after 0` to start from the beginning or `--before <ordinal>` to read earlier records.
 - Follow drains available messages immediately, then long-polls for messages or state changes. `--count N` limits polling rounds, including rounds with no changes.
-- Use continuous follow when the execution tool supports background processes and incremental output; otherwise use finite rounds and continue from the last received `nextAfter`. Allow opportunities to report progress to the user.
+- Use continuous follow when the execution tool supports background processes and incremental output; otherwise use finite rounds and continue from the last item ordinal. Allow opportunities to report progress to the user.
 - Follow prints the first result and then only new messages or state changes. Rounds with only an `updatedAt` change are silent. Use inspect to confirm the current state.
 - Read `role`, `phase`, `itemType`, and message body. `phase=update` usually indicates progress; `phase=response` signals a reply. Neither idle nor response ends follow; verify completion separately.
 - Input requests include question headers, questions, option labels/descriptions, and an `inputHint`; assistant response Plans retain their full message and add the same hint. Answered responses list selected content in order; cancelled/unavailable responses retain their outcome.
@@ -98,7 +98,7 @@ For a question or Plan reminder:
 
 1. Confirm connected and idle, then run `terminal <id>` to check the current prompt.
 2. Use `keys <id> <key...>`, preferring the number keys shown in its menu, for example `ahub-cli session keys SESSION_ID 1 --json`. If confirmation is required, reconfirm connected and idle before sending Enter separately.
-3. Inspect from the saved `nextAfter` to observe selected answers and subsequent progress.
+3. Inspect from the saved ordinal to observe selected answers and subsequent progress.
 
 For questions (not Plans), an alternative is to interrupt, organize the chosen answers by question, wait for connected and idle, then submit them together with `send`. This is useful for answering multiple questions at once.
 

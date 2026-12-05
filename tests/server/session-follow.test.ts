@@ -14,13 +14,12 @@ vi.mock("../../src/server/cli/session-client.js", async (importOriginal) => ({
 }));
 import { followInspect } from "../../src/server/cli/session-follow.js";
 
-const page = (nextAfter: number, extra = {}) => ({
+const page = (total: number, extra = {}) => ({
   session: { id: "id", status: "live", origin: {}, resume: {}, updatedAt: null },
   interaction: { supported: true, state: "connected", activity: "idle" },
   stateRevision: "a".repeat(43),
   items: [],
-  nextAfter,
-  hasMore: false,
+  total,
   ...extra,
 });
 const options = (extra = {}) => ({
@@ -62,14 +61,17 @@ it("continues after final replies without printing timestamp-only changes", asyn
   expect(log).toHaveBeenCalledTimes(1);
 });
 
-it("rejects pagination without progress", async () => {
-  vi.spyOn(console, "log").mockImplementation(() => {});
-  request.mockResolvedValue(page(5, { hasMore: true }));
-  await expect(
-    followInspect(options({ query: new URLSearchParams({ after: "5" }) })),
-  ).rejects.toMatchObject({ code: "pagination_stalled", exitCode: 1 });
-  expect(request).toHaveBeenCalledTimes(1);
-});
+it.each([{ items: [] }, { items: [{ ordinal: 5 }] }])(
+  "rejects pagination without progress ($items)",
+  async ({ items }) => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    request.mockResolvedValue(page(10, { items }));
+    await expect(
+      followInspect(options({ query: new URLSearchParams({ after: "5" }) })),
+    ).rejects.toMatchObject({ code: "pagination_stalled", exitCode: 1 });
+    expect(request).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("times out an individual read without retrying", async () => {
   vi.useFakeTimers();
@@ -92,7 +94,7 @@ it.each([false, true])(
   async (hasItems) => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     request.mockResolvedValue(
-      page(1, {
+      page(hasItems ? 1 : 0, {
         session: { id: "id", title: "No visible items.", status: "live", origin: {}, resume: {} },
         items: hasItems
           ? [
@@ -117,7 +119,7 @@ it.each([false, true])(
       expect(text).toContain("Keep No visible items. unchanged.");
       expect(text).not.toContain("No new messages.");
     } else {
-      expect(text).toContain("\n\nNo new messages.\n\nNext after:");
+      expect(text).toContain("\n\nNo new messages.\n\nTotal:");
     }
   },
 );
@@ -125,8 +127,8 @@ it.each([false, true])(
 it("drains backlog within a round then long-polls, counting 204 as a round", async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   request
-    .mockResolvedValueOnce(page(7, { hasMore: true }))
-    .mockResolvedValueOnce(page(9))
+    .mockResolvedValueOnce(page(9, { items: [{ ordinal: 7 }] }))
+    .mockResolvedValueOnce(page(9, { items: [{ ordinal: 8 }, { ordinal: 9 }] }))
     .mockResolvedValueOnce(undefined);
   await followInspect(options());
   expect(request).toHaveBeenCalledTimes(3);
@@ -141,8 +143,8 @@ it("reloads once after an out-of-range ordinal", async () => {
   const { CommandError } = await import("../../src/server/cli/command-error.js");
   vi.spyOn(console, "log").mockImplementation(() => {});
   request
-    .mockRejectedValueOnce(new CommandError("after_out_of_range", "rewritten"))
-    .mockResolvedValueOnce(page(1));
+    .mockRejectedValueOnce(new CommandError("ordinal_out_of_range", "rewritten"))
+    .mockResolvedValueOnce(page(1, { items: [{ ordinal: 1 }] }));
   await followInspect(options({ count: 1, query: new URLSearchParams({ after: "9" }) }));
   expect(request.mock.calls[1]![0]).toContain("after=0");
 });

@@ -30,7 +30,7 @@ export const connectedInteraction = {
 export const docsUserInput = [
   {
     id: "dashboard-question",
-    ordinal: 1,
+    ordinal: 2,
     timestamp: docsTimestamp,
     kind: "user_input",
     callId: "dashboard-focus",
@@ -49,7 +49,7 @@ export const docsUserInput = [
   },
   {
     id: "dashboard-answer",
-    ordinal: 2,
+    ordinal: 3,
     timestamp: docsTimestamp,
     kind: "user_input",
     callId: "dashboard-focus",
@@ -64,7 +64,7 @@ export const docsLogPath = "/tmp/dashboard-preview/logs/project-health/preview  
 export const docsItems = [
   {
     id: "prompt",
-    ordinal: 0,
+    ordinal: 1,
     timestamp: docsTimestamp,
     kind: "message",
     role: "user",
@@ -75,7 +75,7 @@ export const docsItems = [
   ...docsUserInput,
   {
     id: "reply",
-    ordinal: 3,
+    ordinal: 4,
     timestamp: docsTimestamp,
     kind: "message",
     role: "assistant",

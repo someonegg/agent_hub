@@ -130,8 +130,7 @@ export class SessionUpdatesService {
       if (
         waiter.query.stateRevision === undefined ||
         result.stateRevision !== waiter.query.stateRevision ||
-        result.items.length > 0 ||
-        result.hasMore
+        result.items.length > 0
       )
         waiter.finish(result);
     } catch (error) {

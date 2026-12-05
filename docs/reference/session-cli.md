@@ -51,7 +51,7 @@ including readiness timeouts. Exact fields and text formatting live in
 | Command       | Result                                                                                        |
 | ------------- | --------------------------------------------------------------------------------------------- |
 | `list`        | `{ sessions }`: identity, title, status, agent, project, update time, optional task           |
-| `inspect`     | `{ session, interaction, items, nextAfter, hasMore }`                                         |
+| `inspect`     | `{ session, interaction, items, total }`                                                      |
 | `terminal`    | `{ content, truncated, capturedAt }`                                                          |
 | Input/handoff | `{ sessionId, status: "sent" }`                                                               |
 | Lifecycle     | `{ sessionId, status: "succeeded" }`; create/resume also include `nativeSessionId` and `tmux` |
@@ -69,7 +69,9 @@ for the input workflow.
 
 ## Continuous inspection
 
-`inspect --follow` reads immediately, drains pages sequentially, then long-polls.
+`inspect` reads the latest page by default. Use `--after` to read newer messages
+or `--before` to read earlier ones. `--before` is exclusive with `--after` and
+`--follow`. Follow drains forward pages, then long-polls.
 `--count` requires follow and counts rounds, including empty/`204` rounds; the last
 round drains all pages. Otherwise it runs until canceled, including idle or
 disconnected periods. `--timeout` is per request (default 30 seconds), with no

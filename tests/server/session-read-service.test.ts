@@ -33,10 +33,19 @@ async function fixtureRepository() {
 describe("SessionReadService", () => {
   it("preserves state revisions across reader instances without replaying history", async () => {
     const { agent, repository } = await fixtureRepository();
-    const session = (await repository.list()).sessions[0]!;
+    const session = (await repository.list()).sessions.find(
+      ({ title }) => title === "Synthetic trace",
+    )!;
     const baseline = (await repository.messages(session.id, { after: 0, limit: 300 }))!;
     const restarted = await createCodexSessionReadService(agent);
-    const page = (await restarted.messages(session.id, { after: baseline.nextAfter }))!;
+    expect(baseline.total).toBeGreaterThan(0);
+    expect(baseline.items.map(({ ordinal }) => ordinal)).toEqual(
+      Array.from({ length: baseline.total }, (_, index) => index + 1),
+    );
+    expect((await restarted.messages(session.id, { after: 0, limit: 300 }))?.items).toEqual(
+      baseline.items,
+    );
+    const page = (await restarted.messages(session.id, { after: baseline.total }))!;
     expect(page.stateRevision).toBe(baseline.stateRevision);
     expect(page.items).toEqual([]);
     const updates = closeAfterEach(
@@ -44,7 +53,7 @@ describe("SessionReadService", () => {
     );
     await expect(
       updates.wait(session.id, {
-        after: baseline.nextAfter,
+        after: baseline.total,
         stateRevision: baseline.stateRevision,
         wait: true,
       }),
@@ -123,14 +132,16 @@ describe("SessionReadService", () => {
     });
     expect(detail?.session).not.toHaveProperty("nickname");
     const continuedItems = await repository.messages(basic.id, {
-      after: firstItems!.nextAfter,
+      after: firstItems!.items.at(-1)!.ordinal,
       limit: 1,
     });
     expect(continuedItems?.session).toMatchObject({
       title: "Current nickname",
     });
     expect(continuedItems?.session).not.toHaveProperty("nickname");
-    const updates = await repository.messages(basic.id, { after: firstItems!.nextAfter });
+    const updates = await repository.messages(basic.id, {
+      after: firstItems!.items.at(-1)!.ordinal,
+    });
     expect(updates?.session).toMatchObject({
       title: "Current nickname",
     });
@@ -222,11 +233,11 @@ describe("SessionReadService", () => {
     const first = (await repository.messages(session.id, { after: 0, limit: 2 }))!;
     expect(first.session.id).toBe(session.id);
     expect(first.items).toEqual(timeline.slice(0, 2));
-    expect(first.hasMore).toBe(true);
-    const tail = (await repository.messages(session.id, { after: first.nextAfter }))!;
+    expect(first.total).toBe(3);
+    const tail = (await repository.messages(session.id, { after: first.items.at(-1)!.ordinal }))!;
     expect(tail.session.id).toBe(session.id);
     expect(tail.items).toEqual([timeline[2]]);
-    expect(tail.hasMore).toBe(false);
+    expect(tail.total).toBe(3);
   });
 });
 
@@ -333,7 +344,7 @@ describe("catalog structure and updatedAt isolation", () => {
     );
     await expect(
       updates.wait(baseline.session.id, {
-        after: baseline.nextAfter,
+        after: baseline.total,
         stateRevision: baseline.stateRevision,
         wait: true,
       }),
@@ -406,12 +417,12 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
     expect(live.sessions[0]!.status).toBe("live");
     expect(page.session.status).toBe("live");
     const baseline = (await updates.wait(initial.id, {
-      after: page.nextAfter,
+      after: page.total,
       stateRevision: "different" as never,
     }))!;
     const changedCatalog = catalog.wait(live.revision);
     const changedDetail = updates.wait(initial.id, {
-      after: page.nextAfter,
+      after: page.total,
       wait: true,
       stateRevision: baseline.stateRevision,
     });
@@ -425,7 +436,7 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
     expect((await reader.getSession(initial.id))!.session.status).toBe("normal");
     resolveTarget.mockRejectedValue(new Error("timeout"));
     const failed = (await updates.wait(initial.id, {
-      after: page.nextAfter,
+      after: page.total,
       wait: true,
       stateRevision: normal.stateRevision,
     }))!;

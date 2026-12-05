@@ -73,7 +73,7 @@ const flush = async () => {
 it.each(["resume", "exit", "archive"] as const)(
   "refreshes the catalog and reads from the current cursor when %s succeeds",
   async (operation) => {
-    const page = { ...firstPage, nextAfter: 1, hasMore: false };
+    const page = firstPage;
     const cache = new SessionCache(new SessionMessageCache(), undefined);
     const interaction = { ...page.interaction, attachCommand: "tmux attach -t updated" };
     const messages = vi

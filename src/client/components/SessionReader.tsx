@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { SessionMessagesResponse } from "../../shared/api-contract";
 
 import { t } from "../i18n";
+import { hasMoreMessages } from "../state/use-session-reader";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 import { EventMark } from "./EventMark";
@@ -62,8 +63,9 @@ export function SessionReader({
   onReadingPositionChangeRef.current = onReadingPositionChange;
   const readingPositionRef = useRef(readingPosition);
   readingPositionRef.current = readingPosition;
-  const hasMoreRef = useRef(context.hasMore);
-  hasMoreRef.current = context.hasMore;
+  const hasMore = hasMoreMessages(context);
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
   const hadMoreSession = useRef<string | null>(null);
   const scrollSaveFrame = useRef<number | null>(null);
   const cancelScrollSave = () => {
@@ -86,17 +88,17 @@ export function SessionReader({
     if (context.items.length === 0 && readerLoading) return;
     const saved = readingPositionRef.current;
     if (saved) {
-      const outcome = restoreReadingPosition(messageScroll, saved, context.hasMore);
+      const outcome = restoreReadingPosition(messageScroll, saved, hasMore);
       followRef.current =
-        !context.hasMore &&
+        !hasMore &&
         (outcome === "bottom" || (outcome === "restored" && isNearScrollEnd(messageScroll)));
       shouldSavePosition.current = outcome !== "skipped";
     } else {
-      followRef.current = !context.hasMore && isNearScrollEnd(messageScroll);
+      followRef.current = !hasMore && isNearScrollEnd(messageScroll);
       shouldSavePosition.current = true;
     }
     restoredSession.current = context.session.id;
-  }, [messageScroll, context.session.id, context.items.length, context.hasMore, readerLoading]);
+  }, [messageScroll, context.session.id, context.items.length, hasMore, readerLoading]);
   // Persist the final position only on unmount/session change (not on item appends, where
   // scrollHeight can grow before ResizeObserver scrolls back to bottom).
   useLayoutEffect(() => {
@@ -112,9 +114,9 @@ export function SessionReader({
   }, [messageScroll, context.session.id]);
   useEffect(() => {
     if (!messageScroll) return;
-    const finishedPaging = hadMoreSession.current === context.session.id && !context.hasMore;
-    hadMoreSession.current = context.hasMore ? context.session.id : null;
-    if (context.hasMore) {
+    const finishedPaging = hadMoreSession.current === context.session.id && !hasMore;
+    hadMoreSession.current = hasMore ? context.session.id : null;
+    if (hasMore) {
       followRef.current = false;
     } else if (restoredSession.current !== context.session.id || finishedPaging) {
       followRef.current = isNearScrollEnd(messageScroll);
@@ -125,13 +127,13 @@ export function SessionReader({
     const flushScrollPosition = () => {
       scrollSaveFrame.current = null;
       if (restoredSession.current !== context.session.id || !shouldSavePosition.current) return;
-      onReadingPositionChangeRef.current?.(readPosition(messageScroll, context.hasMore));
+      onReadingPositionChangeRef.current?.(readPosition(messageScroll, hasMore));
     };
     const onScroll = () => {
       // Keep the pre-resize scroll position so we can restore the original bottom gap.
       if (viewportHeight === messageScroll.clientHeight) {
         const sameContentHeight = height === messageScroll.scrollHeight;
-        const nearEnd = !context.hasMore && isNearScrollEnd(messageScroll);
+        const nearEnd = !hasMore && isNearScrollEnd(messageScroll);
         if (sameContentHeight) scrollTop = messageScroll.scrollTop;
         if (sameContentHeight || nearEnd) followRef.current = nearEnd;
       }
@@ -157,7 +159,7 @@ export function SessionReader({
               if (top !== messageScroll.scrollTop) {
                 messageScroll.scrollTo({ top, behavior: "instant" });
               }
-            } else if (nextHeight > height && followRef.current && !context.hasMore) {
+            } else if (nextHeight > height && followRef.current && !hasMore) {
               messageScroll.scrollTo({ top: nextHeight, behavior: "instant" });
             }
             height = nextHeight;
@@ -172,7 +174,7 @@ export function SessionReader({
       observer?.disconnect();
       messageScroll.removeEventListener("scroll", onScroll);
     };
-  }, [messageScroll, context.session.id, context.hasMore]);
+  }, [messageScroll, context.session.id, hasMore]);
   useEffect(() => {
     const viewport = window.visualViewport;
     const host =
@@ -242,7 +244,7 @@ export function SessionReader({
       host.style.removeProperty("--session-viewport-top");
     };
   }, []);
-  const { hasMore, items, interaction } = context;
+  const { items, interaction } = context;
   const [preview, setPreview] = useState<{
     sessionId: string;
     items: typeof items;

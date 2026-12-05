@@ -22,6 +22,10 @@ import {
 } from "./user-input-normalizer.js";
 import { nonEmptyString } from "./value-readers.js";
 
+type EmitItem = (
+  item: NonNullable<ReturnType<typeof eventMessage>> | NormalizedUserInput["item"],
+) => void;
+
 export interface SessionNormalizer {
   create(descriptor: RolloutDescriptor): SessionNormalizerState;
   append(
@@ -76,8 +80,13 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
     const items: DomainTimelineRecord[] = [];
     const pendingUserInputRequests = new LazyMap(state.pendingUserInputRequests);
     const normalizerDiagnostics = [...state.normalizerDiagnostics];
+    const emit: EmitItem = (item) => {
+      const ordinal = state.timeline.length + items.length + 1;
+      const prefix = item.kind === "message" ? "message" : "user-input";
+      items.push({ ...item, id: `${prefix}-${ordinal}`, ordinal });
+    };
     for (const record of records) {
-      consumeRecord(record, items, pendingUserInputRequests, normalizerDiagnostics);
+      consumeRecord(record, emit, pendingUserInputRequests, normalizerDiagnostics);
     }
 
     let hasFirstUserMessage = state.hasFirstUserMessage;
@@ -179,7 +188,7 @@ class LazyMap<K, V> implements MapOperations<K, V> {
 
 function consumeRecord(
   record: DecodedRecord,
-  items: DomainTimelineRecord[],
+  emit: EmitItem,
   pendingUserInputRequests: MapOperations<string, UserInputRequest>,
   diagnostics: DomainDiagnostic[],
 ): void {
@@ -197,14 +206,15 @@ function consumeRecord(
   }
   if (record.value.type === "response_item") {
     consumeParsedResponse(
-      parseResponseItem(record.ordinal, timestamp, payload),
-      items,
+      parseResponseItem(timestamp, payload),
+      emit,
       pendingUserInputRequests,
       diagnostics,
+      record.ordinal,
     );
   } else if (record.value.type === "event_msg") {
-    const message = eventMessage(record.ordinal, timestamp, payload);
-    if (message) items.push(message);
+    const message = eventMessage(timestamp, payload);
+    if (message) emit(message);
   }
 }
 
@@ -216,20 +226,21 @@ function appendDiagnostic(diagnostics: DomainDiagnostic[], diagnostic: DomainDia
 
 function consumeParsedResponse(
   parsed: ParsedResponseItem,
-  items: DomainTimelineRecord[],
+  emit: EmitItem,
   pendingUserInputRequests: MapOperations<string, UserInputRequest>,
   diagnostics: DomainDiagnostic[],
+  physicalOrdinal: number,
 ): void {
   switch (parsed.kind) {
     case "tool_output": {
       if (pendingUserInputRequests.delete(parsed.value.callId)) {
-        addUserInput(normalizeUserInputResponse(parsed.value), items, diagnostics);
+        addUserInput(normalizeUserInputResponse(parsed.value), emit, diagnostics, physicalOrdinal);
       }
       break;
     }
     case "user_input_request":
       pendingUserInputRequests.set(parsed.value.callId, parsed.value);
-      addUserInput(normalizeUserInputRequest(parsed.value), items, diagnostics);
+      addUserInput(normalizeUserInputRequest(parsed.value), emit, diagnostics, physicalOrdinal);
       break;
     case "ignored":
       break;
@@ -238,16 +249,17 @@ function consumeParsedResponse(
 
 function addUserInput(
   accumulated: NormalizedUserInput,
-  items: DomainTimelineRecord[],
+  emit: EmitItem,
   diagnostics: DomainDiagnostic[],
+  physicalOrdinal: number,
 ): void {
-  items.push(accumulated.item);
+  emit(accumulated.item);
   if (accumulated.malformed) {
     appendDiagnostic(diagnostics, {
       code: "invalid_user_input",
       severity: "warning",
       message: "A request_user_input call or output had an unsupported payload shape.",
-      ordinal: accumulated.item.ordinal,
+      ordinal: physicalOrdinal,
     });
   }
 }
