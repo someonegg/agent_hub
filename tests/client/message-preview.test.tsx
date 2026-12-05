@@ -15,7 +15,6 @@ vi.mock("../../src/client/api/terminal-preview", () => ({
 
 const page: SessionMessagesResponse = {
   ...firstPage,
-  hasMore: false,
   interaction: {
     supported: true,
     activity: null,

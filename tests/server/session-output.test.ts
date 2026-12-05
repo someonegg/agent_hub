@@ -29,8 +29,7 @@ const base = {
     resume: { allowed: true, reason: null, secret: "secret" },
     sourceId: "native/child",
   },
-  nextAfter: 44,
-  hasMore: true,
+  total: 44,
   interaction: {
     supported: true,
     tmux: null,
@@ -102,14 +101,12 @@ it("renders unsupported, empty pages, cancelled and unavailable outcomes", () =>
   const mapped = mapInspect({
     ...base,
     interaction: { supported: false, attachCommand: "secret" },
-    hasMore: false,
+    total: 0,
   });
   expect(mapped.session.nativeSessionId).toBe("native/child");
   expect(mapped.interaction).toEqual({ supported: false, tmux: null });
   expect(formatResult("inspect", mapped)).toContain("Interaction: unsupported");
-  expect(formatResult("inspect", mapped)).toContain(
-    "No visible items.\n\nNext after: 44\nHas more: no",
-  );
+  expect(formatResult("inspect", mapped)).toContain("No visible items.\n\nTotal: 0");
   const outcomes = mapInspect({
     ...base,
     items: [
@@ -164,7 +161,7 @@ it.each([
     const text = formatResult("inspect", mapped);
     expect(text).toContain("完整计划\n1. 实施\n2. 验证");
     expect(text.includes("session terminal child")).toBe(hinted);
-    expect(mapped.nextAfter).toBe(44);
+    expect(mapped.total).toBe(44);
   },
 );
 

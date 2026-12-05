@@ -110,8 +110,9 @@ ahub-cli session inspect <id> --follow
 ```
 
 Pass a Hub ID returned by `list` or `create`. `list` excludes archived sessions
-unless `--all` is given; `inspect` paginates with `--after <next-after>`, and
-`--follow` keeps observing until `Ctrl+C` (it does not stop when a task finishes).
+unless `--all` is given; `inspect` paginates with `--after <ordinal>` or
+`--before <ordinal>`, and `--follow` keeps observing until `Ctrl+C` (it does not
+stop when a task finishes).
 
 `create` supports `--agent`, `--cwd` (keeps project association), `--worktree`,
 `--task`, and `--permission-mode <default|auto|yolo>` (or `--yolo`). `resume`

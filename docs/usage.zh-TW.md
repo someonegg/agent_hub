@@ -84,7 +84,7 @@ ahub-cli session inspect <id> --follow
 ```
 
 傳入 `list` 或 `create` 傳回的 Hub ID。`list` 預設不含封存工作階段（加 `--all` 可包含）；
-`inspect` 透過 `--after <next-after>` 翻頁，`--follow` 持續觀察直到 `Ctrl+C`（不會因任務完成自動結束）。
+`inspect` 透過 `--after <ordinal>` 或 `--before <ordinal>` 翻頁，`--follow` 持續觀察直到 `Ctrl+C`（不會因任務完成自動結束）。
 
 `create` 支援 `--agent`、`--cwd`（保留專案歸屬）、`--worktree`、`--task` 與 `--permission-mode <default|auto|yolo>`（或 `--yolo`）；
 `resume` 保留原智慧體並支援權限模式選項。輸入命令（`send`、`keys`）預設要求終端已連線且閒置，

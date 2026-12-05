@@ -290,37 +290,38 @@ try {
     await demo.getByRole("heading", { name: label("Design comparison") }).waitFor();
     // Read a hosted-page Markdown link through the actual session reader.
     await context.route("**/api/v1/sessions**", async (route) => {
-      const path = new URL(route.request().url()).pathname;
+      const { pathname: path, searchParams } = new URL(route.request().url());
       const session = { ...docsSession, messageCount: 1 };
       if (path === "/api/v1/sessions")
         return route.fulfill({
           json: { revision: "demo", agents: [], projects: [], sessions: [] },
         });
-      if (new URL(route.request().url()).searchParams.get("wait") === "true")
-        return route.fulfill({ status: 204 });
+      if (searchParams.get("wait") === "true") return route.fulfill({ status: 204 });
       const snapshot = {
         session,
         interaction: { supported: false },
-        nextAfter: 1,
+        total: 1,
         stateRevision: "demo",
-        hasMore: false,
       };
       return route.fulfill({
         json: path.endsWith("/messages")
           ? {
               ...snapshot,
-              items: [
-                {
-                  id: "hosted-link",
-                  ordinal: 0,
-                  timestamp,
-                  kind: "message",
-                  role: "assistant",
-                  phase: "response",
-                  itemType: null,
-                  markdown: `[Published page](${settings.url})\n[Review diff](${settings.diffUrl})`,
-                },
-              ],
+              items:
+                Number(searchParams.get("after")) >= snapshot.total
+                  ? []
+                  : [
+                      {
+                        id: "hosted-link",
+                        ordinal: 1,
+                        timestamp,
+                        kind: "message",
+                        role: "assistant",
+                        phase: "response",
+                        itemType: null,
+                        markdown: `[Published page](${settings.url})\n[Review diff](${settings.diffUrl})`,
+                      },
+                    ],
             }
           : snapshot,
       });

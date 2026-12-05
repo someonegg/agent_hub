@@ -14,19 +14,17 @@ export type ParsedResponseItem =
   | { readonly kind: "ignored" };
 
 export function parseResponseItem(
-  ordinal: number,
   timestamp: string | null,
   payload: Record<string, unknown>,
 ): ParsedResponseItem {
-  const userInput = userInputRequest(ordinal, timestamp, payload);
+  const userInput = userInputRequest(timestamp, payload);
   if (userInput !== null) return { kind: "user_input_request", value: userInput };
-  const output = toolOutput(ordinal, timestamp, payload);
+  const output = toolOutput(timestamp, payload);
   if (output !== null) return { kind: "tool_output", value: output };
   return { kind: "ignored" };
 }
 
 function userInputRequest(
-  ordinal: number,
   timestamp: string | null,
   payload: Record<string, unknown>,
 ): UserInputRequest | null {
@@ -36,25 +34,19 @@ function userInputRequest(
   const questions = parseUserInputQuestions(payload.arguments);
   return {
     callId,
-    ordinal,
     timestamp,
     questions: questions ?? [],
     malformed: questions === null,
   };
 }
 
-function toolOutput(
-  ordinal: number,
-  timestamp: string | null,
-  payload: Record<string, unknown>,
-): ToolOutput | null {
+function toolOutput(timestamp: string | null, payload: Record<string, unknown>): ToolOutput | null {
   const type = nonEmptyString(payload.type);
   if (type !== "function_call_output" && type !== "custom_tool_call_output") return null;
   const callId = nonEmptyString(payload.call_id);
   if (callId === null) return null;
   return {
     callId,
-    ordinal,
     timestamp,
     output: toolOutputText(payload.output),
     failed: payload.success === false || payload.status === "failed",

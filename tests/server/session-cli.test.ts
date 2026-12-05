@@ -500,8 +500,7 @@ it.each([
         },
         items: [],
         stateRevision: "state",
-        nextAfter: 0,
-        hasMore: false,
+        total: 0,
       });
     else if (req.url === "/api/v1/sessions") {
       expect(body.resumeSessionId).toBe("child");
@@ -659,8 +658,7 @@ it("prints a follow error as a separate NDJSON line without retry", async () => 
         interaction: { supported: false },
         items: [],
         stateRevision: "state",
-        nextAfter: 0,
-        hasMore: false,
+        total: 0,
       });
     else reply(res, { error: { message: "Backend unavailable" } }, 503);
   });
@@ -714,8 +712,7 @@ it.each([true, false])("follows input hints, answers and idle changes (json=%s)"
       },
       items: event ? [{ ...record, ...event }] : [],
       stateRevision: "state",
-      nextAfter: page,
-      hasMore: page === 1,
+      total: 2,
     });
   });
   const result = await cli([
@@ -747,7 +744,7 @@ it.each([true, false])("follows input hints, answers and idle changes (json=%s)"
       .split("\n")
       .map((line) => JSON.parse(line));
     expect(pages).toHaveLength(2);
-    expect(pages[0].nextAfter).toBe(1);
+    expect(pages[0].total).toBe(2);
     expect(pages[1].interaction.activity).toBe("idle");
     expect(pages[1].items[0].answers).toEqual(["Selected"]);
   } else {
@@ -785,28 +782,36 @@ it("rejects all outside list", () => {
   expect(() => parseSessionArguments(["inspect", "id", "--all"])).toThrow();
 });
 
-it("retries an out-of-range inspect once from the start", async () => {
+it.each([
+  ["after", "?after=0"],
+  ["before", ""],
+])("recovers an out-of-range --%s cursor once", async (cursor, recoveryQuery) => {
   const paths: string[] = [];
   const base = await serve((req, res) => {
     paths.push(req.url!);
     if (paths.length === 1)
-      reply(res, { error: { code: "after_out_of_range", message: "rewritten" } }, 400);
+      reply(res, { error: { code: "ordinal_out_of_range", message: "rewritten" } }, 400);
     else
       reply(res, {
         session: { id: "id", origin: {}, resume: {} },
         interaction: { supported: false },
         items: [],
-        nextAfter: 0,
-        hasMore: false,
+        total: 0,
         stateRevision: "state",
       });
   });
-  const result = await cli(["inspect", "id", "--after", "99", "--url", base, "--json"]);
+  const result = await cli(["inspect", "id", `--${cursor}`, "99", "--url", base, "--json"]);
   expect(result.code).toBe(0);
   expect(paths).toEqual([
-    "/api/v1/sessions/id/messages?after=99",
-    "/api/v1/sessions/id/messages?after=0",
+    `/api/v1/sessions/id/messages?${cursor}=99`,
+    `/api/v1/sessions/id/messages${recoveryQuery}`,
   ]);
+});
+
+it.each([["--after", "0"], ["--follow"]])("rejects --before with %s", (...flags) => {
+  expect(() => parseSessionArguments(["inspect", "id", "--before", "2", ...flags])).toThrow(
+    CommandError,
+  );
 });
 
 it.each([

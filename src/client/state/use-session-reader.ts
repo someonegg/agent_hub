@@ -32,6 +32,10 @@ const initial: ReadState = {
   missing: false,
 };
 
+export function hasMoreMessages(page: SessionMessagesResponse | null): boolean {
+  return page !== null && (page.items.at(-1)?.ordinal ?? 0) < page.total;
+}
+
 export function useSessionReader(sessionId: string, cache?: SessionCache) {
   const [state, setState] = useState(() => ({
     ...initial,
@@ -69,7 +73,7 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
             const result = await api.messages(
               sessionId,
               {
-                after: page?.nextAfter ?? 0,
+                after: page?.items.at(-1)?.ordinal ?? 0,
                 limit: 300,
                 wait: operation === "poll" && !recovered && !retrying,
                 stateRevision: page?.stateRevision,
@@ -101,7 +105,7 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
             if (controller.signal.aborted || isAbort(reason)) return false;
             if (
               reason instanceof ApiClientError &&
-              reason.code === "after_out_of_range" &&
+              reason.code === "ordinal_out_of_range" &&
               !recovered
             ) {
               cache?.storeMessages(sessionId, null);
@@ -171,13 +175,14 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
       void read(suspended.current);
       return;
     }
-    if (state.error || state.page?.hasMore || state.page?.session.status === "archived") return;
+    if (state.error || hasMoreMessages(state.page) || state.page?.session.status === "archived")
+      return;
     // The same request slot serializes history pagination and tail waiting.
     void read(state.page ? "poll" : "open");
   }, [read, visible, state]);
 
   const loadMore = useCallback(
-    () => (latestPage.current?.hasMore ? read("page") : Promise.resolve(false)),
+    () => (hasMoreMessages(latestPage.current) ? read("page") : Promise.resolve(false)),
     [read],
   );
   const refreshLatest = useCallback(() => {

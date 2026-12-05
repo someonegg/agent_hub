@@ -128,8 +128,8 @@ it("correlates questions across append batches while ignoring ordinary tool even
   );
   expect(first.pendingUserInputRequests.size).toBe(1);
   expect(second.pendingUserInputRequests.size).toBe(0);
-  expect(first.timeline.map((item) => item.ordinal)).toEqual([5, 8]);
-  expect(second.timeline.map((item) => item.ordinal)).toEqual([5, 8, 12]);
+  expect(first.timeline.map((item) => item.ordinal)).toEqual([1, 2]);
+  expect(second.timeline.map((item) => item.ordinal)).toEqual([1, 2, 3]);
   expect(second.timeline[0]).toBe(first.timeline[0]);
   expect(second.timeline[2]).toMatchObject({
     kind: "user_input",

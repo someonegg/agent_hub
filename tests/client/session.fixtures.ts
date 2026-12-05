@@ -37,17 +37,9 @@ export const listBody = {
   projects: [{ directory: "/project/reader" }],
 };
 
-export function readContext(nextAfter = 0, hasMore = true) {
-  return {
-    nextAfter,
-    session: baseSession,
-    hasMore,
-    stateRevision: UPDATE_REVISION,
-  };
-}
-
 export const firstPage: SessionMessagesResponse = {
-  ...readContext(),
+  session: baseSession,
+  total: 1,
   interaction: { supported: false, attachCommand: null },
   stateRevision: UPDATE_REVISION,
   items: [

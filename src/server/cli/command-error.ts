@@ -45,7 +45,7 @@ export function httpFailure(
       2,
     );
   return new CommandError(
-    error?.code === "after_out_of_range" ? error.code : "request_failed",
+    error?.code === "ordinal_out_of_range" ? error.code : "request_failed",
     error?.message ?? `HTTP ${status}`,
   );
 }

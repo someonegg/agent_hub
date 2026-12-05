@@ -73,8 +73,7 @@ export interface CliInspect {
   session: CliSession;
   interaction: CliInteraction;
   items: (CliMessage | CliQuestion | CliAnswer)[];
-  nextAfter: number;
-  hasMore: boolean;
+  total: number;
 }
 export interface CliTerminal {
   content: string;
@@ -194,8 +193,7 @@ export function mapInspect(value: SessionMessagesResponse): CliInspect {
       if (item.outcome === "aborted") return [{ ...input, stage: "response", outcome: "aborted" }];
       return [];
     }),
-    nextAfter: value.nextAfter,
-    hasMore: value.hasMore,
+    total: value.total,
   };
 }
 export function mapTerminal(s: TerminalResponse): CliTerminal {
@@ -254,7 +252,7 @@ function formatInspect(result: CliInspect, emptyItemsText: string): string {
   );
   const header = summary.map(singleLine).join("\n");
   const items = result.items.map(formatHistoryItem).join("\n\n");
-  return `${header}\n\n${items || emptyItemsText}\n\nNext after: ${result.nextAfter}\nHas more: ${result.hasMore ? "yes" : "no"}`;
+  return `${header}\n\n${items || emptyItemsText}\n\nTotal: ${result.total}`;
 }
 
 function formatHistoryItem(item: CliInspect["items"][number]): string {

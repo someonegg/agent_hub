@@ -36,11 +36,9 @@ Parts join with blank lines. `commentary` maps to `update`; `final` and
 `request_user_input` calls retain questions/options; matched outputs retain exact
 answers, an aborted result, or a safe unavailable fallback. Matching by `call_id`
 continues across incremental batches. Unavailable answer summaries are capped at
-256 UTF-16 code units. Browser cards combine loaded requests and responses; API
-records retain their original ordinals.
-
-Ordinals retain raw adapter positions, including gaps; visible messages are never
-renumbered.
+256 UTF-16 code units. Browser cards combine loaded requests and responses.
+Visible records use consecutive ordinals starting at 1. Diagnostics and binding
+attempts use physical JSONL line numbers.
 
 ## Antigravity
 

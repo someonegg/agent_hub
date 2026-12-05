@@ -9,7 +9,6 @@ import { nonEmptyString } from "./value-readers.js";
 
 export interface ToolOutput {
   callId: string;
-  ordinal: number;
   timestamp: string | null;
   output: string | null;
   failed: boolean;
@@ -17,14 +16,17 @@ export interface ToolOutput {
 
 export interface UserInputRequest {
   readonly callId: string;
-  readonly ordinal: number;
   readonly timestamp: string | null;
   readonly questions: readonly DomainUserInputQuestion[];
   readonly malformed: boolean;
 }
 
+type UnnumberedUserInput<T = DomainUserInputRecord> = T extends DomainUserInputRecord
+  ? Omit<T, "id" | "ordinal">
+  : never;
+
 export interface NormalizedUserInput {
-  readonly item: DomainUserInputRecord;
+  readonly item: UnnumberedUserInput;
   readonly malformed: boolean;
 }
 
@@ -33,8 +35,6 @@ export function normalizeUserInputRequest(request: UserInputRequest): Normalized
     item: {
       kind: "user_input",
       stage: "request",
-      id: `user-input-${request.ordinal}`,
-      ordinal: request.ordinal,
       timestamp: request.timestamp,
       callId: request.callId,
       questions: request.questions,
@@ -48,8 +48,6 @@ export function normalizeUserInputResponse(output: ToolOutput): NormalizedUserIn
   const base = {
     kind: "user_input" as const,
     stage: "response" as const,
-    id: `user-input-${output.ordinal}`,
-    ordinal: output.ordinal,
     timestamp: output.timestamp,
     callId: output.callId,
   };

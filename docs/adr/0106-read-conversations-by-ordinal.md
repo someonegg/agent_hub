@@ -19,20 +19,16 @@ CLI conversation reading and required substantial consistency machinery.
 ## Decision Outcome
 
 Use one messages endpoint for Web and CLI, publishing conversation messages and
-user-input requests/responses. Preserve original ordinal gaps and return the next
-consumed boundary. Web begins at zero; CLI can begin with the latest messages.
+user-input requests/responses with contiguous ordinals starting at 1. Use
+`after` for forward pages, `before` for earlier pages, and no cursor for the
+latest page. Return `total` in both session detail and message responses.
 
-Remove signed timeline cursors, prefix validation, tool/directive/internal detail
-APIs, and the separate update endpoint without compatibility support. Runtime
-parsing for bindings and identity remains internal. An out-of-range ordinal
-triggers one reload from zero; other historical rewrites are not automatically
-detected. State revisions describe public state, not message-history integrity.
+State revisions describe public session and interaction state. Runtime parsing
+for bindings and identity remains internal.
 
 ## Consequences
 
 - Web and CLI share a bounded read protocol and compact conversation model.
-- Appends continue without historical-prefix authentication or migration.
-- Advanced event inspection and old API consumers are unsupported.
 - Rewrites keeping ordinals in range may leave loaded history stale until reload.
 
 ## Evidence and Scope

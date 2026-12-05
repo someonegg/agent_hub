@@ -372,13 +372,12 @@ async function capture(
   demo.on("pageerror", (error) => errors.push(error.message));
   session = { ...session, messageCount: 2 };
   demo.setDefaultTimeout(10000);
-  const snapshot = {
+  const snapshot = () => ({
     session,
     interaction,
-    nextAfter: items.at(-1)?.ordinal ?? 0,
+    total: items.length,
     stateRevision: "demo-revision",
-    hasMore: false,
-  };
+  });
   const sentMessages = [];
   let rejectNextMessage = false;
   const uploadedNames = [];
@@ -511,7 +510,7 @@ async function capture(
       const after = Number(url.searchParams.get("after") ?? 0);
       return route.fulfill({
         json: {
-          ...snapshot,
+          ...snapshot(),
           session: path.includes("/docs-demo-session-keyboard/")
             ? { ...session, id: "docs-demo-session-keyboard", title: "Add keyboard navigation" }
             : session,
@@ -522,7 +521,7 @@ async function capture(
     if (path === "/api/v1/sessions/docs-demo-session-keyboard") {
       return route.fulfill({
         json: {
-          ...snapshot,
+          ...snapshot(),
           session: {
             ...session,
             id: "docs-demo-session-keyboard",
@@ -532,7 +531,7 @@ async function capture(
       });
     }
     if (path === "/api/v1/sessions/docs-demo-session-00000001") {
-      return route.fulfill({ json: snapshot });
+      return route.fulfill({ json: snapshot() });
     }
     return route.abort();
   });

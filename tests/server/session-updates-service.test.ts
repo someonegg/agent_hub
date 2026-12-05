@@ -21,14 +21,13 @@ function fixture() {
           session: sessionDetail({ title }),
           interaction: { supported: false as const, attachCommand: null },
           stateRevision: title as never,
+          total: items.length,
         };
         return {
           state,
           page: (query: { after?: number }) => ({
             ...state,
             items: items.filter((item) => item.ordinal > (query.after ?? 0)),
-            nextAfter: items.at(-1)?.ordinal ?? 0,
-            hasMore: false,
           }),
         };
       },

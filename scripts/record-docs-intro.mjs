@@ -122,20 +122,12 @@ async function record(
       },
     ]
       .slice(0, stage)
-      .flatMap((item) =>
-        item.id === "reply"
-          ? [
-              ...docsUserInput.map((question) => ({ ...question, ordinal: question.ordinal + 1 })),
-              item,
-            ]
-          : [item],
-      );
+      .flatMap((item) => (item.id === "reply" ? [...docsUserInput, item] : [item]));
   const snapshot = () => ({
     session: session(),
     interaction: resumable ? { ...interaction, state: "disconnected" } : interaction,
-    nextAfter: items().at(-1)?.ordinal ?? 0,
+    total: items().length,
     stateRevision: String(stage),
-    hasMore: false,
   });
   const newSessionMessages = `/sessions/${newSessionId}/messages`;
   await context.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
@@ -166,9 +158,8 @@ async function record(
             activity: null,
             attachCommand: null,
           },
-          nextAfter: 1,
+          total: 1,
           stateRevision: "1",
-          hasMore: false,
           items: [
             {
               id: "relay-reply",

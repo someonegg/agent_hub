@@ -46,7 +46,6 @@ beforeEach(() => {
       ? new Promise(() => {})
       : {
           ...firstPage,
-          hasMore: false,
           session: {
             ...baseSession,
             id,
@@ -205,7 +204,6 @@ describe("unified hub", () => {
         ? new Promise(() => {})
         : {
             ...firstPage,
-            hasMore: false,
             session: { ...baseSession, id },
             interaction: {
               supported: true,
@@ -572,10 +570,15 @@ it("restores a node's catalog and messages while syncing from their saved cursor
     .mockImplementation(async (_id, query) => {
       if (query.after) return new Promise(() => {});
       const local = isLocal();
+      const total = local ? 7 : 9;
       return {
         ...firstPage,
-        nextAfter: local ? 7 : 9,
-        hasMore: false,
+        total,
+        items: Array.from({ length: total }, (_, index) => ({
+          ...firstPage.items[0]!,
+          id: `message-${index + 1}`,
+          ordinal: index + 1,
+        })),
         session: {
           ...baseSession,
           status: "archived",

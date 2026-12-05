@@ -39,22 +39,19 @@ export interface SessionDetailResponse {
   session: SessionDetail;
   interaction: InteractionResponse;
   stateRevision: UpdateRevision;
+  total: number;
 }
 
 export interface SessionMessagesQuery {
   limit?: number;
   after?: number;
+  before?: number;
   wait?: boolean;
   stateRevision?: UpdateRevision;
 }
 
-export interface SessionMessagesResponse {
-  session: SessionDetail;
-  stateRevision: UpdateRevision;
-  interaction: InteractionResponse;
+export interface SessionMessagesResponse extends SessionDetailResponse {
   items: TimelineItem[];
-  nextAfter: number;
-  hasMore: boolean;
 }
 
 export interface TerminalResponse {

@@ -57,8 +57,9 @@ export class SessionClient {
 
 /** Reset an invalidated message cursor before the caller's single recovery attempt. */
 export function recoverMessageQuery(error: unknown, query: URLSearchParams): boolean {
-  if (!(error instanceof CommandError) || error.code !== "after_out_of_range") return false;
-  query.set("after", "0");
+  if (!(error instanceof CommandError) || error.code !== "ordinal_out_of_range") return false;
+  if (query.has("after")) query.set("after", "0");
+  query.delete("before");
   query.delete("stateRevision");
   query.delete("wait");
   return true;
