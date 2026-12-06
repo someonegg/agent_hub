@@ -6,10 +6,14 @@ import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { CommandError } from "../../src/server/cli/command-error.js";
-import { parseSessionArguments, validateSendMessage } from "../../src/server/cli/session.js";
+import {
+  parseSessionArguments,
+  runSessionCommand,
+  validateSendMessage,
+} from "../../src/server/cli/session.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "./tls-fixtures.js";
 
@@ -41,7 +45,46 @@ async function serve(
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return `${secure ? "https" : "http"}://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
-function cli(args: string[], stdin = "", env: Record<string, string | undefined> = {}) {
+async function cli(args: string[], stdin = "", env: Record<string, string | undefined> = {}) {
+  const needsSubprocess = stdin !== "" || args.includes("--stdin") || "NODE_EXTRA_CA_CERTS" in env;
+  if (!needsSubprocess) {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
+      stdout.push(parts.map(String).join(" "));
+    });
+    const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
+      stderr.push(parts.map(String).join(" "));
+    });
+    const previousExitCode = process.exitCode;
+    const overrides: Record<string, string | undefined> = {
+      AGENT_HUB_URL: "http://127.0.0.1:1",
+      ...env,
+    };
+    const previousEnv = new Map<string, string | undefined>();
+    process.exitCode = 0;
+    for (const [key, value] of Object.entries(overrides)) {
+      previousEnv.set(key, process.env[key]);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    try {
+      await runSessionCommand(args);
+      return {
+        code: Number(process.exitCode ?? 0),
+        stdout: stdout.length > 0 ? `${stdout.join("\n")}\n` : "",
+        stderr: stderr.length > 0 ? `${stderr.join("\n")}\n` : "",
+      };
+    } finally {
+      process.exitCode = previousExitCode;
+      for (const [key, value] of previousEnv) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      log.mockRestore();
+      error.mockRestore();
+    }
+  }
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((done, reject) => {
     const child = spawn(
       process.execPath,
@@ -521,7 +564,7 @@ it("uses child IDs directly without catalog requests", async () => {
     expect(result.stdout, context).not.toContain("parent");
     expect(seen, context).toEqual(requests);
   }
-}, 15_000);
+});
 
 it("uses command-specific timeout defaults and validates explicit overrides", () => {
   for (const { args, seconds } of [
@@ -880,7 +923,7 @@ it("sends the requested permission mode for create and resume", async () => {
       expect(body, context).toMatchObject({ permissionMode });
     }
   }
-}, 15_000);
+});
 
 it("normalizes project and working paths consistently without expanding shell variables", () => {
   for (const [input, expected] of [

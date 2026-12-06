@@ -2,9 +2,9 @@ import { spawn } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
-import { parseCatalogArguments } from "../../src/server/cli/catalog.js";
+import { parseCatalogArguments, runCatalogCommand } from "../../src/server/cli/catalog.js";
 import { CommandError } from "../../src/server/cli/command-error.js";
 
 const servers: ReturnType<typeof createServer>[] = [];
@@ -25,7 +25,39 @@ async function serve(handler: (req: IncomingMessage, res: ServerResponse) => voi
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
-function cli(args: string[], url = "http://127.0.0.1:1") {
+async function cli(
+  args: [kind: "project" | "agent", ...rest: string[]],
+  url = "http://127.0.0.1:1",
+) {
+  const [kind, ...rest] = args;
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
+    stdout.push(parts.map(String).join(" "));
+  });
+  const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
+    stderr.push(parts.map(String).join(" "));
+  });
+  const previousExitCode = process.exitCode;
+  const previousUrl = process.env.AGENT_HUB_URL;
+  process.exitCode = 0;
+  process.env.AGENT_HUB_URL = url;
+  try {
+    await runCatalogCommand(kind, rest);
+    return {
+      code: Number(process.exitCode ?? 0),
+      stdout: stdout.length > 0 ? `${stdout.join("\n")}\n` : "",
+      stderr: stderr.length > 0 ? `${stderr.join("\n")}\n` : "",
+    };
+  } finally {
+    process.exitCode = previousExitCode;
+    if (previousUrl === undefined) delete process.env.AGENT_HUB_URL;
+    else process.env.AGENT_HUB_URL = previousUrl;
+    log.mockRestore();
+    error.mockRestore();
+  }
+}
+function cliSubprocess(args: string[], url = "http://127.0.0.1:1") {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((done, reject) => {
     const child = spawn(process.execPath, ["--import", "tsx", "src/server/cli/main.ts", ...args], {
       env: { ...process.env, AGENT_HUB_URL: url },
@@ -60,7 +92,7 @@ it("lists projects and agents as sorted text and JSON through the existing API",
       }),
     );
   });
-  for (const kind of ["project", "agent"]) {
+  for (const kind of ["project", "agent"] as const) {
     requests.length = 0;
     const text = await cli([kind, "list", "--url", url]);
     expect(text.code, kind).toBe(0);
@@ -149,7 +181,7 @@ it("uses the same URL precedence and default timeout as session list", () => {
 });
 
 it("advertises both commands in top-level help", async () => {
-  const result = await cli(["--help"]);
+  const result = await cliSubprocess(["--help"]);
   expect(result.stdout).toContain("project   List known project directories");
   expect(result.stdout).toContain("agent     List known agents");
 });

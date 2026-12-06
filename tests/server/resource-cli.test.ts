@@ -4,10 +4,14 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { CommandError } from "../../src/server/cli/command-error.js";
-import { parseResourceArguments, validateResourcePublish } from "../../src/server/cli/resource.js";
+import {
+  parseResourceArguments,
+  runResourceCommand,
+  validateResourcePublish,
+} from "../../src/server/cli/resource.js";
 
 const exec = promisify(execFile);
 it("rejects invalid resource arguments", () => {
@@ -67,79 +71,83 @@ it("restricts resource options to their owning actions", () => {
 });
 
 it("accepts legal page, diff, and file options through publish, list and delete", async () => {
-  await Promise.all(
-    (["page", "diff", "file"] as const).map(async (resource) => {
-      const root = await mkdtemp(join(tmpdir(), "resource-cli-"));
-      const agent = join(root, "agent");
-      const source = join(root, "source");
-      const runText = async (...args: string[]) => {
-        const result = await exec(process.execPath, [
-          "--import",
-          "tsx",
-          "src/server/cli/main.ts",
-          resource,
-          ...args,
-          "--home-dir",
-          agent,
-        ]);
-        expect(result.stderr, resource).toBe("");
-        return result.stdout;
-      };
-      const run = async (...args: string[]) => JSON.parse(await runText(...args, "--json"));
+  for (const resource of ["page", "diff", "file"] as const) {
+    const root = await mkdtemp(join(tmpdir(), "resource-cli-"));
+    const agent = join(root, "agent");
+    const source = join(root, "source");
+    const runText = async (action: string, ...args: string[]) => {
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
+        stdout.push(parts.map(String).join(" "));
+      });
+      const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
+        stderr.push(parts.map(String).join(" "));
+      });
       try {
-        await mkdir(source);
-        await writeFile(join(source, "index.html"), "<h1>Test</h1>");
-        const file = join(root, "test.diff");
-        await writeFile(file, "diff --git a/test b/test\n");
-        const title = "Example\n中文👩🏽‍💻";
-        const expectations = {
-          page: {
-            publishArgs: ["--project", root, "--name", "example"],
-            header: /^ID +PROJECT +TITLE +URL$/,
-            empty: "ID  PROJECT  TITLE  URL\nNo pages.\n",
-          },
-          file: {
-            publishArgs: ["--filename", "archive.zip"],
-            header: /^ID +FILENAME +SIZE +TITLE +URL$/,
-            empty: "ID  FILENAME  SIZE  TITLE  URL\nNo files.\n",
-          },
-          diff: {
-            publishArgs: [],
-            header: /^ID +TITLE +URL$/,
-            empty: "ID  TITLE  URL\nNo diffs.\n",
-          },
-        }[resource];
-        const published = await run(
-          "publish",
-          resource === "page" ? source : file,
-          ...expectations.publishArgs,
-          "--title",
-          title,
-        );
-        expect(published.title, resource).toBe(title);
-        if (resource === "page") expect(published.name).toBe("example");
-        if (resource === "file") expect(published.filename).toBe("archive.zip");
-        expect(await run("list"), resource).toEqual([published]);
-        // The output unit tests own Unicode cell widths; this smoke checks resource field wiring.
-        const lines = (await runText("list")).trimEnd().split("\n");
-        expect(lines, resource).toHaveLength(2);
-        expect(lines[0], resource).toMatch(expectations.header);
-        expect(lines[1], resource).toContain("Example 中文👩🏽‍💻");
-        expect(lines[1]!.endsWith(published.url), resource).toBe(true);
-        if (resource === "page") expect(lines[1]).toContain(root);
-        if (resource === "file") expect(lines[1]).toContain("archive.zip");
-        expect(await run("delete", published.id), resource).toEqual({
-          id: published.id,
-          deleted: true,
-        });
-        expect(await run("list"), resource).toEqual([]);
-        expect(await runText("list"), resource).toBe(expectations.empty);
+        await runResourceCommand(resource, action, [...args, "--home-dir", agent]);
       } finally {
-        await rm(root, { recursive: true, force: true });
+        log.mockRestore();
+        error.mockRestore();
       }
-    }),
-  );
-}, 15_000);
+      expect(stderr, resource).toEqual([]);
+      return stdout.length > 0 ? `${stdout.join("\n")}\n` : "";
+    };
+    const run = async (action: string, ...args: string[]) =>
+      JSON.parse(await runText(action, ...args, "--json"));
+    try {
+      await mkdir(source);
+      await writeFile(join(source, "index.html"), "<h1>Test</h1>");
+      const file = join(root, "test.diff");
+      await writeFile(file, "diff --git a/test b/test\n");
+      const title = "Example\n中文👩🏽‍💻";
+      const expectations = {
+        page: {
+          publishArgs: ["--project", root, "--name", "example"],
+          header: /^ID +PROJECT +TITLE +URL$/,
+          empty: "ID  PROJECT  TITLE  URL\nNo pages.\n",
+        },
+        file: {
+          publishArgs: ["--filename", "archive.zip"],
+          header: /^ID +FILENAME +SIZE +TITLE +URL$/,
+          empty: "ID  FILENAME  SIZE  TITLE  URL\nNo files.\n",
+        },
+        diff: {
+          publishArgs: [],
+          header: /^ID +TITLE +URL$/,
+          empty: "ID  TITLE  URL\nNo diffs.\n",
+        },
+      }[resource];
+      const published = await run(
+        "publish",
+        resource === "page" ? source : file,
+        ...expectations.publishArgs,
+        "--title",
+        title,
+      );
+      expect(published.title, resource).toBe(title);
+      if (resource === "page") expect(published.name).toBe("example");
+      if (resource === "file") expect(published.filename).toBe("archive.zip");
+      expect(await run("list"), resource).toEqual([published]);
+      // The output unit tests own Unicode cell widths; this smoke checks resource field wiring.
+      const lines = (await runText("list")).trimEnd().split("\n");
+      expect(lines, resource).toHaveLength(2);
+      expect(lines[0], resource).toMatch(expectations.header);
+      expect(lines[1], resource).toContain("Example 中文👩🏽‍💻");
+      expect(lines[1]!.endsWith(published.url), resource).toBe(true);
+      if (resource === "page") expect(lines[1]).toContain(root);
+      if (resource === "file") expect(lines[1]).toContain("archive.zip");
+      expect(await run("delete", published.id), resource).toEqual({
+        id: published.id,
+        deleted: true,
+      });
+      expect(await run("list"), resource).toEqual([]);
+      expect(await runText("list"), resource).toBe(expectations.empty);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+});
 
 it("preserves help before checking inapplicable options", () => {
   expect(
