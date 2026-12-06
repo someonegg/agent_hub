@@ -4,22 +4,31 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { CommandError } from "../../src/server/cli/command-error.js";
-import { parseResourceArguments, validateResourcePublish } from "../../src/server/cli/resource.js";
+import {
+  parseResourceArguments,
+  runResourceCommand,
+  validateResourcePublish,
+} from "../../src/server/cli/resource.js";
 
 const exec = promisify(execFile);
-it.each([
-  ["page", "list", ["--unknown"]],
-  ["page", "list", ["--home-dir"]],
-  ["diff", "publish", []],
-  ["page", "nonsense", []],
-] as const)("rejects invalid resource arguments: %s %s %j", (resource, action, args) => {
-  expect(() => parseResourceArguments(resource, action, [...args])).toThrow(CommandError);
-  expect(() => parseResourceArguments(resource, action, [...args])).toThrow(
-    expect.objectContaining({ code: "invalid_arguments" }),
-  );
+it("rejects invalid resource arguments", () => {
+  for (const [resource, action, args] of [
+    ["page", "list", ["--unknown"]],
+    ["page", "list", ["--home-dir"]],
+    ["diff", "publish", []],
+    ["page", "nonsense", []],
+  ] as const) {
+    const context = JSON.stringify([resource, action, args]);
+    expect(() => parseResourceArguments(resource, action, [...args]), context).toThrow(
+      CommandError,
+    );
+    expect(() => parseResourceArguments(resource, action, [...args]), context).toThrow(
+      expect.objectContaining({ code: "invalid_arguments" }),
+    );
+  }
 });
 
 it("wires resource errors to JSON output", async () => {
@@ -61,26 +70,31 @@ it("restricts resource options to their owning actions", () => {
   }
 });
 
-it.each(["page", "diff", "file"] as const)(
-  "accepts legal %s options through publish, list and delete",
-  async (resource) => {
+it("accepts legal page, diff, and file options through publish, list and delete", async () => {
+  for (const resource of ["page", "diff", "file"] as const) {
     const root = await mkdtemp(join(tmpdir(), "resource-cli-"));
     const agent = join(root, "agent");
     const source = join(root, "source");
-    const runText = async (...args: string[]) => {
-      const result = await exec(process.execPath, [
-        "--import",
-        "tsx",
-        "src/server/cli/main.ts",
-        resource,
-        ...args,
-        "--home-dir",
-        agent,
-      ]);
-      expect(result.stderr).toBe("");
-      return result.stdout;
+    const runText = async (action: string, ...args: string[]) => {
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
+        stdout.push(parts.map(String).join(" "));
+      });
+      const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
+        stderr.push(parts.map(String).join(" "));
+      });
+      try {
+        await runResourceCommand(resource, action, [...args, "--home-dir", agent]);
+      } finally {
+        log.mockRestore();
+        error.mockRestore();
+      }
+      expect(stderr, resource).toEqual([]);
+      return stdout.length > 0 ? `${stdout.join("\n")}\n` : "";
     };
-    const run = async (...args: string[]) => JSON.parse(await runText(...args, "--json"));
+    const run = async (action: string, ...args: string[]) =>
+      JSON.parse(await runText(action, ...args, "--json"));
     try {
       await mkdir(source);
       await writeFile(join(source, "index.html"), "<h1>Test</h1>");
@@ -111,26 +125,29 @@ it.each(["page", "diff", "file"] as const)(
         "--title",
         title,
       );
-      expect(published.title).toBe(title);
+      expect(published.title, resource).toBe(title);
       if (resource === "page") expect(published.name).toBe("example");
       if (resource === "file") expect(published.filename).toBe("archive.zip");
-      expect(await run("list")).toEqual([published]);
+      expect(await run("list"), resource).toEqual([published]);
       // The output unit tests own Unicode cell widths; this smoke checks resource field wiring.
       const lines = (await runText("list")).trimEnd().split("\n");
-      expect(lines).toHaveLength(2);
-      expect(lines[0]).toMatch(expectations.header);
-      expect(lines[1]).toContain("Example 中文👩🏽‍💻");
-      expect(lines[1]!.endsWith(published.url)).toBe(true);
+      expect(lines, resource).toHaveLength(2);
+      expect(lines[0], resource).toMatch(expectations.header);
+      expect(lines[1], resource).toContain("Example 中文👩🏽‍💻");
+      expect(lines[1]!.endsWith(published.url), resource).toBe(true);
       if (resource === "page") expect(lines[1]).toContain(root);
       if (resource === "file") expect(lines[1]).toContain("archive.zip");
-      expect(await run("delete", published.id)).toEqual({ id: published.id, deleted: true });
-      expect(await run("list")).toEqual([]);
-      expect(await runText("list")).toBe(expectations.empty);
+      expect(await run("delete", published.id), resource).toEqual({
+        id: published.id,
+        deleted: true,
+      });
+      expect(await run("list"), resource).toEqual([]);
+      expect(await runText("list"), resource).toBe(expectations.empty);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  },
-);
+  }
+});
 
 it("preserves help before checking inapplicable options", () => {
   expect(
@@ -175,18 +192,17 @@ it("rejects unknown top-level commands", async () => {
   });
 });
 
-it.each([["~/project with spaces", join(homedir(), "project with spaces")]])(
-  "normalizes resource publication paths: %s",
-  (input, expected) => {
-    expect(parseResourceArguments("page", "publish", [input, "--project", input])).toMatchObject({
-      positionals: [expected],
-      values: { project: expected },
-    });
-    expect(parseResourceArguments("diff", "publish", [input])).toMatchObject({
-      positionals: [expected],
-    });
-  },
-);
+it("normalizes resource publication paths", () => {
+  const input = "~/project with spaces";
+  const expected = join(homedir(), "project with spaces");
+  expect(parseResourceArguments("page", "publish", [input, "--project", input])).toMatchObject({
+    positionals: [expected],
+    values: { project: expected },
+  });
+  expect(parseResourceArguments("diff", "publish", [input])).toMatchObject({
+    positionals: [expected],
+  });
+});
 
 it("rejects empty source and project publication paths", () => {
   for (const [resource, args] of [

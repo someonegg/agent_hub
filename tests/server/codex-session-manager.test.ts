@@ -9,39 +9,42 @@ import { TmuxLauncher } from "../../src/server/interaction/tmux-launcher.js";
 import { PERMISSION_MODES } from "../../src/shared/permission-mode.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
-it.each(
-  ([false, true] as const).flatMap((resume) =>
-    PERMISSION_MODES.map((permissionMode) => [resume, permissionMode] as const),
-  ),
-)("maps Codex launch mode (resume=%s, mode=%s)", async (resume, permissionMode) => {
-  const tmux = new TmuxLauncher();
-  const launch = vi
-    .spyOn(tmux, "launch")
-    .mockResolvedValue({ socketPath: "/tmp/test", sessionName: "test" });
-  await new CodexSessionManager("/codex-home", tmux, undefined, true).launch({
-    operationId: "54c105aa-3622-45bc-b4c4-e0fa9110d399",
-    workingDirectory: resume ? "/worktrees/task" : '/project.with dots/"quoted"\\name',
-    projectDirectory: '/project.with dots/"quoted"\\name',
-    worktree: true,
-    permissionMode,
-    ...(resume ? { resumeNativeId: "00000000-0000-4000-8000-000000000001" } : {}),
-  });
-  const args = launch.mock.calls[0]![2];
-  const configIndex = args.indexOf("-c");
-  expect(configIndex).toBeGreaterThan(0);
-  expect(args[configIndex + 1]).toBe(
-    'projects={ "/project.with dots/\\"quoted\\"\\\\name" = { trust_level = "trusted" } }',
-  );
-  expect(launch.mock.calls[0]![1]).toBe(
-    resume ? "/worktrees/task" : '/project.with dots/"quoted"\\name',
-  );
-  expect(args.filter((arg) => arg === "--approve-for-me")).toEqual(
-    permissionMode === "auto" ? ["--approve-for-me"] : [],
-  );
-  expect(args.filter((arg) => arg === "--yolo")).toEqual(
-    permissionMode === "yolo" ? ["--yolo"] : [],
-  );
-  expect(args).toContain("--worktree");
+it("maps Codex launch modes across create and resume", async () => {
+  for (const resume of [false, true] as const) {
+    for (const permissionMode of PERMISSION_MODES) {
+      const label = `resume=${resume}, mode=${permissionMode}`;
+      const tmux = new TmuxLauncher();
+      const launch = vi
+        .spyOn(tmux, "launch")
+        .mockResolvedValue({ socketPath: "/tmp/test", sessionName: "test" });
+      await new CodexSessionManager("/codex-home", tmux, undefined, true).launch({
+        operationId: "54c105aa-3622-45bc-b4c4-e0fa9110d399",
+        workingDirectory: resume ? "/worktrees/task" : '/project.with dots/"quoted"\\name',
+        projectDirectory: '/project.with dots/"quoted"\\name',
+        worktree: true,
+        permissionMode,
+        ...(resume ? { resumeNativeId: "00000000-0000-4000-8000-000000000001" } : {}),
+      });
+      const args = launch.mock.calls[0]![2];
+      const configIndex = args.indexOf("-c");
+      expect(configIndex, label).toBeGreaterThan(0);
+      expect(args[configIndex + 1], label).toBe(
+        'projects={ "/project.with dots/\\"quoted\\"\\\\name" = { trust_level = "trusted" } }',
+      );
+      expect(launch.mock.calls[0]![1], label).toBe(
+        resume ? "/worktrees/task" : '/project.with dots/"quoted"\\name',
+      );
+      expect(
+        args.filter((arg) => arg === "--approve-for-me"),
+        label,
+      ).toEqual(permissionMode === "auto" ? ["--approve-for-me"] : []);
+      expect(
+        args.filter((arg) => arg === "--yolo"),
+        label,
+      ).toEqual(permissionMode === "yolo" ? ["--yolo"] : []);
+      expect(args, label).toContain("--worktree");
+    }
+  }
 });
 
 it("resumes an explicit UUID in the original CODEX_HOME with an operation binding prompt", async () => {

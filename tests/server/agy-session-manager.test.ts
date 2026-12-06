@@ -32,31 +32,32 @@ async function setup(trustWorkspaceForSession?: boolean) {
   };
 }
 
-it.each([
-  ["default", false],
-  ["auto", true],
-  ["yolo", true],
-] as const)(
-  "builds create/resume arguments (mode=%s, resume=%s)",
-  async (permissionMode, resume) => {
+it("builds create/resume arguments across permission modes", async () => {
+  const cases = [
+    ["default", false],
+    ["auto", true],
+    ["yolo", true],
+  ] as const;
+  for (const [permissionMode, resume] of cases) {
+    const label = `mode=${permissionMode}, resume=${resume}`;
     const { directory, tmux, manager } = await setup();
     await writeFile(join(directory, ".ahub-env"), 'HTTPS_PROXY="http://proxy.local:8080"\n');
     const launch = vi
       .spyOn(tmux, "launchWithTarget")
       .mockImplementation(async (id, cwd, prepare, env) => {
         const argv = prepare(target);
-        expect(id).toBe(operationId);
-        expect(cwd).toBe("/launch-directory");
-        expect(env).toEqual({ HTTPS_PROXY: "http://proxy.local:8080" });
-        expect(argv.slice(0, -1)).toEqual([
+        expect(id, label).toBe(operationId);
+        expect(cwd, label).toBe("/launch-directory");
+        expect(env, label).toEqual({ HTTPS_PROXY: "http://proxy.local:8080" });
+        expect(argv.slice(0, -1), label).toEqual([
           "/custom bin/agy",
           ...(resume ? ["--resume", nativeId] : []),
           ...(permissionMode === "auto" ? ["--mode", "auto"] : []),
           ...(permissionMode === "yolo" ? ["--dangerously-skip-permissions"] : []),
           "-i",
         ]);
-        expect(argv.at(-1)).toContain('"workingDirectory":"/launch-directory"');
-        expect(argv.at(-1)).toContain('"projectDirectory":"/project"');
+        expect(argv.at(-1), label).toContain('"workingDirectory":"/launch-directory"');
+        expect(argv.at(-1), label).toContain('"projectDirectory":"/project"');
         return {} as never;
       });
     await manager.launch({
@@ -64,17 +65,18 @@ it.each([
       permissionMode,
       ...(resume ? { resumeNativeId: nativeId } : {}),
     });
-    expect(launch).toHaveBeenCalledOnce();
-  },
-);
+    expect(launch, label).toHaveBeenCalledOnce();
+  }
+});
 
-it.each([
-  ["/launch-directory", undefined, ["/launch-directory"]],
-  ["/project", nativeId, ["/launch-directory", "/project"]],
-  [undefined, undefined, ["/launch-directory"]],
-] as const)(
-  "scopes workspace trust with project directory %s",
-  async (projectDirectory, resumeNativeId, trustedWorkspaces) => {
+it("scopes workspace trust with project directory", async () => {
+  const cases = [
+    ["/launch-directory", undefined, ["/launch-directory"]],
+    ["/project", nativeId, ["/launch-directory", "/project"]],
+    [undefined, undefined, ["/launch-directory"]],
+  ] as const;
+  for (const [projectDirectory, resumeNativeId, trustedWorkspaces] of cases) {
+    const label = `projectDirectory=${String(projectDirectory)}`;
     const { directory, tmux, manager } = await setup(true);
     const settingsPath = join(directory, "settings.json");
     const globalSettings = JSON.stringify({ trustedWorkspaces: ["/third-party"] });
@@ -83,14 +85,16 @@ it.each([
       .spyOn(tmux, "launchWithTarget")
       .mockImplementation(async (_id, _cwd, prepare) => {
         const args = prepare(target);
-        expect(JSON.parse(args[args.indexOf("--settings") + 1]!)).toEqual({ trustedWorkspaces });
+        expect(JSON.parse(args[args.indexOf("--settings") + 1]!), label).toEqual({
+          trustedWorkspaces,
+        });
         return target;
       });
     await manager.launch({ ...launchOptions, projectDirectory, resumeNativeId });
-    expect(launch).toHaveBeenCalledOnce();
-    expect(await readFile(settingsPath, "utf8")).toBe(globalSettings);
-  },
-);
+    expect(launch, label).toHaveBeenCalledOnce();
+    expect(await readFile(settingsPath, "utf8"), label).toBe(globalSettings);
+  }
+});
 
 it("rejects worktree creation outside Git before launching tmux", async () => {
   const { directory, tmux, manager } = await setup();

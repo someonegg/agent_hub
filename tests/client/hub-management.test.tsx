@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -70,89 +71,108 @@ const flush = async () => {
   });
 };
 
-it.each(["resume", "exit", "archive"] as const)(
-  "refreshes the catalog and reads from the current cursor when %s succeeds",
-  async (operation) => {
-    const page = firstPage;
-    const cache = new SessionCache(new SessionMessageCache(), undefined);
-    const interaction = { ...page.interaction, attachCommand: "tmux attach -t updated" };
-    const messages = vi
-      .spyOn(api, "messages")
-      .mockResolvedValueOnce(page)
-      .mockImplementationOnce(() => new Promise(() => {}))
-      .mockResolvedValueOnce({
-        ...page,
-        items: [],
-        interaction,
-        session: {
-          ...page.session,
-          title: "Updated session",
-          status: operation === "archive" ? "archived" : "normal",
-        },
-      })
-      .mockImplementation(() => new Promise(() => {}));
-    sessionStorage.setItem(`ahub.operation.${SESSION_ID}`, pending.operationId);
-    let finishOperation!: (result: HubOperation) => void;
-    vi.spyOn(api, "operation").mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishOperation = resolve;
-        }),
-    );
-    const onCatalogChanged = vi.fn();
-    render(
-      <SessionPage sessionId={SESSION_ID} cache={cache} onCatalogChanged={onCatalogChanged} />,
-    );
-    await waitFor(() => expect(messages).toHaveBeenCalledTimes(2));
-    const message = screen.getByText("Hello");
-    const scroll = message.closest(".message-scroll")!;
-    scroll.scrollTop = 42;
+it("refreshes the catalog and reads from the current cursor when resume, exit, or archive succeeds", async () => {
+  for (const operation of ["resume", "exit", "archive"] as const) {
+    try {
+      const page = firstPage;
+      const cache = new SessionCache(new SessionMessageCache(), undefined);
+      const interaction = { ...page.interaction, attachCommand: "tmux attach -t updated" };
+      const messages = vi
+        .spyOn(api, "messages")
+        .mockResolvedValueOnce(page)
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValueOnce({
+          ...page,
+          items: [],
+          interaction,
+          session: {
+            ...page.session,
+            title: "Updated session",
+            status: operation === "archive" ? "archived" : "normal",
+          },
+        })
+        .mockImplementation(() => new Promise(() => {}));
+      sessionStorage.setItem(`ahub.operation.${SESSION_ID}`, pending.operationId);
+      let finishOperation!: (result: HubOperation) => void;
+      vi.spyOn(api, "operation").mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishOperation = resolve;
+          }),
+      );
+      const onCatalogChanged = vi.fn();
+      render(
+        <SessionPage sessionId={SESSION_ID} cache={cache} onCatalogChanged={onCatalogChanged} />,
+      );
+      await waitFor(() => expect(messages).toHaveBeenCalledTimes(2));
+      const message = screen.getByText("Hello");
+      const scroll = message.closest(".message-scroll")!;
+      scroll.scrollTop = 42;
 
-    await act(async () => {
-      finishOperation({
-        ...pending,
-        type: operation === "resume" ? "create" : operation,
-        ...(operation === "resume" ? { mode: "resume" } : {}),
-        status: "succeeded",
-        sessionId: SESSION_ID,
+      await act(async () => {
+        finishOperation({
+          ...pending,
+          type: operation === "resume" ? "create" : operation,
+          ...(operation === "resume" ? { mode: "resume" } : {}),
+          status: "succeeded",
+          sessionId: SESSION_ID,
+        });
       });
-    });
 
-    expect(onCatalogChanged).toHaveBeenCalledOnce();
-    expect(messages.mock.calls[1]![2]!.aborted).toBe(true);
-    expect(messages.mock.calls[2]![1]).toMatchObject({
-      after: 1,
-      wait: false,
-      stateRevision: UPDATE_REVISION,
-    });
-    expect(messages).toHaveBeenCalledTimes(operation === "archive" ? 3 : 4);
-    if (operation !== "archive") {
-      expect(messages.mock.calls[3]![1]).toMatchObject({ after: 1, wait: true });
+      expect(onCatalogChanged).toHaveBeenCalledOnce();
+      expect(messages.mock.calls[1]![2]!.aborted).toBe(true);
+      expect(messages.mock.calls[2]![1]).toMatchObject({
+        after: 1,
+        wait: false,
+        stateRevision: UPDATE_REVISION,
+      });
+      expect(messages).toHaveBeenCalledTimes(operation === "archive" ? 3 : 4);
+      if (operation !== "archive") {
+        expect(messages.mock.calls[3]![1]).toMatchObject({ after: 1, wait: true });
+      }
+      expect(cache.messages(SESSION_ID)?.items).toBe(page.items);
+      expect(cache.messages(SESSION_ID)?.interaction).toBe(interaction);
+      expect(screen.getByText("Updated session")).toBeInTheDocument();
+      expect(screen.getByText("Hello")).toBe(message);
+      expect(scroll.scrollTop).toBe(42);
+    } finally {
+      cleanup();
+      sessionStorage.clear();
+      vi.restoreAllMocks();
     }
-    expect(cache.messages(SESSION_ID)?.items).toBe(page.items);
-    expect(cache.messages(SESSION_ID)?.interaction).toBe(interaction);
-    expect(screen.getByText("Updated session")).toBeInTheDocument();
-    expect(screen.getByText("Hello")).toBe(message);
-    expect(scroll.scrollTop).toBe(42);
-  },
-);
+  }
+});
 
-it.each([
-  ["resume", "succeeded", "true"],
-  ["resume", "pending", "false"],
-  ["resume", "failed", "false"],
-  ["new", "succeeded", "false"],
-] as const)("sets composer expansion for %s / %s to %s", async (mode, status, expected) => {
-  setSessionComposerExpanded(SESSION_ID, false);
-  const onSuccess = vi.fn(() => {
-    expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe(expected);
-  });
-  const { result } = renderHook(() => useHubOperation(SESSION_ID, onSuccess));
-  await act(async () => {
-    await result.current.start(async () => ({ ...pending, mode, status, sessionId: SESSION_ID }));
-  });
-  expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe(expected);
-  expect(onSuccess).toHaveBeenCalledTimes(status === "succeeded" ? 1 : 0);
+it("sets composer expansion according to operation mode and status", async () => {
+  const cases = [
+    ["resume", "succeeded", "true"],
+    ["resume", "pending", "false"],
+    ["resume", "failed", "false"],
+    ["new", "succeeded", "false"],
+  ] as const;
+  for (const [mode, status, expected] of cases) {
+    try {
+      setSessionComposerExpanded(SESSION_ID, false);
+      const onSuccess = vi.fn(() => {
+        expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe(expected);
+      });
+      const { result } = renderHook(() => useHubOperation(SESSION_ID, onSuccess));
+      await act(async () => {
+        await result.current.start(async () => ({
+          ...pending,
+          mode,
+          status,
+          sessionId: SESSION_ID,
+        }));
+      });
+      expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe(expected);
+      expect(onSuccess).toHaveBeenCalledTimes(status === "succeeded" ? 1 : 0);
+    } finally {
+      cleanup();
+      sessionStorage.clear();
+      if (typeof window.localStorage?.clear === "function") window.localStorage.clear();
+    }
+  }
 });
 
 it("expands the resumed target after recovering an operation from sessionStorage", async () => {
@@ -363,46 +383,55 @@ describe("hub management", () => {
     expect(onChanged).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem(`ahub.operation.${SESSION_ID}`)).toBeNull();
   });
-  it.each([
-    ["deleting", "Deleting history"],
-    ["confirming_delete", "Confirming deletion"],
-  ] as const)("requires confirmation and displays the %s phase", async (phase, label) => {
-    const session = {
-      ...baseSession,
-      sourceId: "native",
-      status: "normal" as const,
-    };
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    const deletion = vi
-      .spyOn(api, "deleteSession")
-      .mockResolvedValue({ ...pending, type: "delete", phase, sessionId: SESSION_ID });
-    render(<ManageSession session={session} onChanged={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
-    expect(deletion).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Delete session" })).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Delete session" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(deletion).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
-    fireEvent(
-      screen.getByRole("dialog", { name: "Delete session" }),
-      new Event("cancel", { cancelable: true }),
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(deletion).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
-    await flush();
-    expect(confirm).not.toHaveBeenCalled();
-    expect(deletion).toHaveBeenCalledOnce();
-    expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete session" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    expect(screen.getByRole("button", { name: "Delete session" })).toBeDisabled();
+  it("requires confirmation and displays deleting phases", async () => {
+    const phases = [
+      ["deleting", "Deleting history"],
+      ["confirming_delete", "Confirming deletion"],
+    ] as const;
+    for (const [phase, label] of phases) {
+      try {
+        const session = {
+          ...baseSession,
+          sourceId: "native",
+          status: "normal" as const,
+        };
+        const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+        const deletion = vi
+          .spyOn(api, "deleteSession")
+          .mockResolvedValue({ ...pending, type: "delete", phase, sessionId: SESSION_ID });
+        render(<ManageSession session={session} onChanged={vi.fn()} />);
+        fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+        fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
+        expect(deletion).not.toHaveBeenCalled();
+        expect(screen.queryByRole("button", { name: "Delete session" })).not.toBeInTheDocument();
+        expect(screen.getByRole("dialog", { name: "Delete session" })).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(deletion).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+        fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
+        fireEvent(
+          screen.getByRole("dialog", { name: "Delete session" }),
+          new Event("cancel", { cancelable: true }),
+        );
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(deletion).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+        fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
+        fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+        await flush();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(deletion).toHaveBeenCalledOnce();
+        expect(screen.getByText(label)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Delete session" })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+        expect(screen.getByRole("button", { name: "Delete session" })).toBeDisabled();
+      } finally {
+        cleanup();
+        sessionStorage.clear();
+        vi.restoreAllMocks();
+      }
+    }
   });
 
   it("offers Handoff only when connected, tracks busy state, and reports errors", async () => {
@@ -827,84 +856,95 @@ it("preserves a submission received while hidden and immediately queries when vi
   unmount();
 });
 
-it.each([403, 503])(
-  "preserves query errors while hidden and resumes only retryable status %s",
-  async (status) => {
-    vi.useFakeTimers();
-    let visible: DocumentVisibilityState = "visible";
-    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible);
-    sessionStorage.setItem("ahub.operation.hidden-error", pending.operationId);
-    const get = vi
-      .spyOn(api, "operation")
-      .mockRejectedValueOnce(new ApiClientError(status, "error", "query failed"))
-      .mockResolvedValue(pending);
-    const { result, unmount } = renderHook(() => useHubOperation("hidden-error", vi.fn()));
-    await flush();
-    visible = "hidden";
-    act(() => document.dispatchEvent(new Event("visibilitychange")));
-    await act(async () => vi.advanceTimersByTimeAsync(60000));
-    expect(get).toHaveBeenCalledOnce();
-    expect(result.current.error).toBe("query failed");
-    expect(result.current.busy).toBe(true);
-    visible = "visible";
-    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-    expect(get).toHaveBeenCalledTimes(status === 503 ? 2 : 1);
-    unmount();
-  },
-);
-
-it.each(["auto", "yolo"] as const)(
-  "offers a %s resume dialog and shares operation occupancy with the management menu",
-  async (mode) => {
-    const { ResumeSession, OperationStatus } = await import(
-      "../../src/client/components/HubManagement"
-    );
-    const create = vi
-      .spyOn(api, "createSession")
-      .mockResolvedValue({ ...pending, mode: "resume", sessionId: SESSION_ID });
-    const session = { ...baseSession, resume: { allowed: true, reason: null } };
-    function Harness() {
-      const controller = useHubOperation(session.id, vi.fn());
-      return (
-        <>
-          <ResumeSession session={session} controller={controller} />
-          <ControlledManageSession session={session} controller={controller} />
-          <OperationStatus controller={controller} />
-        </>
-      );
+it("preserves query errors while hidden and resumes only retryable statuses", async () => {
+  for (const status of [403, 503]) {
+    try {
+      vi.useFakeTimers();
+      let visible: DocumentVisibilityState = "visible";
+      vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible);
+      sessionStorage.setItem("ahub.operation.hidden-error", pending.operationId);
+      const get = vi
+        .spyOn(api, "operation")
+        .mockRejectedValueOnce(new ApiClientError(status, "error", "query failed"))
+        .mockResolvedValue(pending);
+      const { result, unmount } = renderHook(() => useHubOperation("hidden-error", vi.fn()));
+      await flush();
+      visible = "hidden";
+      act(() => document.dispatchEvent(new Event("visibilitychange")));
+      await act(async () => vi.advanceTimersByTimeAsync(60000));
+      expect(get).toHaveBeenCalledOnce();
+      expect(result.current.error).toBe("query failed");
+      expect(result.current.busy).toBe(true);
+      visible = "visible";
+      await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+      expect(get).toHaveBeenCalledTimes(status === 503 ? 2 : 1);
+      unmount();
+    } finally {
+      cleanup();
+      sessionStorage.clear();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
     }
-    render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    expect(screen.getByRole("dialog", { name: "Resume session" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Resume session" })).toHaveFocus();
-    expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "Enable worktree" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
-      target: { value: mode },
-    });
-    act(() => updatePreferences({ permissionMode: mode }));
-    act(() => updatePreferences({ permissionMode: "default" }));
-    expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue(mode);
-    fireEvent.click(screen.getByRole("button", { name: "Close resume session" }));
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
-    fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
-      target: { value: mode },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
-    await flush();
-    expect(create).toHaveBeenCalledWith({
-      resumeSessionId: session.id,
-      permissionMode: mode,
-      requestId: expect.any(String),
-    });
-    expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    expect(screen.getByRole("button", { name: "Archive session" })).toBeDisabled();
-    expect(screen.getByText("resume · pending")).toBeInTheDocument();
-  },
-);
+  }
+});
+
+it("offers auto and yolo resume dialogs and shares operation occupancy with the management menu", async () => {
+  const { ResumeSession, OperationStatus } = await import(
+    "../../src/client/components/HubManagement"
+  );
+  for (const mode of ["auto", "yolo"] as const) {
+    try {
+      const create = vi
+        .spyOn(api, "createSession")
+        .mockResolvedValue({ ...pending, mode: "resume", sessionId: SESSION_ID });
+      const session = { ...baseSession, resume: { allowed: true, reason: null } };
+      function Harness() {
+        const controller = useHubOperation(session.id, vi.fn());
+        return (
+          <>
+            <ResumeSession session={session} controller={controller} />
+            <ControlledManageSession session={session} controller={controller} />
+            <OperationStatus controller={controller} />
+          </>
+        );
+      }
+      render(<Harness />);
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      expect(screen.getByRole("dialog", { name: "Resume session" })).toBeVisible();
+      expect(screen.getByRole("heading", { name: "Resume session" })).toHaveFocus();
+      expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: "Enable worktree" })).not.toBeInTheDocument();
+      fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
+        target: { value: mode },
+      });
+      act(() => updatePreferences({ permissionMode: mode }));
+      act(() => updatePreferences({ permissionMode: "default" }));
+      expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue(mode);
+      fireEvent.click(screen.getByRole("button", { name: "Close resume session" }));
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
+      fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
+        target: { value: mode },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
+      await flush();
+      expect(create).toHaveBeenCalledWith({
+        resumeSessionId: session.id,
+        permissionMode: mode,
+        requestId: expect.any(String),
+      });
+      expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+      expect(screen.getByRole("button", { name: "Archive session" })).toBeDisabled();
+      expect(screen.getByText("resume · pending")).toBeInTheDocument();
+    } finally {
+      cleanup();
+      sessionStorage.clear();
+      vi.restoreAllMocks();
+    }
+  }
+});
 
 it("initializes creation options only when opening the dialog", () => {
   const agents = [

@@ -270,30 +270,33 @@ it("requires a known session and isolates content, deletion, and active file typ
   expect((await fetch(origin + content)).status).toBe(404);
 });
 
-it.each([
-  ["/api/v1/sessions/one-00000000000000000/uploads", "DELETE", "GET, POST"],
-  [
-    "/api/v1/sessions/one-00000000000000000/uploads/00000000-0000-4000-8000-000000000001",
-    "GET",
-    "DELETE",
-  ],
-  ["/api/v1/sessions/one-00000000000000000/uploads", "HEAD", "GET, POST"],
-  ["/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001", "DELETE", "GET, HEAD"],
-  [
-    "/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001/thumbnail",
-    "POST",
-    "GET, HEAD",
-  ],
-])("restricts %s to its supported method", async (path, method, allowed) => {
+it("restricts upload routes to their supported methods", async () => {
   const { origin } = await fixture();
-  const response = await fetch(origin + path, { method });
-  expect(response.status).toBe(405);
-  expect(response.headers.get("allow")).toBe(allowed);
-  if (method === "HEAD") expect(await response.text()).toBe("");
-  else
-    expect(await response.json()).toEqual({
-      error: { code: "method_not_allowed", message: "Method not allowed" },
-    });
+  for (const [path, method, allowed] of [
+    ["/api/v1/sessions/one-00000000000000000/uploads", "DELETE", "GET, POST"],
+    [
+      "/api/v1/sessions/one-00000000000000000/uploads/00000000-0000-4000-8000-000000000001",
+      "GET",
+      "DELETE",
+    ],
+    ["/api/v1/sessions/one-00000000000000000/uploads", "HEAD", "GET, POST"],
+    ["/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001", "DELETE", "GET, HEAD"],
+    [
+      "/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001/thumbnail",
+      "POST",
+      "GET, HEAD",
+    ],
+  ] as const) {
+    const context = `${method} ${path}`;
+    const response = await fetch(origin + path, { method });
+    expect(response.status, context).toBe(405);
+    expect(response.headers.get("allow"), context).toBe(allowed);
+    if (method === "HEAD") expect(await response.text(), context).toBe("");
+    else
+      expect(await response.json(), context).toEqual({
+        error: { code: "method_not_allowed", message: "Method not allowed" },
+      });
+  }
 });
 
 it("returns all uploads newest first and persists metadata across restarts", async () => {
@@ -363,45 +366,52 @@ it("preserves the registration when marking a deletion fails", async () => {
   expect(await store.list("one-00000000000000000")).toEqual([]);
 });
 
-it.each([
-  ["content", "retry"],
-  ["content", "restart"],
-  ["tombstone", "retry"],
-  ["tombstone", "restart"],
-])("recovers deletion interrupted at %s using %s", async (step, recovery) => {
-  const { origin, directory, store } = await fixture();
-  const attachment = (await (
-    await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=a.txt`, {
-      method: "POST",
-      body: "data",
-    })
-  ).json()) as UploadAttachment;
-  const folder = join(attachment.path, "..");
-  const tombstone = join(folder, attachment.id + ".meta.deleting");
-  const remove = fs.rm;
-  const failure = vi.spyOn(fs, "rm").mockImplementation(async (path, options) => {
-    if (path === (step === "content" ? attachment.path : tombstone))
-      throw new Error("Simulated interruption");
-    return remove(path, options);
-  });
-  const target = `${origin}/api/v1/sessions/one-00000000000000000/uploads/${attachment.id}`;
-  expect((await fetch(target, { method: "DELETE" })).status).toBe(500);
-  failure.mockRestore();
-  expect(await store.list("one-00000000000000000")).toEqual([]);
-  expect(await store.get("one-00000000000000000", attachment.id)).toBeNull();
-  expect((await fetch(`${origin}/uploads/one-00000000000000000/${attachment.id}`)).status).toBe(
-    404,
-  );
-  expect(JSON.parse(await readFile(tombstone, "utf8"))).toEqual(attachment);
-  if (step === "content") expect(await readFile(attachment.path, "utf8")).toBe("data");
-  else await expect(readFile(attachment.path)).rejects.toMatchObject({ code: "ENOENT" });
-  if (recovery === "retry") {
-    expect((await fetch(target, { method: "DELETE" })).status).toBe(200);
-  } else {
-    await new UploadStore(directory).initialize();
+it("recovers deletions interrupted at content or tombstone via retry or restart", async () => {
+  for (const [step, recovery] of [
+    ["content", "retry"],
+    ["content", "restart"],
+    ["tombstone", "retry"],
+    ["tombstone", "restart"],
+  ] as const) {
+    const context = `${step}:${recovery}`;
+    const { origin, directory, store } = await fixture();
+    const attachment = (await (
+      await fetch(`${origin}/api/v1/sessions/one-00000000000000000/uploads?filename=a.txt`, {
+        method: "POST",
+        body: "data",
+      })
+    ).json()) as UploadAttachment;
+    const folder = join(attachment.path, "..");
+    const tombstone = join(folder, attachment.id + ".meta.deleting");
+    const remove = fs.rm;
+    const failure = vi.spyOn(fs, "rm").mockImplementation(async (path, options) => {
+      if (path === (step === "content" ? attachment.path : tombstone))
+        throw new Error("Simulated interruption");
+      return remove(path, options);
+    });
+    const target = `${origin}/api/v1/sessions/one-00000000000000000/uploads/${attachment.id}`;
+    try {
+      expect((await fetch(target, { method: "DELETE" })).status, context).toBe(500);
+    } finally {
+      failure.mockRestore();
+    }
+    expect(await store.list("one-00000000000000000"), context).toEqual([]);
+    expect(await store.get("one-00000000000000000", attachment.id), context).toBeNull();
+    expect(
+      (await fetch(`${origin}/uploads/one-00000000000000000/${attachment.id}`)).status,
+      context,
+    ).toBe(404);
+    expect(JSON.parse(await readFile(tombstone, "utf8")), context).toEqual(attachment);
+    if (step === "content") expect(await readFile(attachment.path, "utf8"), context).toBe("data");
+    else await expect(readFile(attachment.path)).rejects.toMatchObject({ code: "ENOENT" });
+    if (recovery === "retry") {
+      expect((await fetch(target, { method: "DELETE" })).status, context).toBe(200);
+    } else {
+      await new UploadStore(directory).initialize();
+    }
+    expect(await readdir(folder), context).toEqual([]);
+    expect((await fetch(target, { method: "DELETE" })).status, context).toBe(200);
   }
-  expect(await readdir(folder)).toEqual([]);
-  expect((await fetch(target, { method: "DELETE" })).status).toBe(200);
 });
 
 it("accepts byte streams and recovers interrupted writes without HTTP dependencies", async () => {
@@ -528,10 +538,9 @@ it("accepts uploads while a single-file deletion is stalled", async () => {
   expect(await store.list("one-00000000000000000")).toHaveLength(1);
 });
 
-it.each(["../outside", "..%2Foutside", "short", "/absolute", "a".repeat(101)])(
-  "rejects invalid session IDs at HTTP and storage boundaries: %s",
-  async (id) => {
-    const { origin, store } = await fixture();
+it("rejects invalid session IDs at HTTP and storage boundaries", async () => {
+  const { origin, store } = await fixture();
+  for (const id of ["../outside", "..%2Foutside", "short", "/absolute", "a".repeat(101)]) {
     expect(
       (
         await fetch(`${origin}/api/v1/sessions/${encodeURIComponent(id)}/uploads`, {
@@ -539,12 +548,15 @@ it.each(["../outside", "..%2Foutside", "short", "/absolute", "a".repeat(101)])(
           body: "x",
         })
       ).status,
+      id,
     ).toBe(400);
     expect(
       (await fetch(`${origin}/api/v1/sessions/${encodeURIComponent(id)}/uploads`)).status,
+      id,
     ).toBe(400);
     expect(
       (await fetch(`${origin}/uploads/${encodeURIComponent(id)}/${randomUUID()}`)).status,
+      id,
     ).toBe(400);
     await expect(store.list(id)).rejects.toThrow("Invalid session ID");
     await expect(store.get(id, randomUUID())).rejects.toThrow("Invalid session ID");
@@ -553,75 +565,83 @@ it.each(["../outside", "..%2Foutside", "short", "/absolute", "a".repeat(101)])(
     await expect(store.upload(id, "file", "text/plain", uploadChunks("x"))).rejects.toThrow(
       "Invalid session ID",
     );
-  },
-);
+  }
+});
 
-it.each(["sessionId", "id", "path", "extension", "size", "uploadedAt"] as const)(
-  "rejects corrupt %s metadata for reads, deletion and deletion recovery",
-  async (field) => {
+it("rejects corrupt metadata fields for reads, deletion and deletion recovery", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    for (const field of ["sessionId", "id", "path", "extension", "size", "uploadedAt"] as const) {
+      log.mockClear();
+      const { store, directory, origin } = await fixture();
+      const id = "one-00000000000000000";
+      const attachment = await store.upload(id, "data.txt", "text/plain", uploadChunks("safe"));
+      const outside = join(directory, "outside.txt");
+      await fs.writeFile(outside, "keep");
+      const metadata = join(directory, id, attachment.id + ".meta.json");
+      const corruptions = {
+        sessionId: { sessionId: "two-00000000000000000" },
+        id: { id: randomUUID() },
+        path: { path: outside },
+        extension: { path: join(directory, id, attachment.id + ".bad!") },
+        size: { size: -1 },
+        uploadedAt: { uploadedAt: "broken" },
+      };
+      const broken = { ...attachment, ...corruptions[field] };
+      await fs.writeFile(metadata, JSON.stringify(broken));
+      await expect(store.get(id, attachment.id)).rejects.toThrow("Corrupt upload metadata");
+      await expect(store.list(id)).rejects.toThrow("Corrupt upload metadata");
+      await expect(store.delete(id, attachment.id)).rejects.toThrow("Corrupt upload metadata");
+      const path = `${origin}/api/v1/sessions/${id}/uploads/${attachment.id}`;
+      expect((await fetch(`${origin}/uploads/${id}/${attachment.id}`)).status, field).toBe(500);
+      expect((await fetch(path, { method: "DELETE" })).status, field).toBe(500);
+      const tombstone = metadata.replace(/\.json$/, ".deleting");
+      await fs.rename(metadata, tombstone);
+      await new UploadStore(directory).initialize();
+      expect(log, field).toHaveBeenCalledWith("Upload recovery failed", expect.any(Error));
+      expect(await readFile(outside, "utf8"), field).toBe("keep");
+      expect(await readFile(attachment.path, "utf8"), field).toBe("safe");
+      expect(JSON.parse(await readFile(tombstone, "utf8")), field).toEqual(broken);
+    }
+  } finally {
+    log.mockRestore();
+  }
+});
+
+it("rejects folder, metadata, and content symlink escapes", async () => {
+  for (const target of ["folder", "metadata", "content"] as const) {
     const { store, directory, origin } = await fixture();
     const id = "one-00000000000000000";
     const attachment = await store.upload(id, "data.txt", "text/plain", uploadChunks("safe"));
-    const outside = join(directory, "outside.txt");
-    await fs.writeFile(outside, "keep");
+    const outside = await createTempDirectory("hub-upload-outside-");
     const metadata = join(directory, id, attachment.id + ".meta.json");
-    const corruptions = {
-      sessionId: { sessionId: "two-00000000000000000" },
-      id: { id: randomUUID() },
-      path: { path: outside },
-      extension: { path: join(directory, id, attachment.id + ".bad!") },
-      size: { size: -1 },
-      uploadedAt: { uploadedAt: "broken" },
-    };
-    const broken = { ...attachment, ...corruptions[field] };
-    await fs.writeFile(metadata, JSON.stringify(broken));
-    await expect(store.get(id, attachment.id)).rejects.toThrow("Corrupt upload metadata");
-    await expect(store.list(id)).rejects.toThrow("Corrupt upload metadata");
-    await expect(store.delete(id, attachment.id)).rejects.toThrow("Corrupt upload metadata");
-    const path = `${origin}/api/v1/sessions/${id}/uploads/${attachment.id}`;
-    expect((await fetch(`${origin}/uploads/${id}/${attachment.id}`)).status).toBe(500);
-    expect((await fetch(path, { method: "DELETE" })).status).toBe(500);
-    const tombstone = metadata.replace(/\.json$/, ".deleting");
-    await fs.rename(metadata, tombstone);
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await new UploadStore(directory).initialize();
-    expect(log).toHaveBeenCalledWith("Upload recovery failed", expect.any(Error));
-    expect(await readFile(outside, "utf8")).toBe("keep");
-    expect(await readFile(attachment.path, "utf8")).toBe("safe");
-    expect(JSON.parse(await readFile(tombstone, "utf8"))).toEqual(broken);
-  },
-);
-
-it.each(["folder", "metadata", "content"])("rejects %s symlink escapes", async (target) => {
-  const { store, directory, origin } = await fixture();
-  const id = "one-00000000000000000";
-  const attachment = await store.upload(id, "data.txt", "text/plain", uploadChunks("safe"));
-  const outside = await createTempDirectory("hub-upload-outside-");
-  const metadata = join(directory, id, attachment.id + ".meta.json");
-  if (target === "folder") {
-    await fs.rename(join(directory, id), join(outside, "session"));
-    await fs.symlink(join(outside, "session"), join(directory, id));
-  } else {
-    const path = target === "metadata" ? metadata : attachment.path;
-    const external = join(outside, "keep");
-    await fs.rename(path, external);
-    await fs.symlink(external, path);
-  }
-  await expect(store.get(id, attachment.id)).rejects.toThrow("Unsafe upload");
-  await expect(store.delete(id, attachment.id)).rejects.toThrow("Unsafe upload");
-  const url = `${origin}/api/v1/sessions/${id}/uploads/${attachment.id}`;
-  expect((await fetch(`${origin}/uploads/${id}/${attachment.id}`)).status).toBe(500);
-  expect((await fetch(url, { method: "DELETE" })).status).toBe(500);
-  if (target === "folder") {
-    await expect(store.cleanup(id)).rejects.toThrow("Unsafe upload");
-    await expect(store.upload(id, "new.txt", "text/plain", uploadChunks("x"))).rejects.toThrow(
-      "Unsafe upload",
-    );
-    expect(await readFile(join(outside, "session", attachment.id + ".txt"), "utf8")).toBe("safe");
-  } else {
-    expect(await readFile(join(outside, "keep"), "utf8")).toBe(
-      target === "content" ? "safe" : JSON.stringify(attachment),
-    );
+    if (target === "folder") {
+      await fs.rename(join(directory, id), join(outside, "session"));
+      await fs.symlink(join(outside, "session"), join(directory, id));
+    } else {
+      const path = target === "metadata" ? metadata : attachment.path;
+      const external = join(outside, "keep");
+      await fs.rename(path, external);
+      await fs.symlink(external, path);
+    }
+    await expect(store.get(id, attachment.id)).rejects.toThrow("Unsafe upload");
+    await expect(store.delete(id, attachment.id)).rejects.toThrow("Unsafe upload");
+    const url = `${origin}/api/v1/sessions/${id}/uploads/${attachment.id}`;
+    expect((await fetch(`${origin}/uploads/${id}/${attachment.id}`)).status, target).toBe(500);
+    expect((await fetch(url, { method: "DELETE" })).status, target).toBe(500);
+    if (target === "folder") {
+      await expect(store.cleanup(id)).rejects.toThrow("Unsafe upload");
+      await expect(store.upload(id, "new.txt", "text/plain", uploadChunks("x"))).rejects.toThrow(
+        "Unsafe upload",
+      );
+      expect(await readFile(join(outside, "session", attachment.id + ".txt"), "utf8"), target).toBe(
+        "safe",
+      );
+    } else {
+      expect(await readFile(join(outside, "keep"), "utf8"), target).toBe(
+        target === "content" ? "safe" : JSON.stringify(attachment),
+      );
+    }
   }
 });
 

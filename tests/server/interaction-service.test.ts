@@ -275,13 +275,13 @@ it("freshly resolves management targets and rejects input while busy", async () 
   expect(tmux.sendMessage).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ["disconnected", "interaction_not_connected"],
-  ["timeout", "operation_result_unknown"],
-  ["command_failed", "interaction_failed"],
-] as const)(
-  "translates handoffPaneBinding transport failure %s without retry",
-  async (transportCode, code) => {
+it("translates handoffPaneBinding transport failures without retry", async () => {
+  for (const [transportCode, code] of [
+    ["disconnected", "interaction_not_connected"],
+    ["timeout", "operation_result_unknown"],
+    ["command_failed", "interaction_failed"],
+  ] as const) {
+    bindings = new PaneBindingManager();
     const tmux = createTransport({
       connect: vi.fn().mockResolvedValue(BINDING),
       sendMessage: vi
@@ -289,10 +289,14 @@ it.each([
         .mockRejectedValue(new InteractionTransportError(transportCode, "failed")),
     });
     const service = new TestSessionInteractionService(repository(boundSession()), true, tmux);
-    await expect(service.handoffPaneBinding("session")).rejects.toMatchObject({ code });
-    expect(tmux.sendMessage).toHaveBeenCalledOnce();
-  },
-);
+    try {
+      await expect(service.handoffPaneBinding("session")).rejects.toMatchObject({ code });
+      expect(tmux.sendMessage).toHaveBeenCalledOnce();
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("rejects handoffPaneBinding for missing sessions and while management is busy", async () => {
   const tmux = createTransport();
@@ -306,9 +310,16 @@ it("rejects handoffPaneBinding for missing sessions and while management is busy
   expect(tmux.sendMessage).not.toHaveBeenCalled();
 });
 
-it.each(["message", "keys", "preview", "handoffPaneBinding", "exit", "kill"] as const)(
-  "rechecks ownership immediately before queued %s executes",
-  async (action) => {
+it("rechecks ownership immediately before queued actions execute", async () => {
+  for (const action of [
+    "message",
+    "keys",
+    "preview",
+    "handoffPaneBinding",
+    "exit",
+    "kill",
+  ] as const) {
+    bindings = new PaneBindingManager();
     const reader = repository(boundSession());
     const target = BINDING;
     let execute!: () => void;
@@ -334,45 +345,51 @@ it.each(["message", "keys", "preview", "handoffPaneBinding", "exit", "kill"] as 
       ),
     });
     const service = new TestSessionInteractionService(reader, true, tmux);
-    const operation =
-      action === "message"
-        ? service.sendMessage("session", "hello")
-        : action === "keys"
-          ? service.sendKeys("session", ["enter"])
-          : action === "preview"
-            ? new Promise<void>((resolve, reject) => {
-                void service
-                  .subscribePreview(
-                    "session",
-                    () => resolve(),
-                    reject,
-                    new AbortController().signal,
-                  )
-                  .catch(reject);
-              })
-            : action === "handoffPaneBinding"
-              ? service.handoffPaneBinding("session")
-              : action === "kill"
-                ? service.killTarget(target, "session", () => {})
-                : service.sendExitKeys(
-                    target,
-                    "session",
-                    [{ keys: ["C-c"], delayMs: 0 }],
-                    () => {},
-                  );
-    const rejected = expect(operation).rejects.toMatchObject({ code: "interaction_not_connected" });
-    await vi.waitFor(() => expect(execute).toBeTypeOf("function"));
-    bindings.submit({
-      sessionId: "replacement",
-      time: 1,
-      ordinal: 1,
-      position: 0,
-      attempt: { valid: true, ordinal: 1, ...target },
-    });
-    execute();
-    await rejected;
-  },
-);
+    try {
+      const operation =
+        action === "message"
+          ? service.sendMessage("session", "hello")
+          : action === "keys"
+            ? service.sendKeys("session", ["enter"])
+            : action === "preview"
+              ? new Promise<void>((resolve, reject) => {
+                  void service
+                    .subscribePreview(
+                      "session",
+                      () => resolve(),
+                      reject,
+                      new AbortController().signal,
+                    )
+                    .catch(reject);
+                })
+              : action === "handoffPaneBinding"
+                ? service.handoffPaneBinding("session")
+                : action === "kill"
+                  ? service.killTarget(target, "session", () => {})
+                  : service.sendExitKeys(
+                      target,
+                      "session",
+                      [{ keys: ["C-c"], delayMs: 0 }],
+                      () => {},
+                    );
+      const rejected = expect(operation).rejects.toMatchObject({
+        code: "interaction_not_connected",
+      });
+      await vi.waitFor(() => expect(execute).toBeTypeOf("function"));
+      bindings.submit({
+        sessionId: "replacement",
+        time: 1,
+        ordinal: 1,
+        position: 0,
+        attempt: { valid: true, ordinal: 1, ...target },
+      });
+      execute();
+      await rejected;
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("rechecks management target ownership after validation", async () => {
   const reader = repository(boundSession());
@@ -394,9 +411,9 @@ it("rechecks management target ownership after validation", async () => {
   ).toBeNull();
 });
 
-it.each([false, true])(
-  "does not retry status validation when the binding changes (failure=%s)",
-  async (failure) => {
+it("does not retry status validation when the binding changes", async () => {
+  for (const failure of [false, true]) {
+    bindings = new PaneBindingManager();
     const reader = repository(boundSession());
     const tmux = createTransport({
       connect: vi.fn(async () => {
@@ -419,12 +436,19 @@ it.each([false, true])(
         };
       }),
     });
-    expect(
-      await new TestSessionInteractionService(reader, true, tmux).describe("session"),
-    ).toMatchObject({ state: "unknown", tmux: null, attachCommand: null });
-    expect(tmux.connect).toHaveBeenCalledOnce();
-  },
-);
+    const service = new TestSessionInteractionService(reader, true, tmux);
+    try {
+      expect(await service.describe("session")).toMatchObject({
+        state: "unknown",
+        tmux: null,
+        attachCommand: null,
+      });
+      expect(tmux.connect).toHaveBeenCalledOnce();
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("does not recurse when a replacement changes during lookup", async () => {
   const reader = repository(boundSession());
@@ -455,9 +479,15 @@ it("does not recurse when a replacement changes during lookup", async () => {
   expect(tmux.connect).toHaveBeenCalledOnce();
 });
 
-it.each(["present", "missing", "error", "replacement missing", "binding changed"])(
-  "validates superseded pane: %s",
-  async (scenario) => {
+it("validates superseded panes across transport and binding states", async () => {
+  for (const scenario of [
+    "present",
+    "missing",
+    "error",
+    "replacement missing",
+    "binding changed",
+  ] as const) {
+    bindings = new PaneBindingManager();
     const reader = repository(boundSession());
     const target = BINDING;
     bindings.submit({
@@ -487,23 +517,27 @@ it.each(["present", "missing", "error", "replacement missing", "binding changed"
       }),
     });
     const service = new TestSessionInteractionService(reader, true, tmux);
-    expect(await service.describe("session")).toMatchObject({
-      state:
-        scenario === "missing"
-          ? "disconnected"
-          : scenario === "error" || scenario === "binding changed"
-            ? "unknown"
-            : "superseded",
-      tmux: null,
-      supersededBySessionId: scenario === "present" ? "replacement" : null,
-    });
-    expect(tmux.connect).toHaveBeenCalledOnce();
-    if (scenario !== "binding changed")
-      await expect(service.sendKeys("session", ["enter"])).rejects.toMatchObject({
-        code: "interaction_not_connected",
+    try {
+      expect(await service.describe("session")).toMatchObject({
+        state:
+          scenario === "missing"
+            ? "disconnected"
+            : scenario === "error" || scenario === "binding changed"
+              ? "unknown"
+              : "superseded",
+        tmux: null,
+        supersededBySessionId: scenario === "present" ? "replacement" : null,
       });
-  },
-);
+      expect(tmux.connect).toHaveBeenCalledOnce();
+      if (scenario !== "binding changed")
+        await expect(service.sendKeys("session", ["enter"])).rejects.toMatchObject({
+          code: "interaction_not_connected",
+        });
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("rejects an exit observation when ownership changes while querying pane liveness", async () => {
   const reader = repository(boundSession());
@@ -531,28 +565,28 @@ it("rejects an exit observation when ownership changes while querying pane liven
   await rejected;
 });
 
-it.each([
-  {
-    change: "takeover",
-    sessionId: "other",
-    sessionName: SESSION_NAME,
-    valid: true,
-  },
-  {
-    change: "different pane",
-    sessionId: "session",
-    sessionName: "ahub-00000000-0000-0000-0000-000000000008",
-    valid: true,
-  },
-  {
-    change: "invalid",
-    sessionId: "session",
-    sessionName: SESSION_NAME,
-    valid: false,
-  },
-])(
-  "keeps duplicate bindings streaming and permanently closes the old preview on $change",
-  async ({ change, ...target }) => {
+it("keeps duplicate bindings streaming and permanently closes the old preview on binding changes", async () => {
+  for (const { change, ...target } of [
+    {
+      change: "takeover",
+      sessionId: "other",
+      sessionName: SESSION_NAME,
+      valid: true,
+    },
+    {
+      change: "different pane",
+      sessionId: "session",
+      sessionName: "ahub-00000000-0000-0000-0000-000000000008",
+      valid: true,
+    },
+    {
+      change: "invalid",
+      sessionId: "session",
+      sessionName: SESSION_NAME,
+      valid: false,
+    },
+  ] as const) {
+    bindings = new PaneBindingManager();
     vi.useFakeTimers();
     const snapshot = boundSession();
     const binding = BINDING;
@@ -574,63 +608,68 @@ it.each([
       listener: listen,
     });
     services.push(service);
-    const frame = vi.fn();
-    const fail = vi.fn();
-    await service.subscribePreview("session", frame, fail, new AbortController().signal);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(frame).toHaveBeenCalledOnce();
-    const submit = (
-      time: number,
-      { sessionId = "session", sessionName = SESSION_NAME, valid = true } = {},
-    ) =>
-      bindings.submit({
-        sessionId,
-        time,
-        ordinal: time,
-        position: 0,
-        attempt: valid
-          ? {
-              valid: true,
-              ordinal: time,
-              ...binding,
-              sessionName,
-              projectDirectory: "/new-project",
-            }
-          : { valid: false, ordinal: time },
-      });
-    submit(1);
-    submit(2);
-    const secondFrame = vi.fn();
-    await service.subscribePreview("session", secondFrame, fail, new AbortController().signal);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(secondFrame).toHaveBeenCalledOnce();
-    expect(listen).toHaveBeenCalledOnce();
-    content = "after duplicate";
-    notify(false);
-    await vi.advanceTimersByTimeAsync(350);
-    expect(frame).toHaveBeenCalledTimes(2);
-    expect(secondFrame).toHaveBeenCalledTimes(2);
-    expect(fail).not.toHaveBeenCalled();
-    submit(3, target);
-    expect(fail).toHaveBeenCalledTimes(2);
-    expect(stop).toHaveBeenCalledOnce();
-    if (change === "takeover")
-      expect(await service.describe("session")).toMatchObject({ state: "superseded" });
-    submit(4);
-    content = "returned";
-    notify(false);
-    await vi.advanceTimersByTimeAsync(400);
-    expect(frame).toHaveBeenCalledTimes(2);
-    expect(secondFrame).toHaveBeenCalledTimes(2);
-    const recovered = vi.fn();
-    await service.subscribePreview("session", recovered, vi.fn(), new AbortController().signal);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(recovered).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "snapshot", content: "returned" }),
-    );
-    expect(listen).toHaveBeenCalledTimes(2);
-  },
-);
+    try {
+      const frame = vi.fn();
+      const fail = vi.fn();
+      await service.subscribePreview("session", frame, fail, new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(frame).toHaveBeenCalledOnce();
+      const submit = (
+        time: number,
+        { sessionId = "session", sessionName = SESSION_NAME, valid = true } = {},
+      ) =>
+        bindings.submit({
+          sessionId,
+          time,
+          ordinal: time,
+          position: 0,
+          attempt: valid
+            ? {
+                valid: true,
+                ordinal: time,
+                ...binding,
+                sessionName,
+                projectDirectory: "/new-project",
+              }
+            : { valid: false, ordinal: time },
+        });
+      submit(1);
+      submit(2);
+      const secondFrame = vi.fn();
+      await service.subscribePreview("session", secondFrame, fail, new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(secondFrame).toHaveBeenCalledOnce();
+      expect(listen).toHaveBeenCalledOnce();
+      content = "after duplicate";
+      notify(false);
+      await vi.advanceTimersByTimeAsync(350);
+      expect(frame).toHaveBeenCalledTimes(2);
+      expect(secondFrame).toHaveBeenCalledTimes(2);
+      expect(fail).not.toHaveBeenCalled();
+      submit(3, target);
+      expect(fail).toHaveBeenCalledTimes(2);
+      expect(stop).toHaveBeenCalledOnce();
+      if (change === "takeover")
+        expect(await service.describe("session")).toMatchObject({ state: "superseded" });
+      submit(4);
+      content = "returned";
+      notify(false);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(frame).toHaveBeenCalledTimes(2);
+      expect(secondFrame).toHaveBeenCalledTimes(2);
+      const recovered = vi.fn();
+      await service.subscribePreview("session", recovered, vi.fn(), new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(recovered).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "snapshot", content: "returned" }),
+      );
+      expect(listen).toHaveBeenCalledTimes(2);
+    } finally {
+      service.close();
+      vi.useRealTimers();
+    }
+  }
+});
 
 it("checks idle both before transport and at actual input, while allowing interrupt and handoff", async () => {
   vi.useFakeTimers();

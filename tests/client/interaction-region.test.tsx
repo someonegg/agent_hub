@@ -1,5 +1,5 @@
 import { type ComponentProps, useState } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -249,32 +249,38 @@ describe("interaction region", () => {
   });
 });
 
-it.each([
-  ["/plan", true],
-  [" /plan", false],
-])("sends %s with preview expansion=%s and preserves composer focus", async (message, expands) => {
-  const user = userEvent.setup();
-  const handlers = props(interaction("connected"));
-  render(<StatefulInteractionRegion {...handlers} />);
-  const textarea = screen.getByRole("textbox");
-  const toggle = screen.getByRole("button", { name: "Terminal" });
-  textarea.focus();
-  fireEvent.change(textarea, { target: { value: message } });
-  await act(async () => fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true }));
-  expect(handlers.onSendMessage).toHaveBeenCalledWith(message);
-  expect(toggle).toHaveAttribute("aria-expanded", String(expands));
-  expect(handlers.onExpandPreview).toHaveBeenCalledTimes(expands ? 1 : 0);
-  if (!expands) {
-    expect(textarea).toHaveFocus();
-    return;
+it("sends slash commands with matching preview expansion and preserves composer focus", async () => {
+  const cases = [
+    ["/plan", true],
+    [" /plan", false],
+  ] as const;
+  for (const [message, expands] of cases) {
+    try {
+      const user = userEvent.setup();
+      const handlers = props(interaction("connected"));
+      render(<StatefulInteractionRegion {...handlers} />);
+      const textarea = screen.getByRole("textbox");
+      const toggle = screen.getByRole("button", { name: "Terminal" });
+      textarea.focus();
+      fireEvent.change(textarea, { target: { value: message } });
+      await act(async () => fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true }));
+      expect(handlers.onSendMessage).toHaveBeenCalledWith(message);
+      expect(toggle).toHaveAttribute("aria-expanded", String(expands));
+      expect(handlers.onExpandPreview).toHaveBeenCalledTimes(expands ? 1 : 0);
+      expect(textarea).toHaveFocus();
+      if (expands) {
+        document.getElementById(toggle.getAttribute("aria-controls")!)!.focus();
+        await user.keyboard("{ArrowDown}");
+        expect(handlers.onSendKeys).toHaveBeenCalledWith(["down"]);
+        await user.click(toggle);
+        await user.click(toggle);
+        expect(toggle).toHaveFocus();
+      }
+    } finally {
+      cleanup();
+      sessionStorage.clear();
+    }
   }
-  expect(textarea).toHaveFocus();
-  document.getElementById(toggle.getAttribute("aria-controls")!)!.focus();
-  await user.keyboard("{ArrowDown}");
-  expect(handlers.onSendKeys).toHaveBeenCalledWith(["down"]);
-  await user.click(toggle);
-  await user.click(toggle);
-  expect(toggle).toHaveFocus();
 });
 
 it("keeps an expanded preview open and preserves edits made during delivery", async () => {
@@ -543,21 +549,33 @@ describe("composer uploads", () => {
     upload.mockRestore();
   });
 
-  it("leaves ordinary text paste alone and rejects oversized files before uploading", async () => {
+  it("leaves ordinary text paste alone and rejects oversized files and folders before uploading", async () => {
     const { api } = await import("../../src/client/api/client");
     const upload = vi.spyOn(api, "upload");
-    render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
-    const input = screen.getByRole("textbox");
-    expect(
-      fireEvent.paste(input, { clipboardData: { files: [], getData: () => "/local/file.txt" } }),
-    ).toBe(true);
-    const file = new File(["x"], "large.txt");
-    Object.defineProperty(file, "size", { value: 20 * 1024 * 1024 + 1 });
-    fireEvent.paste(input, { clipboardData: { files: [file] } });
-    expect(await screen.findByText("Files must be at most 20 MiB")).toBeInTheDocument();
-    expect(upload).not.toHaveBeenCalled();
-    expect(input).toBeEnabled();
-    upload.mockRestore();
+    try {
+      render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+      const input = screen.getByRole("textbox");
+      expect(
+        fireEvent.paste(input, { clipboardData: { files: [], getData: () => "/local/file.txt" } }),
+      ).toBe(true);
+      const file = new File(["x"], "large.txt");
+      Object.defineProperty(file, "size", { value: 20 * 1024 * 1024 + 1 });
+      fireEvent.paste(input, { clipboardData: { files: [file] } });
+      expect(await screen.findByText("Files must be at most 20 MiB")).toBeInTheDocument();
+      expect(upload).not.toHaveBeenCalled();
+      expect(input).toBeEnabled();
+
+      fireEvent.drop(input, {
+        dataTransfer: {
+          files: [],
+          items: [{ kind: "file", webkitGetAsEntry: () => ({ isDirectory: true }) }],
+        },
+      });
+      expect(await screen.findByText("Folders are not supported")).toBeInTheDocument();
+      expect(upload).not.toHaveBeenCalled();
+    } finally {
+      upload.mockRestore();
+    }
   });
 });
 
@@ -581,30 +599,6 @@ it("adds a MIME extension to clipboard images and refuses new uploads while busy
   expect(upload).toHaveBeenCalledTimes(1);
   await act(async () => finish(uploadResult("/tmp/image.png")));
   upload.mockRestore();
-});
-
-it("rejects folders without uploading", async () => {
-  const { api } = await import("../../src/client/api/client");
-  const upload = vi.spyOn(api, "upload");
-  render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
-  fireEvent.drop(screen.getByRole("textbox"), {
-    dataTransfer: {
-      files: [],
-      items: [{ kind: "file", webkitGetAsEntry: () => ({ isDirectory: true }) }],
-    },
-  });
-  expect(await screen.findByText("Folders are not supported")).toBeInTheDocument();
-  expect(upload).not.toHaveBeenCalled();
-  upload.mockRestore();
-});
-
-it("renders activity idle independently of preview expansion", () => {
-  const value = { ...interaction("connected"), activity: "idle" } as InteractionResponse;
-  const view = render(<InteractionRegion {...props(value)} previewExpanded={false} />);
-  for (const expanded of [false, true]) {
-    view.rerender(<InteractionRegion {...props(value)} previewExpanded={expanded} />);
-    expect(screen.getByText("Idle")).toBeVisible();
-  }
 });
 
 describe("image attachments", () => {
@@ -773,33 +767,37 @@ describe("session drafts", () => {
     expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
-  it.each([false, true])(
-    "handles send completion after switching away (new edits: %s)",
-    async (edit) => {
-      let finish!: () => void;
-      const handlers = props(interaction("connected"));
-      handlers.onSendMessage.mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve) => {
-            finish = resolve;
-          }),
-      );
-      const view = render(session("a", handlers));
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "sent draft" } });
-      fireEvent.click(screen.getByRole("button", { name: /^Send$/ }));
-      view.rerender(session("b"));
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft b" } });
-      if (edit) {
-        view.rerender(session("a"));
-        fireEvent.change(screen.getByRole("textbox"), { target: { value: "new draft" } });
+  it("handles send completion after switching away with or without new edits", async () => {
+    for (const edit of [false, true]) {
+      try {
+        let finish!: () => void;
+        const handlers = props(interaction("connected"));
+        handlers.onSendMessage.mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              finish = resolve;
+            }),
+        );
+        const view = render(session("a", handlers));
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: "sent draft" } });
+        fireEvent.click(screen.getByRole("button", { name: /^Send$/ }));
         view.rerender(session("b"));
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft b" } });
+        if (edit) {
+          view.rerender(session("a"));
+          fireEvent.change(screen.getByRole("textbox"), { target: { value: "new draft" } });
+          view.rerender(session("b"));
+        }
+        await act(async () => finish());
+        expect(screen.getByRole("textbox")).toHaveValue("draft b");
+        view.rerender(session("a"));
+        expect(screen.getByRole("textbox")).toHaveValue(edit ? "new draft" : "");
+      } finally {
+        cleanup();
+        sessionStorage.clear();
       }
-      await act(async () => finish());
-      expect(screen.getByRole("textbox")).toHaveValue("draft b");
-      view.rerender(session("a"));
-      expect(screen.getByRole("textbox")).toHaveValue(edit ? "new draft" : "");
-    },
-  );
+    }
+  });
 });
 
 it("previews, removes and releases image resources, falling back for undecodable images", async () => {
@@ -823,61 +821,62 @@ it("previews, removes and releases image resources, falling back for undecodable
   upload.mockRestore();
 });
 
-it("retains attachment drafts across sessions and failed sends, then sends without text", async () => {
-  const { api } = await import("../../src/client/api/client");
-  const upload = vi.spyOn(api, "upload").mockResolvedValue(uploadResult("/tmp/report.txt"));
-  const handlers = props(interaction("connected"));
-  handlers.onSendMessage.mockRejectedValueOnce(new Error("Disconnected"));
-  const session = (id: string) => (
-    <SessionDraftProvider>
-      <StatefulInteractionRegion {...handlers} sessionId={id} key={id} />
-    </SessionDraftProvider>
-  );
-  const view = render(session("a"));
-  fireEvent.change(screen.getByLabelText("Choose files"), {
-    target: { files: [new File(["report"], "report.txt")] },
-  });
-  await screen.findByRole("button", { name: "Remove report.txt" });
-  fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  view.rerender(session("b"));
-  expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
-  view.rerender(session("a"));
-  expect(screen.getByRole("button", { name: "Remove report.txt" })).toBeEnabled();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-  expect(screen.getByRole("button", { name: "Remove report.txt" })).toBeEnabled();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-  expect(handlers.onSendMessage).toHaveBeenLastCalledWith(
-    '1. /tmp/report.txt (upload: "report.txt", text/plain)',
-  );
-  expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
-  upload.mockRestore();
-});
-
-it("counts attachment paths in the message limit", async () => {
+it("retains attachment drafts across sessions and failed sends, enforces message byte limits, and sends with or without text", async () => {
   const { api } = await import("../../src/client/api/client");
   const { MAX_INTERACTION_MESSAGE_BYTES } = await import("../../src/shared/api-contract");
   const upload = vi.spyOn(api, "upload").mockResolvedValue(uploadResult("/tmp/report.txt"));
-  const handlers = props(interaction("connected"));
-  render(<StatefulInteractionRegion {...handlers} />);
-  fireEvent.change(screen.getByLabelText("Choose files"), {
-    target: { files: [new File(["x"], "report.txt")] },
-  });
-  await screen.findByRole("button", { name: "Remove report.txt" });
-  fireEvent.change(screen.getByRole("textbox"), {
-    target: { value: "a".repeat(MAX_INTERACTION_MESSAGE_BYTES) },
-  });
-  const send = screen.getByRole("button", { name: "Send" });
-  expect(send).toBeEnabled();
-  expect(send).toHaveAttribute("aria-disabled", "true");
-  await act(async () => fireEvent.click(send));
-  expect(handlers.onSendMessage).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "/help" } });
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-  expect(handlers.onSendMessage).toHaveBeenCalledWith(
-    '1. /tmp/report.txt (upload: "report.txt", text/plain)\n\n/help',
-  );
-  upload.mockRestore();
+  try {
+    const handlers = props(interaction("connected"));
+    handlers.onSendMessage.mockRejectedValueOnce(new Error("Disconnected"));
+    const session = (id: string) => (
+      <SessionDraftProvider>
+        <StatefulInteractionRegion {...handlers} sessionId={id} key={id} />
+      </SessionDraftProvider>
+    );
+    const view = render(session("a"));
+    fireEvent.change(screen.getByLabelText("Choose files"), {
+      target: { files: [new File(["report"], "report.txt")] },
+    });
+    await screen.findByRole("button", { name: "Remove report.txt" });
+    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    view.rerender(session("b"));
+    expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
+    view.rerender(session("a"));
+    expect(screen.getByRole("button", { name: "Remove report.txt" })).toBeEnabled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+    expect(screen.getByRole("button", { name: "Remove report.txt" })).toBeEnabled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+    expect(handlers.onSendMessage).toHaveBeenLastCalledWith(
+      '1. /tmp/report.txt (upload: "report.txt", text/plain)',
+    );
+    expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
+
+    cleanup();
+    sessionStorage.clear();
+
+    const limitHandlers = props(interaction("connected"));
+    render(<StatefulInteractionRegion {...limitHandlers} />);
+    fireEvent.change(screen.getByLabelText("Choose files"), {
+      target: { files: [new File(["x"], "report.txt")] },
+    });
+    await screen.findByRole("button", { name: "Remove report.txt" });
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "a".repeat(MAX_INTERACTION_MESSAGE_BYTES) },
+    });
+    const send = screen.getByRole("button", { name: "Send" });
+    expect(send).toBeEnabled();
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    await act(async () => fireEvent.click(send));
+    expect(limitHandlers.onSendMessage).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "/help" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+    expect(limitHandlers.onSendMessage).toHaveBeenCalledWith(
+      '1. /tmp/report.txt (upload: "report.txt", text/plain)\n\n/help',
+    );
+  } finally {
+    upload.mockRestore();
+  }
 });
 
 function uploadResult(path: string): UploadAttachment {
@@ -892,7 +891,7 @@ function uploadResult(path: string): UploadAttachment {
   };
 }
 
-it("keeps the mounted draft and expanded preview when changing language", () => {
+it("preserves drafts and expanded preview across language changes and independent composer collapse", async () => {
   updatePreferences({ language: "en" });
   const callbacks = props(interaction("connected"));
   render(
@@ -911,10 +910,10 @@ it("keeps the mounted draft and expanded preview when changing language", () => 
     expect(callbacks.onSendMessage).not.toHaveBeenCalled();
   } finally {
     act(() => updatePreferences({ language: "en" }));
+    cleanup();
+    sessionStorage.clear();
   }
-});
 
-it("collapses the composer independently and retains its draft", async () => {
   const user = userEvent.setup();
   render(<InteractionRegion {...props(interaction("connected"))} previewExpanded />);
   await user.type(screen.getByRole("textbox"), "draft survives");
@@ -926,60 +925,68 @@ it("collapses the composer independently and retains its draft", async () => {
   expect(screen.getByRole("textbox")).toHaveFocus();
 });
 
-it.each(["idle", "working"] as const)(
-  "keeps %s status independent from the terminal preview toggle",
-  async (activity) => {
-    const user = userEvent.setup();
-    const handlers = props({ ...interaction("connected"), activity } as InteractionResponse);
-    render(<StatefulInteractionRegion {...handlers} />);
-    const toggle = screen.getByRole("button", { name: "Terminal" });
-    const status = screen.getByText(activity === "idle" ? "Idle" : "Working");
-    expect(toggle).not.toContainElement(status);
-    const expanded = toggle.getAttribute("aria-expanded");
-    await user.click(status);
-    expect(toggle).toHaveAttribute("aria-expanded", expanded);
-    expect(handlers.onTogglePreview).not.toHaveBeenCalled();
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", String(expanded !== "true"));
-    expect(toggle).toHaveFocus();
-  },
-);
+it("keeps idle and working status visible and independent from the terminal preview toggle", async () => {
+  for (const activity of ["idle", "working"] as const) {
+    try {
+      const user = userEvent.setup();
+      const handlers = props({ ...interaction("connected"), activity } as InteractionResponse);
+      render(<StatefulInteractionRegion {...handlers} />);
+      const toggle = screen.getByRole("button", { name: "Terminal" });
+      const status = screen.getByText(activity === "idle" ? "Idle" : "Working");
+      expect(status).toBeVisible();
+      expect(toggle).not.toContainElement(status);
+      const expanded = toggle.getAttribute("aria-expanded");
+      await user.click(status);
+      expect(toggle).toHaveAttribute("aria-expanded", expanded);
+      expect(handlers.onTogglePreview).not.toHaveBeenCalled();
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", String(expanded !== "true"));
+      expect(status).toBeVisible();
+      expect(toggle).toHaveFocus();
+    } finally {
+      cleanup();
+    }
+  }
+});
 
 // Supported and unsupported connections exercise the two error-composition paths.
-it.each(["unbound", "unavailable"] as const)(
-  "preserves %s connection reason alongside old operation errors",
-  (state) => {
-    const value: InteractionResponse =
-      state === "unavailable"
-        ? { supported: false, attachCommand: null }
-        : {
-            supported: true,
-            state,
-            activity: null,
-            supersededBySessionId: null,
-            attachCommand: null,
-          };
-    render(
-      <InteractionRegion
-        {...props(value)}
-        error="old send failure"
-        previewError="old stream failure"
-        previewExpanded
-      />,
-    );
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Terminal" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Error")).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("old send failure");
-    expect(screen.queryByText("old stream failure")).not.toBeInTheDocument();
-    expect(document.querySelector(".interaction-status-warning")).toHaveTextContent(
-      {
-        unbound: "Unbound",
-        unavailable: "Unavailable",
-      }[state],
-    );
-  },
-);
+it("preserves unbound and unavailable connection reasons alongside old operation errors", () => {
+  for (const state of ["unbound", "unavailable"] as const) {
+    try {
+      const value: InteractionResponse =
+        state === "unavailable"
+          ? { supported: false, attachCommand: null }
+          : {
+              supported: true,
+              state,
+              activity: null,
+              supersededBySessionId: null,
+              attachCommand: null,
+            };
+      render(
+        <InteractionRegion
+          {...props(value)}
+          error="old send failure"
+          previewError="old stream failure"
+          previewExpanded
+        />,
+      );
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Terminal" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Error")).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("old send failure");
+      expect(screen.queryByText("old stream failure")).not.toBeInTheDocument();
+      expect(document.querySelector(".interaction-status-warning")).toHaveTextContent(
+        {
+          unbound: "Unbound",
+          unavailable: "Unavailable",
+        }[state],
+      );
+    } finally {
+      cleanup();
+    }
+  }
+});
 
 describe("composer entry state", () => {
   function session(id: string, long = false, ready = true) {
@@ -997,7 +1004,7 @@ describe("composer entry state", () => {
     );
   }
 
-  it("restores choices after provider replacement without persisting drafts", () => {
+  it("persists manual choices across provider replacement without saving drafts and applies resumed expansion", () => {
     const view = render(session("persisted"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "memory only" } });
     fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
@@ -1007,10 +1014,11 @@ describe("composer entry state", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
     expect(screen.getByRole("textbox")).toHaveValue("");
-  });
 
-  it("applies a resumed expansion to the mounted composer and retains it on reentry", () => {
-    const view = render(session("resumed", true));
+    cleanup();
+    sessionStorage.clear();
+
+    const resumed = render(session("resumed", true));
     const toggle = screen.getByRole("button", { name: "Message Input" });
     // Save an explicit collapsed choice.
     fireEvent.click(toggle);
@@ -1019,86 +1027,67 @@ describe("composer entry state", () => {
     act(() => setSessionComposerExpanded("resumed", true));
     expect(screen.getByRole("textbox")).toBeVisible();
     expect(screen.getByRole("textbox")).not.toHaveFocus();
-    view.unmount();
+    resumed.unmount();
     render(session("resumed", true));
     expect(screen.getByRole("textbox")).toBeVisible();
   });
 
-  it("opens short sessions without focus and restores explicit choices ahead of defaults", () => {
-    const view = render(session("short"));
+  it("resolves automatic defaults, explicit choices, message readiness, and unsent drafts", () => {
+    const shortView = render(session("short"));
     expect(screen.getByRole("textbox")).not.toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
-    view.rerender(session("other"));
+    shortView.rerender(session("other"));
     expect(screen.getByRole("textbox")).toBeVisible();
-    view.rerender(session("short"));
+    shortView.rerender(session("short"));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
     expect(screen.getByRole("textbox")).toHaveFocus();
-    view.rerender(session("other"));
-    view.rerender(session("short", true));
+    shortView.rerender(session("other"));
+    shortView.rerender(session("short", true));
     expect(screen.getByRole("textbox")).toBeVisible();
     expect(screen.getByRole("textbox")).not.toHaveFocus();
-  });
 
-  it("does not save automatic defaults as manual choices", () => {
-    const view = render(session("automatic"));
+    cleanup();
+    sessionStorage.clear();
+
+    const automaticView = render(session("automatic"));
     expect(screen.getByRole("textbox")).toBeVisible();
-    view.rerender(session("other"));
-    view.rerender(session("automatic", true));
+    automaticView.rerender(session("other"));
+    automaticView.rerender(session("automatic", true));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  });
 
-  it("waits for messages, closes long sessions once and ignores later message updates", () => {
-    const view = render(session("long", false, false));
-    view.rerender(session("long", true));
+    cleanup();
+    sessionStorage.clear();
+
+    const longView = render(session("long", false, false));
+    longView.rerender(session("long", true));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    view.rerender(session("long", false));
+    longView.rerender(session("long", false));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
-    view.rerender(session("other"));
-    view.rerender(session("long", true));
+    longView.rerender(session("other"));
+    longView.rerender(session("long", true));
     expect(screen.getByRole("textbox")).toBeVisible();
-  });
 
-  it("opens text drafts ahead of a saved collapsed choice but permits collapsing during editing", () => {
-    const view = render(session("draft"));
+    cleanup();
+    sessionStorage.clear();
+
+    const draftView = render(session("draft"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "unsent" } });
     fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    view.rerender(session("other"));
-    view.rerender(session("draft", true));
+    draftView.rerender(session("other"));
+    draftView.rerender(session("draft", true));
     expect(screen.getByRole("textbox")).toHaveValue("unsent");
     expect(screen.getByRole("textbox")).not.toHaveFocus();
   });
 
-  it("uses rendered message height rather than message count", () => {
-    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
-    const bounds = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: HTMLElement) {
-        return {
-          top: 0,
-          bottom: this.classList.contains("timeline") ? 800 : 400,
-        } as DOMRect;
-      });
-    try {
-      render(
-        <div className="message-scroll">
-          <ol className="timeline">
-            <li>A single long message</li>
-          </ol>
-          <InteractionRegion {...props(interaction("connected"))} previewExpanded={false} />
-        </div>,
-      );
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    } finally {
-      height.mockRestore();
-      bounds.mockRestore();
-    }
-  });
-
-  it("keeps the composer expanded when messages fit even if the scroll area overflows", () => {
-    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
+  it("bases automatic expansion on rendered message height rather than message count or scroll overflow", () => {
+    let clientHeight = 400;
+    let timelineBottom = 800;
+    const height = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockImplementation(() => clientHeight);
     const scrollHeight = vi
       .spyOn(HTMLElement.prototype, "scrollHeight", "get")
       .mockReturnValue(400);
@@ -1107,11 +1096,24 @@ describe("composer entry state", () => {
       .mockImplementation(function (this: HTMLElement) {
         return {
           top: 0,
-          bottom: this.classList.contains("timeline") ? 180 : 200,
+          bottom: this.classList.contains("timeline") ? timelineBottom : clientHeight,
         } as DOMRect;
       });
     try {
-      const view = render(
+      const tallView = render(
+        <div className="message-scroll">
+          <ol className="timeline">
+            <li>A single long message</li>
+          </ol>
+          <InteractionRegion {...props(interaction("connected"))} previewExpanded={false} />
+        </div>,
+      );
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      tallView.unmount();
+
+      clientHeight = 200;
+      timelineBottom = 180;
+      const fittingView = render(
         <div className="message-scroll">
           <ol className="timeline">
             <li>Short message</li>
@@ -1120,7 +1122,7 @@ describe("composer entry state", () => {
         </div>,
       );
       expect(screen.getByRole("textbox")).toBeVisible();
-      view.unmount();
+      fittingView.unmount();
 
       render(
         <div className="message-scroll">

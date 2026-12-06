@@ -45,19 +45,21 @@ it("selects the mode without resolving local agents or storage for a multi-node 
   expect(loadConfig(["--node-only"])).toMatchObject({ config: { mode: { kind: "node" } } });
 });
 
-it.each([
-  ["--node", "invalid_id=http://localhost"],
-  ["--node", "node=ftp://localhost"],
-  ["--node", "node=http://user:pass@localhost"],
-  ["--node", "node=http://@localhost"],
-  ["--node", "node=http://localhost/path"],
-  ["--node", "node=http://localhost/?"],
-  ["--node", "node=http://localhost/#"],
-  ["--node", "node=http://localhost", "--node", "node=http://localhost"],
-  ["--node", "node=http://localhost", "--node-only"],
-  ["--node", "node=https://localhost", "--node-client-cert", "client.pem"],
-])("rejects invalid node arguments %j", (...args) => {
-  expect(() => loadConfig(args)).toThrow();
+it("rejects invalid node arguments", () => {
+  for (const args of [
+    ["--node", "invalid_id=http://localhost"],
+    ["--node", "node=ftp://localhost"],
+    ["--node", "node=http://user:pass@localhost"],
+    ["--node", "node=http://@localhost"],
+    ["--node", "node=http://localhost/path"],
+    ["--node", "node=http://localhost/?"],
+    ["--node", "node=http://localhost/#"],
+    ["--node", "node=http://localhost", "--node", "node=http://localhost"],
+    ["--node", "node=http://localhost", "--node-only"],
+    ["--node", "node=https://localhost", "--node-client-cert", "client.pem"],
+  ]) {
+    expect(() => loadConfig(args), JSON.stringify(args)).toThrow();
+  }
 });
 
 async function fixture(timeoutMs = 5000) {

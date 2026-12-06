@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -104,11 +104,18 @@ describe("temporary message preview", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Send failed");
   });
 
-  it.each(["/help", "/plan", "/exit", "/quit"])("excludes pure command %s", async (command) => {
-    render(reader());
-    await send(command);
-    expect(preview()).not.toBeInTheDocument();
-    expect(api.sendMessage).toHaveBeenCalledWith(page.session.id, command);
+  it("excludes pure slash commands from temporary preview", async () => {
+    for (const command of ["/help", "/plan", "/exit", "/quit"]) {
+      try {
+        render(reader());
+        await send(command);
+        expect(preview()).not.toBeInTheDocument();
+        expect(api.sendMessage).toHaveBeenCalledWith(page.session.id, command);
+      } finally {
+        cleanup();
+        vi.mocked(api.sendMessage).mockClear();
+      }
+    }
   });
 
   it("uses one temporary slot and clears it on session changes", async () => {

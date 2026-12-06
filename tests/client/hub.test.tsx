@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HubOperation, SessionListResponse } from "../../src/shared/api-contract";
@@ -61,21 +61,28 @@ beforeEach(() => {
   );
 });
 describe("unified hub", () => {
-  it.each([503, 400])(
-    "keeps catalog errors visible with retry status matching HTTP %s",
-    async (status) => {
-      window.history.replaceState(null, "", "/app/");
-      vi.mocked(api.sessions)
-        .mockReset()
-        .mockRejectedValueOnce(new ApiClientError(status, "request_failed", "Catalog unavailable"))
-        .mockImplementation(() => new Promise(() => {}));
-      render(<App />);
-      await flush();
-      const alert = screen.getByRole("alert");
-      expect(within(alert).queryByText("Automatically retrying…") !== null).toBe(status === 503);
-      expect(api.sessions).toHaveBeenCalledTimes(1);
-    },
-  );
+  it("keeps catalog errors visible with retry status matching HTTP status", async () => {
+    for (const status of [503, 400]) {
+      try {
+        window.history.replaceState(null, "", "/app/");
+        vi.mocked(api.sessions)
+          .mockReset()
+          .mockRejectedValueOnce(
+            new ApiClientError(status, "request_failed", "Catalog unavailable"),
+          )
+          .mockImplementation(() => new Promise(() => {}));
+        render(<App />);
+        await flush();
+        const alert = screen.getByRole("alert");
+        expect(within(alert).queryByText("Automatically retrying…") !== null).toBe(status === 503);
+        expect(api.sessions).toHaveBeenCalledTimes(1);
+      } finally {
+        cleanup();
+        sessionStorage.clear();
+        window.history.replaceState(null, "", "/");
+      }
+    }
+  });
 
   it("offers a home link below a missing session error without redirecting automatically", async () => {
     window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
@@ -119,74 +126,90 @@ describe("unified hub", () => {
     expect(screen.getByRole("heading", { name: "Reader work" })).toBeInTheDocument();
   });
 
-  it.each([null, "button", "escape"])(
-    "respects creation dialog dismissal on completion: %s",
-    async (dismiss) => {
-      vi.mocked(api.sessions)
-        .mockReset()
-        .mockResolvedValueOnce({
-          ...catalog,
-          sessions: [
-            ...catalog.sessions,
-            { ...listBody.sessions[0]!, id: OTHER_SESSION_ID, status: "archived" },
-          ],
-        });
-      vi.useFakeTimers();
-      const pending: HubOperation = {
-        phase: null,
-        attachCommand: null,
-        operationId: "create-op",
-        type: "create",
-        status: "pending",
-        sessionId: null,
-        error: null,
-        createdAt: "2026-10-16T00:00:00Z",
-        updatedAt: "2026-10-16T00:00:00Z",
-      };
-      vi.spyOn(api, "createSession").mockResolvedValue(pending);
-      const query = vi.spyOn(api, "operation").mockResolvedValue({
-        ...pending,
-        status: "succeeded",
-        sessionId: OTHER_SESSION_ID,
-      });
-      render(<App />);
-      await flush();
-      fireEvent.click(screen.getByRole("button", { name: "New session in reader" }));
-      fireEvent.click(screen.getByRole("button", { name: "Create session" }));
-      fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
-      await flush();
-      if (dismiss) {
-        if (dismiss === "escape") {
-          fireEvent(
-            screen.getByRole("dialog", { name: "New session" }),
-            new Event("cancel", { cancelable: true }),
-          );
-        } else {
-          fireEvent.click(screen.getByRole("button", { name: "Close new session" }));
-        }
-        fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
-        fireEvent.click(screen.getByRole("link", { name: /Reader work/ }));
-        await flush();
-        fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
-      }
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
-      });
-      if (dismiss) {
-        expect(query).not.toHaveBeenCalled();
-        expect(window.location.pathname).toBe(`/app/sessions/${SESSION_ID}`);
-        expect(screen.getByRole("heading", { name: "Reader work" })).toBeInTheDocument();
-      } else {
-        expect(screen.getByRole("button", { name: /^reader.*1/ })).toHaveAttribute(
-          "aria-expanded",
-          "true",
+  it("respects creation dialog dismissal on completion", async () => {
+    for (const dismiss of [null, "button", "escape"] as const) {
+      let createSpy: ReturnType<typeof vi.spyOn> | undefined;
+      let query: ReturnType<typeof vi.spyOn> | undefined;
+      try {
+        sessionStorage.clear();
+        browserStorage.setItem(
+          "ahub.navigation",
+          JSON.stringify({ includeArchived: false, expanded: ["/project/reader"], scroll: 0 }),
         );
-        expect(window.location.pathname).toBe(`/app/sessions/${OTHER_SESSION_ID}`);
-        expect(screen.getByRole("heading", { name: "Another trace" })).toBeInTheDocument();
+        window.history.replaceState(null, "", "/");
+        vi.mocked(api.sessions)
+          .mockReset()
+          .mockResolvedValueOnce({
+            ...catalog,
+            sessions: [
+              ...catalog.sessions,
+              { ...listBody.sessions[0]!, id: OTHER_SESSION_ID, status: "archived" },
+            ],
+          });
+        vi.useFakeTimers();
+        const pending: HubOperation = {
+          phase: null,
+          attachCommand: null,
+          operationId: "create-op",
+          type: "create",
+          status: "pending",
+          sessionId: null,
+          error: null,
+          createdAt: "2026-10-16T00:00:00Z",
+          updatedAt: "2026-10-16T00:00:00Z",
+        };
+        createSpy = vi.spyOn(api, "createSession").mockResolvedValue(pending);
+        query = vi.spyOn(api, "operation").mockResolvedValue({
+          ...pending,
+          status: "succeeded",
+          sessionId: OTHER_SESSION_ID,
+        });
+        render(<App />);
+        await flush();
+        fireEvent.click(screen.getByRole("button", { name: "New session in reader" }));
+        fireEvent.click(screen.getByRole("button", { name: "Create session" }));
+        fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
+        await flush();
+        if (dismiss) {
+          if (dismiss === "escape") {
+            fireEvent(
+              screen.getByRole("dialog", { name: "New session" }),
+              new Event("cancel", { cancelable: true }),
+            );
+          } else {
+            fireEvent.click(screen.getByRole("button", { name: "Close new session" }));
+          }
+          fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
+          fireEvent.click(screen.getByRole("link", { name: /Reader work/ }));
+          await flush();
+          fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
+        }
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+        if (dismiss) {
+          expect(query).not.toHaveBeenCalled();
+          expect(window.location.pathname).toBe(`/app/sessions/${SESSION_ID}`);
+          expect(screen.getByRole("heading", { name: "Reader work" })).toBeInTheDocument();
+        } else {
+          expect(screen.getByRole("button", { name: /^reader.*1/ })).toHaveAttribute(
+            "aria-expanded",
+            "true",
+          );
+          expect(window.location.pathname).toBe(`/app/sessions/${OTHER_SESSION_ID}`);
+          expect(screen.getByRole("heading", { name: "Another trace" })).toBeInTheDocument();
+        }
+        expect(screen.queryByRole("link", { name: "Open session" })).toBeNull();
+      } finally {
+        cleanup();
+        vi.useRealTimers();
+        createSpy?.mockRestore();
+        query?.mockRestore();
+        sessionStorage.clear();
+        window.history.replaceState(null, "", "/");
       }
-      expect(screen.queryByRole("link", { name: "Open session" })).toBeNull();
-    },
-  );
+    }
+  });
   it("expands the destination project when following the bound-session link", async () => {
     vi.mocked(api.sessions)
       .mockReset()
@@ -459,69 +482,92 @@ it("preselects the default creation agent and respects an explicit agent filter"
   expect(screen.getByLabelText("Session agent")).toHaveValue("work");
 });
 
-it.each(["succeeded", "rejected"] as const)(
-  "discards a late creation %s result after switching Nodes",
-  async (outcome) => {
-    vi.spyOn(client, "listNodes").mockResolvedValue({ nodes: [{ id: "remote" }, { id: "local" }] });
-    window.history.replaceState(null, "", "/app/nodes/local/");
-    vi.mocked(api.sessions)
-      .mockReset()
-      .mockImplementation(async (query) =>
-        query?.after ? new Promise(() => {}) : multiAgentCatalog(),
+it("discards a late creation succeeded or rejected result after switching Nodes", async () => {
+  for (const outcome of ["succeeded", "rejected"] as const) {
+    let listNodesSpy: ReturnType<typeof vi.spyOn> | undefined;
+    let create: ReturnType<typeof vi.spyOn> | undefined;
+    let query: ReturnType<typeof vi.spyOn> | undefined;
+    try {
+      sessionStorage.clear();
+      browserStorage.setItem(
+        "ahub.navigation",
+        JSON.stringify({ includeArchived: false, expanded: ["/project/reader"], scroll: 0 }),
       );
-    let resolve!: (operation: HubOperation) => void;
-    let reject!: (error: Error) => void;
-    const create = vi.spyOn(api, "createSession").mockReturnValue(
-      new Promise((res, rej) => {
-        resolve = res;
-        reject = rej;
-      }),
-    );
-    const query = vi.spyOn(api, "operation");
-    render(<App multi />);
-    await flush();
-    const openForm = () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "New session" })[0]!);
-      fireEvent.change(screen.getByLabelText("Project directory"), { target: { value: "custom" } });
-      fireEvent.change(screen.getByLabelText("Directory path"), { target: { value: "/project" } });
-    };
-    openForm();
-    fireEvent.click(screen.getByRole("button", { name: "Create session" }));
-    act(() => navigateNode("/app/nodes/remote/"));
-    act(() => navigateNode("/app/nodes/local/"));
-    await flush();
-    expect(screen.queryByRole("dialog", { name: "New session" })).toBeNull();
-    openForm();
+      listNodesSpy = vi
+        .spyOn(client, "listNodes")
+        .mockResolvedValue({ nodes: [{ id: "remote" }, { id: "local" }] });
+      window.history.replaceState(null, "", "/app/nodes/local/");
+      vi.mocked(api.sessions)
+        .mockReset()
+        .mockImplementation(async (query) =>
+          query?.after ? new Promise(() => {}) : multiAgentCatalog(),
+        );
+      let resolve!: (operation: HubOperation) => void;
+      let reject!: (error: Error) => void;
+      create = vi.spyOn(api, "createSession").mockReturnValue(
+        new Promise((res, rej) => {
+          resolve = res;
+          reject = rej;
+        }),
+      );
+      query = vi.spyOn(api, "operation");
+      render(<App multi />);
+      await flush();
+      const openForm = () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "New session" })[0]!);
+        fireEvent.change(screen.getByLabelText("Project directory"), {
+          target: { value: "custom" },
+        });
+        fireEvent.change(screen.getByLabelText("Directory path"), {
+          target: { value: "/project" },
+        });
+      };
+      openForm();
+      fireEvent.click(screen.getByRole("button", { name: "Create session" }));
+      act(() => navigateNode("/app/nodes/remote/"));
+      act(() => navigateNode("/app/nodes/local/"));
+      await flush();
+      expect(screen.queryByRole("dialog", { name: "New session" })).toBeNull();
+      openForm();
 
-    const result: HubOperation = {
-      operationId: "create-op",
-      type: "create",
-      status: "succeeded",
-      sessionId: OTHER_SESSION_ID,
-      phase: null,
-      attachCommand: null,
-      error: null,
-      createdAt: "2026-10-16T00:00:00Z",
-      updatedAt: "2026-10-16T00:00:00Z",
-    };
-    vi.useFakeTimers();
-    if (outcome === "rejected") reject(new Error("Creation response lost"));
-    else resolve(result);
-    await flush();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-    expect(query).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem("ahub.operation.create.node.local")).toBeNull();
-    expect(screen.getByRole("dialog", { name: "New session" })).toBeVisible();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(window.location.pathname).toBe("/app/nodes/local/");
-    create.mockResolvedValue({ ...result, status: "failed", error: "New submission failed" });
-    fireEvent.click(screen.getByRole("button", { name: "Create session" }));
-    await flush();
-    expect(create.mock.calls[1]?.[0].requestId).not.toBe(create.mock.calls[0]?.[0].requestId);
-  },
-);
+      const result: HubOperation = {
+        operationId: "create-op",
+        type: "create",
+        status: "succeeded",
+        sessionId: OTHER_SESSION_ID,
+        phase: null,
+        attachCommand: null,
+        error: null,
+        createdAt: "2026-10-16T00:00:00Z",
+        updatedAt: "2026-10-16T00:00:00Z",
+      };
+      vi.useFakeTimers();
+      if (outcome === "rejected") reject(new Error("Creation response lost"));
+      else resolve(result);
+      await flush();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(query).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem("ahub.operation.create.node.local")).toBeNull();
+      expect(screen.getByRole("dialog", { name: "New session" })).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(window.location.pathname).toBe("/app/nodes/local/");
+      create.mockResolvedValue({ ...result, status: "failed", error: "New submission failed" });
+      fireEvent.click(screen.getByRole("button", { name: "Create session" }));
+      await flush();
+      expect(create.mock.calls[1]?.[0].requestId).not.toBe(create.mock.calls[0]?.[0].requestId);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+      listNodesSpy?.mockRestore();
+      create?.mockRestore();
+      query?.mockRestore();
+      sessionStorage.clear();
+      window.history.replaceState(null, "", "/");
+    }
+  }
+});
 
 it("opens upload history in a new tab and restores the session after switching nodes", async () => {
   vi.spyOn(client, "listNodes").mockResolvedValue({ nodes: [{ id: "Remote" }, { id: "local" }] });

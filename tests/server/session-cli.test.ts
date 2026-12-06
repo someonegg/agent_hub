@@ -6,10 +6,14 @@ import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { CommandError } from "../../src/server/cli/command-error.js";
-import { parseSessionArguments, validateSendMessage } from "../../src/server/cli/session.js";
+import {
+  parseSessionArguments,
+  runSessionCommand,
+  validateSendMessage,
+} from "../../src/server/cli/session.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "./tls-fixtures.js";
 
@@ -41,7 +45,46 @@ async function serve(
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return `${secure ? "https" : "http"}://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
-function cli(args: string[], stdin = "", env: Record<string, string | undefined> = {}) {
+async function cli(args: string[], stdin = "", env: Record<string, string | undefined> = {}) {
+  const needsSubprocess = stdin !== "" || args.includes("--stdin") || "NODE_EXTRA_CA_CERTS" in env;
+  if (!needsSubprocess) {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
+      stdout.push(parts.map(String).join(" "));
+    });
+    const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
+      stderr.push(parts.map(String).join(" "));
+    });
+    const previousExitCode = process.exitCode;
+    const overrides: Record<string, string | undefined> = {
+      AGENT_HUB_URL: "http://127.0.0.1:1",
+      ...env,
+    };
+    const previousEnv = new Map<string, string | undefined>();
+    process.exitCode = 0;
+    for (const [key, value] of Object.entries(overrides)) {
+      previousEnv.set(key, process.env[key]);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    try {
+      await runSessionCommand(args);
+      return {
+        code: Number(process.exitCode ?? 0),
+        stdout: stdout.length > 0 ? `${stdout.join("\n")}\n` : "",
+        stderr: stderr.length > 0 ? `${stderr.join("\n")}\n` : "",
+      };
+    } finally {
+      process.exitCode = previousExitCode;
+      for (const [key, value] of previousEnv) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      log.mockRestore();
+      error.mockRestore();
+    }
+  }
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((done, reject) => {
     const child = spawn(
       process.execPath,
@@ -63,48 +106,50 @@ const reply = (res: ServerResponse, value: unknown, status = 200) => {
   res.end(JSON.stringify(value));
 };
 
-it.each([
-  {
-    category: "pagination",
-    cases: [
-      ["inspect", "id", "--after", "-1"],
-      ["inspect", "id", "--limit", "301"],
-    ],
-  },
-  {
-    category: "message input",
-    cases: [
-      ["send", "id"],
-      ["send", "id", "--stdin", "--message", "x"],
-    ],
-  },
-  {
-    category: "command-specific options",
-    cases: [
-      ["keys", "id", "interrupt"],
-      ["resume", "id", "--agent", "other"],
-    ],
-  },
-  {
-    category: "server origins",
-    cases: [
-      ["list", "--url", "ftp://example.com"],
-      ["list", "--url", "https://user:password@example.com"],
-    ],
-  },
-  {
-    category: "creation metadata",
-    cases: [
-      ["create", "--project", "/tmp", "--task", "Fix </user_shell_command> parsing"],
-      ["create", "--project", "/tmp", "--cwd", ""],
-    ],
-  },
-])("rejects invalid $category arguments without I/O", ({ cases }) => {
-  for (const args of cases) {
-    expect(() => parseSessionArguments(args), JSON.stringify(args)).toThrow(CommandError);
-    expect(() => parseSessionArguments(args), JSON.stringify(args)).toThrow(
-      expect.objectContaining({ code: "invalid_arguments" }),
-    );
+it("rejects invalid arguments without I/O", () => {
+  for (const { cases } of [
+    {
+      category: "pagination",
+      cases: [
+        ["inspect", "id", "--after", "-1"],
+        ["inspect", "id", "--limit", "301"],
+      ],
+    },
+    {
+      category: "message input",
+      cases: [
+        ["send", "id"],
+        ["send", "id", "--stdin", "--message", "x"],
+      ],
+    },
+    {
+      category: "command-specific options",
+      cases: [
+        ["keys", "id", "interrupt"],
+        ["resume", "id", "--agent", "other"],
+      ],
+    },
+    {
+      category: "server origins",
+      cases: [
+        ["list", "--url", "ftp://example.com"],
+        ["list", "--url", "https://user:password@example.com"],
+      ],
+    },
+    {
+      category: "creation metadata",
+      cases: [
+        ["create", "--project", "/tmp", "--task", "Fix </user_shell_command> parsing"],
+        ["create", "--project", "/tmp", "--cwd", ""],
+      ],
+    },
+  ]) {
+    for (const args of cases) {
+      expect(() => parseSessionArguments(args), JSON.stringify(args)).toThrow(CommandError);
+      expect(() => parseSessionArguments(args), JSON.stringify(args)).toThrow(
+        expect.objectContaining({ code: "invalid_arguments" }),
+      );
+    }
   }
 });
 
@@ -265,7 +310,7 @@ it("guards only a slash at the start of send input unless forced", () => {
   }
 });
 
-it.each(["--message", "--stdin"])("validates and sends input via %s", async (source) => {
+it("validates and sends input via --message and --stdin", async () => {
   const seen: unknown[] = [];
   const base = await serve((_req, res, body) => {
     seen.push(body);
@@ -273,29 +318,32 @@ it.each(["--message", "--stdin"])("validates and sends input via %s", async (sou
     res.end();
   });
   const message = "/help\ntext";
-  const send = (...flags: string[]) =>
-    cli(
-      [
-        "send",
-        "id",
-        source,
-        ...(source === "--message" ? [message] : []),
-        ...flags,
-        "--url",
-        base,
-        "--json",
-      ],
-      source === "--stdin" ? message : "",
-    );
+  for (const source of ["--message", "--stdin"]) {
+    seen.length = 0;
+    const send = (...flags: string[]) =>
+      cli(
+        [
+          "send",
+          "id",
+          source,
+          ...(source === "--message" ? [message] : []),
+          ...flags,
+          "--url",
+          base,
+          "--json",
+        ],
+        source === "--stdin" ? message : "",
+      );
 
-  const blocked = await send();
-  expect(blocked.code).toBe(1);
-  expect(JSON.parse(blocked.stdout)).toMatchObject({
-    error: { code: "invalid_arguments", message: expect.stringContaining("--force") },
-  });
-  expect(seen).toEqual([]);
-  expect((await send("--force")).code).toBe(0);
-  expect(seen).toEqual([{ message, requireIdle: false }]);
+    const blocked = await send();
+    expect(blocked.code, source).toBe(1);
+    expect(JSON.parse(blocked.stdout), source).toMatchObject({
+      error: { code: "invalid_arguments", message: expect.stringContaining("--force") },
+    });
+    expect(seen, source).toEqual([]);
+    expect((await send("--force")).code, source).toBe(0);
+    expect(seen, source).toEqual([{ message, requireIdle: false }]);
+  }
 });
 
 it("sends 256 KiB through stdin and rejects larger messages before submission", async () => {
@@ -465,16 +513,7 @@ it("renders human output and sends human diagnostics to stderr", async () => {
 });
 
 // Input and terminal routes are covered above; child-specific coverage stays on reads and lifecycle operations.
-it.each([
-  { args: ["inspect", "child"], requests: ["GET /api/v1/sessions/child/messages"] },
-  { args: ["exit", "child"], requests: ["POST /api/v1/sessions/child/exit"] },
-  { args: ["archive", "child"], requests: ["POST /api/v1/sessions/child/archive"] },
-  { args: ["delete", "child"], requests: ["DELETE /api/v1/sessions/child"] },
-  {
-    args: ["resume", "child"],
-    requests: ["POST /api/v1/sessions", "GET /api/v1/sessions/child/messages?limit=1"],
-  },
-])("uses child IDs directly for $args without catalog requests", async ({ args, requests }) => {
+it("uses child IDs directly without catalog requests", async () => {
   const seen: string[] = [];
   const base = await serve((req, res, body) => {
     seen.push(`${req.method} ${req.url}`);
@@ -507,11 +546,24 @@ it.each([
       reply(res, { status: "succeeded", sessionId: "child" });
     } else reply(res, { status: "succeeded", sessionId: "child" });
   });
-  const result = await cli([...args, "--url", base, "--json"]);
-  expect(result.code).toBe(0);
-  expect(result.stdout).not.toContain("private");
-  expect(result.stdout).not.toContain("parent");
-  expect(seen).toEqual(requests);
+  for (const { args, requests } of [
+    { args: ["inspect", "child"], requests: ["GET /api/v1/sessions/child/messages"] },
+    { args: ["exit", "child"], requests: ["POST /api/v1/sessions/child/exit"] },
+    { args: ["archive", "child"], requests: ["POST /api/v1/sessions/child/archive"] },
+    { args: ["delete", "child"], requests: ["DELETE /api/v1/sessions/child"] },
+    {
+      args: ["resume", "child"],
+      requests: ["POST /api/v1/sessions", "GET /api/v1/sessions/child/messages?limit=1"],
+    },
+  ]) {
+    seen.length = 0;
+    const context = JSON.stringify(args);
+    const result = await cli([...args, "--url", base, "--json"]);
+    expect(result.code, context).toBe(0);
+    expect(result.stdout, context).not.toContain("private");
+    expect(result.stdout, context).not.toContain("parent");
+    expect(seen, context).toEqual(requests);
+  }
 });
 
 it("uses command-specific timeout defaults and validates explicit overrides", () => {
@@ -673,7 +725,7 @@ it("prints a follow error as a separate NDJSON line without retry", async () => 
   expect(reads).toBe(2);
 });
 
-it.each([true, false])("follows input hints, answers and idle changes (json=%s)", async (json) => {
+it("follows input hints, answers and idle changes in JSON and text modes", async () => {
   let reads = 0;
   const paths: string[] = [];
   const inputEvents = [
@@ -715,46 +767,50 @@ it.each([true, false])("follows input hints, answers and idle changes (json=%s)"
       total: 2,
     });
   });
-  const result = await cli([
-    "inspect",
-    "id",
-    "--follow",
-    "--count",
-    "2",
-    "--url",
-    base,
-    ...(json ? ["--json"] : []),
-  ]);
-  expect(result.code).toBe(0);
-  expect(paths).toEqual([
-    "/api/v1/sessions/id/messages",
-    "/api/v1/sessions/id/messages?stateRevision=state&after=1",
-    "/api/v1/sessions/id/messages?stateRevision=state&after=2&wait=true",
-  ]);
-  expect(result.stdout).toContain("session terminal id");
-  expect(result.stdout).toContain("Selected");
-  expect(result.stdout).toContain("Which approach?");
-  expect(result.stdout).toContain("Minimal");
-  expect(result.stdout).toContain("Fix the current issue");
-  for (const hidden of ["private-call", "private-question", "callId", "questionId"])
-    expect(result.stdout).not.toContain(hidden);
-  if (json) {
-    const pages = result.stdout
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line));
-    expect(pages).toHaveLength(2);
-    expect(pages[0].total).toBe(2);
-    expect(pages[1].interaction.activity).toBe("idle");
-    expect(pages[1].items[0].answers).toEqual(["Selected"]);
-  } else {
-    expect(result.stdout).toContain("Activity: working");
-    expect(result.stdout).toContain("Activity: idle");
-    expect(result.stdout).toContain("- Selected");
+  for (const json of [true, false]) {
+    reads = 0;
+    paths.length = 0;
+    const result = await cli([
+      "inspect",
+      "id",
+      "--follow",
+      "--count",
+      "2",
+      "--url",
+      base,
+      ...(json ? ["--json"] : []),
+    ]);
+    expect(result.code).toBe(0);
+    expect(paths).toEqual([
+      "/api/v1/sessions/id/messages",
+      "/api/v1/sessions/id/messages?stateRevision=state&after=1",
+      "/api/v1/sessions/id/messages?stateRevision=state&after=2&wait=true",
+    ]);
+    expect(result.stdout).toContain("session terminal id");
+    expect(result.stdout).toContain("Selected");
+    expect(result.stdout).toContain("Which approach?");
+    expect(result.stdout).toContain("Minimal");
+    expect(result.stdout).toContain("Fix the current issue");
+    for (const hidden of ["private-call", "private-question", "callId", "questionId"])
+      expect(result.stdout).not.toContain(hidden);
+    if (json) {
+      const pages = result.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(pages).toHaveLength(2);
+      expect(pages[0].total).toBe(2);
+      expect(pages[1].interaction.activity).toBe("idle");
+      expect(pages[1].items[0].answers).toEqual(["Selected"]);
+    } else {
+      expect(result.stdout).toContain("Activity: working");
+      expect(result.stdout).toContain("Activity: idle");
+      expect(result.stdout).toContain("- Selected");
+    }
   }
 });
 
-it.each([false, true])("filters archived sessions with all=%s", async (include) => {
+it("filters archived sessions based on --all", async () => {
   const base = await serve((_req, res) => {
     reply(res, {
       agents: [],
@@ -767,25 +823,24 @@ it.each([false, true])("filters archived sessions with all=%s", async (include) 
       ].map((session) => ({ title: session.id, agent: "default", updatedAt: null, ...session })),
     });
   });
-  const args = ["list", "--url", base, "--project", "/project", ...(include ? ["--all"] : [])];
-  const json = await cli([...args, "--json"]);
-  expect(json.code).toBe(0);
-  expect(JSON.parse(json.stdout).sessions.map((s: { id: string }) => s.id)).toEqual(
-    include ? ["normal", "live", "archived"] : ["normal", "live"],
-  );
-  const text = await cli(args);
-  expect(text.code).toBe(0);
-  expect(text.stdout.includes("archived")).toBe(include);
+  for (const include of [false, true]) {
+    const args = ["list", "--url", base, "--project", "/project", ...(include ? ["--all"] : [])];
+    const json = await cli([...args, "--json"]);
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout).sessions.map((s: { id: string }) => s.id)).toEqual(
+      include ? ["normal", "live", "archived"] : ["normal", "live"],
+    );
+    const text = await cli(args);
+    expect(text.code).toBe(0);
+    expect(text.stdout.includes("archived")).toBe(include);
+  }
 });
 
 it("rejects all outside list", () => {
   expect(() => parseSessionArguments(["inspect", "id", "--all"])).toThrow();
 });
 
-it.each([
-  ["after", "?after=0"],
-  ["before", ""],
-])("recovers an out-of-range --%s cursor once", async (cursor, recoveryQuery) => {
+it("recovers an out-of-range --after or --before cursor once", async () => {
   const paths: string[] = [];
   const base = await serve((req, res) => {
     paths.push(req.url!);
@@ -800,55 +855,73 @@ it.each([
         stateRevision: "state",
       });
   });
-  const result = await cli(["inspect", "id", `--${cursor}`, "99", "--url", base, "--json"]);
-  expect(result.code).toBe(0);
-  expect(paths).toEqual([
-    `/api/v1/sessions/id/messages?${cursor}=99`,
-    `/api/v1/sessions/id/messages${recoveryQuery}`,
-  ]);
-});
-
-it.each([["--after", "0"], ["--follow"]])("rejects --before with %s", (...flags) => {
-  expect(() => parseSessionArguments(["inspect", "id", "--before", "2", ...flags])).toThrow(
-    CommandError,
-  );
-});
-
-it.each([
-  ["--permission-mode", "invalid"],
-  ["--yolo", "--permission-mode", "default"],
-  ["--yolo", "--permission-mode", "auto"],
-  ["--yolo", "--permission-mode", "yolo"],
-])("rejects invalid permission flags: %s", (...flags) => {
-  for (const args of [
-    ["create", "--project", "/project"],
-    ["resume", "id"],
-  ]) {
-    expect(() => parseSessionArguments([...args, ...flags])).toThrow(CommandError);
+  for (const [cursor, recoveryQuery] of [
+    ["after", "?after=0"],
+    ["before", ""],
+  ] as const) {
+    paths.length = 0;
+    const result = await cli(["inspect", "id", `--${cursor}`, "99", "--url", base, "--json"]);
+    expect(result.code, cursor).toBe(0);
+    expect(paths, cursor).toEqual([
+      `/api/v1/sessions/id/messages?${cursor}=99`,
+      `/api/v1/sessions/id/messages${recoveryQuery}`,
+    ]);
   }
 });
 
-it.each([
-  [[], "default"],
-  [["--permission-mode", "default"], "default"],
-  [["--permission-mode", "auto"], "auto"],
-  [["--permission-mode", "yolo"], "yolo"],
-  [["--yolo"], "yolo"],
-] as const)("sends the requested permission mode for %s", async (flags, permissionMode) => {
+it("rejects --before with --after or --follow", () => {
+  for (const flags of [["--after", "0"], ["--follow"]]) {
+    expect(
+      () => parseSessionArguments(["inspect", "id", "--before", "2", ...flags]),
+      JSON.stringify(flags),
+    ).toThrow(CommandError);
+  }
+});
+
+it("rejects invalid permission flags", () => {
+  for (const flags of [
+    ["--permission-mode", "invalid"],
+    ["--yolo", "--permission-mode", "default"],
+    ["--yolo", "--permission-mode", "auto"],
+    ["--yolo", "--permission-mode", "yolo"],
+  ]) {
+    for (const args of [
+      ["create", "--project", "/project"],
+      ["resume", "id"],
+    ]) {
+      expect(
+        () => parseSessionArguments([...args, ...flags]),
+        JSON.stringify([...args, ...flags]),
+      ).toThrow(CommandError);
+    }
+  }
+});
+
+it("sends the requested permission mode for create and resume", async () => {
   const seen: unknown[] = [];
   const base = await serve((_req, res, body) => {
     seen.push(body);
     reply(res, { status: "failed", error: "stop after submission" });
   });
-  for (const args of [
-    ["create", "--project", "/project"],
-    ["resume", "id"],
-  ]) {
-    await cli([...args, ...flags, "--url", base, "--json"]);
-  }
-  expect(seen).toHaveLength(2);
-  for (const body of seen) {
-    expect(body).toMatchObject({ permissionMode });
+  for (const [flags, permissionMode] of [
+    [[], "default"],
+    [["--permission-mode", "default"], "default"],
+    [["--permission-mode", "auto"], "auto"],
+    [["--permission-mode", "yolo"], "yolo"],
+    [["--yolo"], "yolo"],
+  ] as const) {
+    seen.length = 0;
+    const context = JSON.stringify(flags);
+    for (const args of [
+      ["create", "--project", "/project"],
+      ["resume", "id"],
+    ]) {
+      await cli([...args, ...flags, "--url", base, "--json"]);
+    }
+    expect(seen, context).toHaveLength(2);
+    for (const body of seen) {
+      expect(body, context).toMatchObject({ permissionMode });
+    }
   }
 });
 

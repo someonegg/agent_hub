@@ -29,32 +29,33 @@ async function setup(content: string) {
   return { root, file, source, decode, append, materialize };
 }
 
-it.each([
-  { parent_thread_id: "parent" },
-  { parent_id: "parent" },
-  { source: { subagent: "reviewer" } },
-  { source: { subagent: { thread_spawn: { parent_thread_id: "parent" } } } },
-  { source: { subagent: {} } },
-])(
-  "bounds head reads and filters native metadata %j before completing decoding or normalization",
-  async (marker) => {
+it("bounds head reads and filters native metadata before completing decoding or normalization", async () => {
+  const markers = [
+    { parent_thread_id: "parent" },
+    { parent_id: "parent" },
+    { source: { subagent: "reviewer" } },
+    { source: { subagent: { thread_spawn: { parent_thread_id: "parent" } } } },
+    { source: { subagent: {} } },
+  ];
+  for (const marker of markers) {
+    const label = JSON.stringify(marker);
     const { source, decode, append, materialize } = await setup(
       meta({ id: "test", ...marker }) + padding(),
     );
     const snapshot = await source.refresh();
-    expect(snapshot.sessions).toEqual([]);
-    expect(snapshot.bindings).toEqual([]);
-    expect(snapshot.diagnostics).toEqual([]);
-    expect(decode).toHaveBeenCalledTimes(1);
-    expect(append).not.toHaveBeenCalled();
-    expect(materialize).not.toHaveBeenCalled();
-    expect(source.lastRefreshTelemetry()).toMatchObject({
+    expect(snapshot.sessions, label).toEqual([]);
+    expect(snapshot.bindings, label).toEqual([]);
+    expect(snapshot.diagnostics, label).toEqual([]);
+    expect(decode, label).toHaveBeenCalledTimes(1);
+    expect(append, label).not.toHaveBeenCalled();
+    expect(materialize, label).not.toHaveBeenCalled();
+    expect(source.lastRefreshTelemetry(), label).toMatchObject({
       probeBytes: 65536,
       decodeBytes: 0,
       fullFiles: 0,
     });
-  },
-);
+  }
+});
 
 it("keeps ordinary rollouts with non-subagent metadata fields", async () => {
   const { source, decode } = await setup(
@@ -64,17 +65,21 @@ it("keeps ordinary rollouts with non-subagent metadata fields", async () => {
   expect(decode).toHaveBeenCalledTimes(1);
 });
 
-it.each([
-  padding() + meta({ id: "test", parent_id: "parent" }),
-  meta({ id: "unmatched", parent_id: "parent" }) + padding(),
-  // An incomplete first line requires the complete decoder to establish identity.
-  meta({ id: "test", parent_thread_id: "parent", title: "x".repeat(100_000) }),
-])("falls back to full identity decoding before filtering", async (content) => {
-  const { source, decode, append, materialize } = await setup(content);
-  expect((await source.refresh()).sessions).toEqual([]);
-  expect(decode).toHaveBeenCalledTimes(1);
-  expect(append).not.toHaveBeenCalled();
-  expect(materialize).not.toHaveBeenCalled();
+it("falls back to full identity decoding before filtering", async () => {
+  const contents = [
+    padding() + meta({ id: "test", parent_id: "parent" }),
+    meta({ id: "unmatched", parent_id: "parent" }) + padding(),
+    // An incomplete first line requires the complete decoder to establish identity.
+    meta({ id: "test", parent_thread_id: "parent", title: "x".repeat(100_000) }),
+  ];
+  for (const [index, content] of contents.entries()) {
+    const label = `case ${index}`;
+    const { source, decode, append, materialize } = await setup(content);
+    expect((await source.refresh()).sessions, label).toEqual([]);
+    expect(decode, label).toHaveBeenCalledTimes(1);
+    expect(append, label).not.toHaveBeenCalled();
+    expect(materialize, label).not.toHaveBeenCalled();
+  }
 });
 
 it("uses the filename-matching metadata rather than an earlier unrelated marker", async () => {
@@ -135,12 +140,15 @@ it("defers an incomplete metadata line until it is newline terminated", async ()
   expect((await source.refresh()).sessions).toEqual([]);
 });
 
-it.each(["", padding()])("reads an ordinary rollout once across head and body", async (body) => {
-  const content = meta({ id: "test" }) + body;
-  const { source } = await setup(content);
-  expect((await source.refresh()).sessions).toHaveLength(1);
-  const telemetry = source.lastRefreshTelemetry();
-  expect(telemetry.probeBytes).toBe(Math.min(65536, Buffer.byteLength(content)));
-  expect(telemetry.probeBytes + telemetry.decodeBytes).toBe(Buffer.byteLength(content));
-  expect(telemetry.fullFiles).toBe(1);
+it("reads an ordinary rollout once across head and body", async () => {
+  for (const body of ["", padding()]) {
+    const label = `bodyBytes=${Buffer.byteLength(body)}`;
+    const content = meta({ id: "test" }) + body;
+    const { source } = await setup(content);
+    expect((await source.refresh()).sessions, label).toHaveLength(1);
+    const telemetry = source.lastRefreshTelemetry();
+    expect(telemetry.probeBytes, label).toBe(Math.min(65536, Buffer.byteLength(content)));
+    expect(telemetry.probeBytes + telemetry.decodeBytes, label).toBe(Buffer.byteLength(content));
+    expect(telemetry.fullFiles, label).toBe(1);
+  }
 });

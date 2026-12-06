@@ -180,87 +180,98 @@ describe("observed management operations", () => {
     expect(service.create(input).operationId).toBe(fresh.operationId);
     expect(manager.launch).toHaveBeenCalledTimes(3);
   });
-  it.each(["conflict", "wrong-target", "binding-failure", "wrong-project"])(
-    "explains %s without guessing",
-    async (scenario) => {
+  it("explains conflict, wrong target, binding failure, and wrong project without guessing", async () => {
+    for (const scenario of [
+      "conflict",
+      "wrong-target",
+      "binding-failure",
+      "wrong-project",
+    ] as const) {
       const { service, set, interaction } = setup();
-      const op = service.create({
-        projectDirectory: "/project",
-        worktree: false,
-        requestId: "request-one",
-      });
-      await flush();
-      let record = session("one", op.operationId);
-      if (scenario === "wrong-target")
-        bindings.submit({
-          sessionId: record.id,
-          time: 1,
-          ordinal: 2,
-          position: 0,
-          attempt: {
-            ordinal: 2,
-            valid: true,
-            ...target,
-            sessionName: "ahub-00000000-0000-0000-0000-000000000999",
-            operationId: op.operationId,
-          },
+      try {
+        const op = service.create({
+          projectDirectory: "/project",
+          worktree: false,
+          requestId: "request-one",
         });
-      if (scenario === "wrong-project") record = { ...record, projectDirectory: "/other" };
-      if (scenario === "binding-failure")
-        interaction.describe.mockResolvedValue({
-          supported: true,
-          activity: null,
-          supersededBySessionId: null,
-          attachCommand: null,
-          state: "disconnected",
-        } as never);
-      set({
-        sessions: scenario === "conflict" ? [record, session("two", op.operationId)] : [record],
-      });
-      await service.poll();
-      expect(await service.get(op.operationId)).toMatchObject({
-        status: "unknown",
-        error: expect.any(String),
-      });
-    },
-  );
-  it.each(["auto", "yolo"] as const)(
-    "defaults permission mode, forwards %s, and includes it in request deduplication",
-    async (mode) => {
+        await flush();
+        let record = session("one", op.operationId);
+        if (scenario === "wrong-target")
+          bindings.submit({
+            sessionId: record.id,
+            time: 1,
+            ordinal: 2,
+            position: 0,
+            attempt: {
+              ordinal: 2,
+              valid: true,
+              ...target,
+              sessionName: "ahub-00000000-0000-0000-0000-000000000999",
+              operationId: op.operationId,
+            },
+          });
+        if (scenario === "wrong-project") record = { ...record, projectDirectory: "/other" };
+        if (scenario === "binding-failure")
+          interaction.describe.mockResolvedValue({
+            supported: true,
+            activity: null,
+            supersededBySessionId: null,
+            attachCommand: null,
+            state: "disconnected",
+          } as never);
+        set({
+          sessions: scenario === "conflict" ? [record, session("two", op.operationId)] : [record],
+        });
+        await service.poll();
+        expect(await service.get(op.operationId)).toMatchObject({
+          status: "unknown",
+          error: expect.any(String),
+        });
+      } finally {
+        service.close();
+      }
+    }
+  });
+  it("defaults permission mode, forwards auto/yolo, and includes it in request deduplication", async () => {
+    for (const mode of ["auto", "yolo"] as const) {
       const { service, manager } = setup();
-      const input = {
-        projectDirectory: "/project",
-        worktree: false,
-        requestId: "permission-request",
-      };
-      const first = service.create(input);
-      expect(service.create({ ...input, permissionMode: "default" })).toEqual(first);
-      expect(() => service.create({ ...input, permissionMode: mode })).toThrow(
-        /different parameters/,
-      );
-      await flush();
-      expect(manager.launch).toHaveBeenLastCalledWith({
-        operationId: first.operationId,
-        workingDirectory: "/project",
-        worktree: false,
-        permissionMode: "default",
-        projectDirectory: "/project",
-      });
-      const second = service.create({
-        ...input,
-        requestId: "permission-enabled",
-        permissionMode: mode,
-      });
-      await flush();
-      expect(manager.launch).toHaveBeenLastCalledWith({
-        operationId: second.operationId,
-        workingDirectory: "/project",
-        worktree: false,
-        permissionMode: mode,
-        projectDirectory: "/project",
-      });
-    },
-  );
+      try {
+        const input = {
+          projectDirectory: "/project",
+          worktree: false,
+          requestId: "permission-request",
+        };
+        const first = service.create(input);
+        expect(service.create({ ...input, permissionMode: "default" })).toEqual(first);
+        expect(() => service.create({ ...input, permissionMode: mode })).toThrow(
+          /different parameters/,
+        );
+        await flush();
+        expect(manager.launch).toHaveBeenLastCalledWith({
+          operationId: first.operationId,
+          workingDirectory: "/project",
+          worktree: false,
+          permissionMode: "default",
+          projectDirectory: "/project",
+        });
+        const second = service.create({
+          ...input,
+          requestId: "permission-enabled",
+          permissionMode: mode,
+        });
+        await flush();
+        expect(manager.launch).toHaveBeenLastCalledWith({
+          operationId: second.operationId,
+          workingDirectory: "/project",
+          worktree: false,
+          permissionMode: mode,
+          projectDirectory: "/project",
+        });
+      } finally {
+        service.close();
+      }
+    }
+  });
   it("keeps timeout terminal and never relaunches on queries", async () => {
     const { service, manager, set, time } = setup();
     const op = service.create({
@@ -347,61 +358,77 @@ describe("observed management operations", () => {
   });
 });
 
-describe.each(["archive", "delete"] as const)("%s exit workflow", (type) => {
+describe("archive and delete exit workflows", () => {
   it("revalidates the target, submits exit once, and waits for its disappearance before changing history", async () => {
-    const { service, manager, interaction, set } = setup();
-    set({ sessions: [session()] });
-    interaction.resolveTarget.mockResolvedValue(target);
-    interaction.inspectTarget.mockResolvedValue("alive");
-    const op = service.manage(type, "session");
-    expect(service.manage(type, "session").operationId).toBe(op.operationId);
-    await flush();
-    expect(interaction.resolveTarget).toHaveBeenCalledWith("session");
-    expect(interaction.sendExitKeys).toHaveBeenCalledExactlyOnceWith(
-      target,
-      "session",
-      [{ keys: ["C-c"], delayMs: 0 }],
-      expect.any(Function),
-    );
-    expect(manager[type]).not.toHaveBeenCalled();
-    expect(await service.get(op.operationId)).toMatchObject({
-      phase: "waiting_exit",
-      status: "pending",
-    });
-    expect(interaction.setBusy).toHaveBeenLastCalledWith("session", true);
-    interaction.inspectTarget.mockResolvedValue("exited");
-    await Promise.all([service.poll(), service.poll(), service.get(op.operationId)]);
-    expect(manager[type]).toHaveBeenCalledOnce();
-    expect(await service.get(op.operationId)).toMatchObject({
-      phase: type === "archive" ? "confirming_archive" : "confirming_delete",
-      status: "pending",
-    });
-    set({ sessions: type === "archive" ? [{ ...session(), archived: true }] : [] });
-    await service.poll();
-    await flush();
-    expect(await service.get(op.operationId)).toMatchObject({ status: "succeeded" });
-    expect(interaction.sendExitKeys).toHaveBeenCalledOnce();
-    expect(interaction.setBusy).toHaveBeenLastCalledWith("session", false);
+    for (const type of ["archive", "delete"] as const) {
+      const { service, manager, interaction, set } = setup();
+      try {
+        set({ sessions: [session()] });
+        interaction.resolveTarget.mockResolvedValue(target);
+        interaction.inspectTarget.mockResolvedValue("alive");
+        const op = service.manage(type, "session");
+        expect(service.manage(type, "session").operationId).toBe(op.operationId);
+        await flush();
+        expect(interaction.resolveTarget).toHaveBeenCalledWith("session");
+        expect(interaction.sendExitKeys).toHaveBeenCalledExactlyOnceWith(
+          target,
+          "session",
+          [{ keys: ["C-c"], delayMs: 0 }],
+          expect.any(Function),
+        );
+        expect(manager[type]).not.toHaveBeenCalled();
+        expect(await service.get(op.operationId)).toMatchObject({
+          phase: "waiting_exit",
+          status: "pending",
+        });
+        expect(interaction.setBusy).toHaveBeenLastCalledWith("session", true);
+        interaction.inspectTarget.mockResolvedValue("exited");
+        await Promise.all([service.poll(), service.poll(), service.get(op.operationId)]);
+        expect(manager[type]).toHaveBeenCalledOnce();
+        expect(await service.get(op.operationId)).toMatchObject({
+          phase: type === "archive" ? "confirming_archive" : "confirming_delete",
+          status: "pending",
+        });
+        set({ sessions: type === "archive" ? [{ ...session(), archived: true }] : [] });
+        await service.poll();
+        await flush();
+        expect(await service.get(op.operationId)).toMatchObject({ status: "succeeded" });
+        expect(interaction.sendExitKeys).toHaveBeenCalledOnce();
+        expect(interaction.setBusy).toHaveBeenLastCalledWith("session", false);
+      } finally {
+        service.close();
+      }
+    }
   });
 
   it("never repeats the native operation after command timeout", async () => {
-    const { service, interaction, manager, set } = setup();
-    set({ sessions: [session()] });
-    manager[type].mockRejectedValue(
-      Object.assign(new Error("native command error"), { killed: true }),
-    );
-    const op = service.manage(type, "session");
-    await flush();
-    expect(await service.get(op.operationId)).toMatchObject({
-      status: "unknown",
-      error: "native command error",
-      phase: type === "archive" ? "archiving" : "deleting",
-    });
-    set({ sessions: type === "archive" ? [{ ...session(), archived: true }] : [] });
-    await Promise.all([service.get(op.operationId), service.get(op.operationId), service.poll()]);
-    expect((await service.get(op.operationId))?.status).toBe("unknown");
-    expect(manager[type]).toHaveBeenCalledOnce();
-    expect(interaction.sendExitKeys).not.toHaveBeenCalled();
+    for (const type of ["archive", "delete"] as const) {
+      const { service, interaction, manager, set } = setup();
+      try {
+        set({ sessions: [session()] });
+        manager[type].mockRejectedValue(
+          Object.assign(new Error("native command error"), { killed: true }),
+        );
+        const op = service.manage(type, "session");
+        await flush();
+        expect(await service.get(op.operationId)).toMatchObject({
+          status: "unknown",
+          error: "native command error",
+          phase: type === "archive" ? "archiving" : "deleting",
+        });
+        set({ sessions: type === "archive" ? [{ ...session(), archived: true }] : [] });
+        await Promise.all([
+          service.get(op.operationId),
+          service.get(op.operationId),
+          service.poll(),
+        ]);
+        expect((await service.get(op.operationId))?.status).toBe("unknown");
+        expect(manager[type]).toHaveBeenCalledOnce();
+        expect(interaction.sendExitKeys).not.toHaveBeenCalled();
+      } finally {
+        service.close();
+      }
+    }
   });
 });
 
@@ -579,58 +606,64 @@ it("delegates duplicate native identities to the adapter", async () => {
   expect(await service.get(op.operationId)).toMatchObject({ status: "pending" });
 });
 
-it.each(["not_started", "unknown"] as const)(
-  "preserves explicit launch outcome %s and deduplicates",
-  async (outcome) => {
+it("preserves explicit launch outcomes and deduplicates", async () => {
+  for (const outcome of ["not_started", "unknown"] as const) {
     const { service, manager } = setup();
-    const attach = outcome === "unknown" ? "tmux attach-session -t '=ahub-test:'" : null;
-    manager.launch.mockRejectedValueOnce(
-      new SessionLaunchError(outcome, "launch error", attach, target),
-    );
-    const input = { projectDirectory: "/project", worktree: false, requestId: "launch-outcome" };
-    const op = service.create(input);
-    await flush();
-    const result = await service.get(op.operationId);
-    expect(result).toMatchObject({
-      status: outcome === "unknown" ? "unknown" : "failed",
-      attachCommand: attach,
-    });
-    expect(service.create(input)).toEqual(result);
-    await service.poll();
-    expect(manager.launch).toHaveBeenCalledOnce();
-  },
-);
+    try {
+      const attach = outcome === "unknown" ? "tmux attach-session -t '=ahub-test:'" : null;
+      manager.launch.mockRejectedValueOnce(
+        new SessionLaunchError(outcome, "launch error", attach, target),
+      );
+      const input = { projectDirectory: "/project", worktree: false, requestId: "launch-outcome" };
+      const op = service.create(input);
+      await flush();
+      const result = await service.get(op.operationId);
+      expect(result).toMatchObject({
+        status: outcome === "unknown" ? "unknown" : "failed",
+        attachCommand: attach,
+      });
+      expect(service.create(input)).toEqual(result);
+      await service.poll();
+      expect(manager.launch).toHaveBeenCalledOnce();
+    } finally {
+      service.close();
+    }
+  }
+});
 
-it.each(["archive", "delete"] as const)(
-  "routes %s by source and ignores other-source confirmations",
-  async (type) => {
+it("routes archive and delete by source and ignores other-source confirmations", async () => {
+  for (const type of ["archive", "delete"] as const) {
     const { service, manager, registry, set, interaction } = setup();
-    const other = {
-      ...manager,
-      archive: vi.fn(async () => undefined),
-      delete: vi.fn(async () => undefined),
-    };
-    registry.register("other", other);
-    const local = { ...session(), sourceId: "native-text", archived: type === "delete" };
-    const remote = {
-      ...local,
-      id: "remote",
-      origin: { ...local.origin, agent: "other" },
-    };
-    set({ sessions: [local, remote] });
-    const op = service.manage(type, "remote");
-    await flush();
-    expect(other[type]).toHaveBeenCalledWith("native-text");
-    expect(manager[type]).not.toHaveBeenCalled();
-    expect(interaction.sendExitKeys).not.toHaveBeenCalled();
-    set({ sessions: [{ ...local, archived: true }, remote] });
-    await service.poll();
-    expect((await service.get(op.operationId))?.status).toBe("pending");
-    set({ sessions: type === "delete" ? [local] : [local, { ...remote, archived: true }] });
-    await service.poll();
-    expect((await service.get(op.operationId))?.status).toBe("succeeded");
-  },
-);
+    try {
+      const other = {
+        ...manager,
+        archive: vi.fn(async () => undefined),
+        delete: vi.fn(async () => undefined),
+      };
+      registry.register("other", other);
+      const local = { ...session(), sourceId: "native-text", archived: type === "delete" };
+      const remote = {
+        ...local,
+        id: "remote",
+        origin: { ...local.origin, agent: "other" },
+      };
+      set({ sessions: [local, remote] });
+      const op = service.manage(type, "remote");
+      await flush();
+      expect(other[type]).toHaveBeenCalledWith("native-text");
+      expect(manager[type]).not.toHaveBeenCalled();
+      expect(interaction.sendExitKeys).not.toHaveBeenCalled();
+      set({ sessions: [{ ...local, archived: true }, remote] });
+      await service.poll();
+      expect((await service.get(op.operationId))?.status).toBe("pending");
+      set({ sessions: type === "delete" ? [local] : [local, { ...remote, archived: true }] });
+      await service.poll();
+      expect((await service.get(op.operationId))?.status).toBe("succeeded");
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("never falls back to a default manager for an unregistered source", async () => {
   const { service, manager, interaction, set } = setup();
@@ -794,52 +827,55 @@ describe("standalone exit operations", () => {
   });
 });
 
-it.each(["exit", "archive", "delete"] as const)(
-  "confirms forced pane shutdown before completing %s",
-  async (type) => {
+it("confirms forced pane shutdown before completing exit, archive, and delete", async () => {
+  for (const type of ["exit", "archive", "delete"] as const) {
     const { service, manager, interaction, set, time } = setup(30_000);
-    set({ sessions: [session()] });
-    interaction.resolveTarget.mockResolvedValue(target);
-    interaction.inspectTarget.mockResolvedValue("alive");
-    manager.exitSteps = () => [
-      { steps: [{ keys: ["C-c"] as const, delayMs: 0 }], delayMs: 0 },
-      { steps: [{ keys: ["C-c"] as const, delayMs: 0 }], delayMs: 1_000 },
-      { steps: [{ keys: ["C-c"] as const, delayMs: 0 }], delayMs: 1_000 },
-    ];
-    const op = service.manage(type, "session");
-    await flush();
-    time(1_000);
-    await Promise.all([service.poll(), service.poll()]);
-    time(2_000);
-    await service.poll();
-    time(5_000);
-    await service.poll();
-    expect(interaction.sendExitKeys.mock.calls.map((call) => call[2])).toEqual([
-      [{ keys: ["C-c"], delayMs: 0 }],
-      [{ keys: ["C-c"], delayMs: 0 }],
-      [{ keys: ["C-c"], delayMs: 0 }],
-      [{ keys: ["C-d"], delayMs: 0 }],
-    ]);
-    time(10_000);
-    await Promise.all([service.poll(), service.poll()]);
-    expect(interaction.killTarget).toHaveBeenCalledOnce();
-    expect(manager.archive).not.toHaveBeenCalled();
-    expect(await service.get(op.operationId)).toMatchObject({ status: "pending" });
-    interaction.inspectTarget.mockResolvedValue("exited");
-    await service.poll();
-    if (type === "archive") {
-      expect(manager.archive).toHaveBeenCalledOnce();
-      set({ sessions: [{ ...session(), archived: true }] });
+    try {
+      set({ sessions: [session()] });
+      interaction.resolveTarget.mockResolvedValue(target);
+      interaction.inspectTarget.mockResolvedValue("alive");
+      manager.exitSteps = () => [
+        { steps: [{ keys: ["C-c"] as const, delayMs: 0 }], delayMs: 0 },
+        { steps: [{ keys: ["C-c"] as const, delayMs: 0 }], delayMs: 1_000 },
+        { steps: [{ keys: ["C-c"] as const, delayMs: 0 }], delayMs: 1_000 },
+      ];
+      const op = service.manage(type, "session");
+      await flush();
+      time(1_000);
+      await Promise.all([service.poll(), service.poll()]);
+      time(2_000);
       await service.poll();
-    } else if (type === "delete") {
-      expect(manager.delete).toHaveBeenCalledOnce();
+      time(5_000);
+      await service.poll();
+      expect(interaction.sendExitKeys.mock.calls.map((call) => call[2])).toEqual([
+        [{ keys: ["C-c"], delayMs: 0 }],
+        [{ keys: ["C-c"], delayMs: 0 }],
+        [{ keys: ["C-c"], delayMs: 0 }],
+        [{ keys: ["C-d"], delayMs: 0 }],
+      ]);
+      time(10_000);
+      await Promise.all([service.poll(), service.poll()]);
+      expect(interaction.killTarget).toHaveBeenCalledOnce();
       expect(manager.archive).not.toHaveBeenCalled();
-      set({ sessions: [] });
+      expect(await service.get(op.operationId)).toMatchObject({ status: "pending" });
+      interaction.inspectTarget.mockResolvedValue("exited");
       await service.poll();
-    } else expect(manager.archive).not.toHaveBeenCalled();
-    expect(await service.get(op.operationId)).toMatchObject({ status: "succeeded" });
-  },
-);
+      if (type === "archive") {
+        expect(manager.archive).toHaveBeenCalledOnce();
+        set({ sessions: [{ ...session(), archived: true }] });
+        await service.poll();
+      } else if (type === "delete") {
+        expect(manager.delete).toHaveBeenCalledOnce();
+        expect(manager.archive).not.toHaveBeenCalled();
+        set({ sessions: [] });
+        await service.poll();
+      } else expect(manager.archive).not.toHaveBeenCalled();
+      expect(await service.get(op.operationId)).toMatchObject({ status: "succeeded" });
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("does not kill after binding refresh fails at the force deadline", async () => {
   const { service, interaction, reader, set, time } = setup(30_000);
@@ -952,59 +988,81 @@ describe("safe resume operations", () => {
     );
   });
 
-  it("denies resume when the owning adapter rejects the native identity", async () => {
-    const f = resumable();
-    f.manager.isValidNativeId.mockReturnValue(false);
-    const op = f.service.create(request);
-    await flush();
-    expect(await f.service.get(op.operationId)).toMatchObject({ status: "failed" });
-    expect(f.manager.isValidNativeId).toHaveBeenCalledWith(f.original.sourceId);
-    expect(f.manager.launch).not.toHaveBeenCalled();
-  });
+  it("rejects resume before launch when pre-launch guards fail", async () => {
+    {
+      const f = resumable();
+      try {
+        f.manager.isValidNativeId.mockReturnValue(false);
+        const op = f.service.create(request);
+        await flush();
+        expect(await f.service.get(op.operationId)).toMatchObject({ status: "failed" });
+        expect(f.manager.isValidNativeId).toHaveBeenCalledWith(f.original.sourceId);
+        expect(f.manager.launch).not.toHaveBeenCalled();
+      } finally {
+        f.service.close();
+      }
+    }
 
-  it("blocks resume while another management action owns the session", () => {
-    const f = resumable();
-    f.service.manage("archive", "original");
-    expect(() => f.service.create(request)).toThrow(/Another management/);
-  });
+    {
+      const f = resumable();
+      try {
+        f.service.manage("archive", "original");
+        expect(() => f.service.create(request)).toThrow(/Another management/);
+      } finally {
+        f.service.close();
+      }
+    }
 
-  it("rejects binding changes during runtime validation", async () => {
-    const f = resumable();
-    f.manager.resolveDirectory.mockImplementationOnce(async () => {
-      bindings.submit({
-        sessionId: "original",
-        time: 3,
-        ordinal: 3,
-        position: 0,
-        attempt: { valid: false, ordinal: 3 },
-      });
-      return { directory: "/project" };
-    });
-    const op = f.service.create(request);
-    await flush();
-    expect((await f.service.get(op.operationId))?.status).toBe("failed");
-    expect(f.manager.launch).not.toHaveBeenCalled();
-    expect(f.reader.managementSnapshot).toHaveBeenCalledTimes(1);
-  });
+    {
+      const f = resumable();
+      try {
+        f.manager.resolveDirectory.mockImplementationOnce(async () => {
+          bindings.submit({
+            sessionId: "original",
+            time: 3,
+            ordinal: 3,
+            position: 0,
+            attempt: { valid: false, ordinal: 3 },
+          });
+          return { directory: "/project" };
+        });
+        const op = f.service.create(request);
+        await flush();
+        expect((await f.service.get(op.operationId))?.status).toBe("failed");
+        expect(f.manager.launch).not.toHaveBeenCalled();
+        expect(f.reader.managementSnapshot).toHaveBeenCalledTimes(1);
+      } finally {
+        f.service.close();
+      }
+    }
 
-  it("does not launch an operation invalidated during validation", async () => {
-    const f = resumable();
-    f.manager.resolveDirectory.mockImplementationOnce(async () => {
-      f.service.close();
-      return { directory: "/project" };
-    });
-    f.service.create(request);
-    await flush();
-    expect(f.manager.launch).not.toHaveBeenCalled();
-  });
+    {
+      const f = resumable();
+      try {
+        f.manager.resolveDirectory.mockImplementationOnce(async () => {
+          f.service.close();
+          return { directory: "/project" };
+        });
+        f.service.create(request);
+        await flush();
+        expect(f.manager.launch).not.toHaveBeenCalled();
+      } finally {
+        f.service.close();
+      }
+    }
 
-  it("does not launch an archived session", async () => {
-    const f = resumable();
-    f.set({ sessions: [{ ...f.original, archived: true }] });
-    const op = f.service.create(request);
-    await flush();
-    expect((await f.service.get(op.operationId))?.status).toBe("failed");
-    expect(f.manager.launch).not.toHaveBeenCalled();
+    {
+      const f = resumable();
+      try {
+        f.set({ sessions: [{ ...f.original, archived: true }] });
+        const op = f.service.create(request);
+        await flush();
+        expect((await f.service.get(op.operationId))?.status).toBe("failed");
+        expect(f.manager.launch).not.toHaveBeenCalled();
+      } finally {
+        f.service.close();
+      }
+    }
   });
 
   it("does not associate a resumed operation with a different session", async () => {
@@ -1060,26 +1118,29 @@ describe("safe resume operations", () => {
     expect(f.manager.launch).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["default", "auto", "yolo"] as const)(
-    "uses the original agent and forwards %s on resume",
-    async (mode) => {
+  it("uses the original agent and forwards permission mode on resume", async () => {
+    for (const mode of ["default", "auto", "yolo"] as const) {
       const f = resumable();
-      f.registry.register("other", { ...f.manager });
-      const op = f.service.create({ ...request, permissionMode: mode });
-      await flush();
-      expect(f.manager.launch).toHaveBeenCalledWith({
-        operationId: op.operationId,
-        workingDirectory: "/project",
-        worktree: false,
-        permissionMode: mode,
-        resumeNativeId: f.original.sourceId,
-        projectDirectory: f.original.projectDirectory,
-      });
-      expect(() => f.service.create({ ...request, projectDirectory: "/other" } as never)).toThrow(
-        /only/,
-      );
-    },
-  );
+      try {
+        f.registry.register("other", { ...f.manager });
+        const op = f.service.create({ ...request, permissionMode: mode });
+        await flush();
+        expect(f.manager.launch).toHaveBeenCalledWith({
+          operationId: op.operationId,
+          workingDirectory: "/project",
+          worktree: false,
+          permissionMode: mode,
+          resumeNativeId: f.original.sourceId,
+          projectDirectory: f.original.projectDirectory,
+        });
+        expect(() => f.service.create({ ...request, projectDirectory: "/other" } as never)).toThrow(
+          /only/,
+        );
+      } finally {
+        f.service.close();
+      }
+    }
+  });
 });
 
 describe("session upload cleanup", () => {
@@ -1122,31 +1183,42 @@ describe("session upload cleanup", () => {
     expect(uploads.cleanup).toHaveBeenCalledTimes(2);
     log.mockRestore();
   });
-  it("does not trigger cleanup after an unconfirmed deletion times out", async () => {
-    const uploads = cleanup();
-    const { service, manager, set, time } = setup(30000, uploads);
-    set({ sessions: [{ ...session(), archived: true }] });
-    const op = service.manage("delete", "session");
-    await flush();
-    expect(manager.delete).toHaveBeenCalledOnce();
-    time(30001);
-    await service.poll();
-    expect(await service.get(op.operationId)).toMatchObject({ status: "unknown" });
-    expect(uploads.cleanup).not.toHaveBeenCalled();
-  });
-  it("retains uploads after native failure, archive, and exit", async () => {
-    const uploads = cleanup();
-    const { service, manager, set } = setup(30000, uploads);
-    set({ sessions: [{ ...session(), archived: true }] });
-    manager.delete.mockRejectedValueOnce(new Error("native failure"));
-    const op = service.manage("delete", "session");
-    await flush();
-    expect(await service.get(op.operationId)).toMatchObject({ status: "failed" });
-    service.manage("archive", "session");
-    await flush();
-    service.manage("exit", "session");
-    await flush();
-    expect(uploads.cleanup).not.toHaveBeenCalled();
+  it("retains uploads after unconfirmed deletion timeout, native failure, archive, and exit", async () => {
+    {
+      const uploads = cleanup();
+      const { service, manager, set, time } = setup(30000, uploads);
+      try {
+        set({ sessions: [{ ...session(), archived: true }] });
+        const op = service.manage("delete", "session");
+        await flush();
+        expect(manager.delete).toHaveBeenCalledOnce();
+        time(30001);
+        await service.poll();
+        expect(await service.get(op.operationId)).toMatchObject({ status: "unknown" });
+        expect(uploads.cleanup).not.toHaveBeenCalled();
+      } finally {
+        service.close();
+      }
+    }
+
+    {
+      const uploads = cleanup();
+      const { service, manager, set } = setup(30000, uploads);
+      try {
+        set({ sessions: [{ ...session(), archived: true }] });
+        manager.delete.mockRejectedValueOnce(new Error("native failure"));
+        const op = service.manage("delete", "session");
+        await flush();
+        expect(await service.get(op.operationId)).toMatchObject({ status: "failed" });
+        service.manage("archive", "session");
+        await flush();
+        service.manage("exit", "session");
+        await flush();
+        expect(uploads.cleanup).not.toHaveBeenCalled();
+      } finally {
+        service.close();
+      }
+    }
   });
 });
 
@@ -1255,22 +1327,28 @@ describe("creation project and working directories", () => {
     });
   });
 
-  it.each(["/project", "/working"])("does not launch when %s is unavailable", async (missing) => {
-    const f = setup();
-    f.manager.resolveDirectory.mockImplementation(async (directory) => {
-      if (directory === missing)
-        throw Object.assign(new Error("Missing directory"), { code: "ENOENT" });
-      return { directory };
-    });
-    const op = f.service.create({
-      projectDirectory: "/project",
-      workingDirectory: "/working",
-      worktree: false,
-      requestId: "missing-directory",
-    });
-    await flush();
-    expect(await f.service.get(op.operationId)).toMatchObject({ status: "failed" });
-    expect(f.manager.launch).not.toHaveBeenCalled();
+  it("does not launch when the project or working directory is unavailable", async () => {
+    for (const missing of ["/project", "/working"] as const) {
+      const f = setup();
+      try {
+        f.manager.resolveDirectory.mockImplementation(async (directory) => {
+          if (directory === missing)
+            throw Object.assign(new Error("Missing directory"), { code: "ENOENT" });
+          return { directory };
+        });
+        const op = f.service.create({
+          projectDirectory: "/project",
+          workingDirectory: "/working",
+          worktree: false,
+          requestId: "missing-directory",
+        });
+        await flush();
+        expect(await f.service.get(op.operationId)).toMatchObject({ status: "failed" });
+        expect(f.manager.launch).not.toHaveBeenCalled();
+      } finally {
+        f.service.close();
+      }
+    }
   });
 
   it("resumes from the original working directory while retaining project association", async () => {
@@ -1319,30 +1397,33 @@ it("rejects unsupported archive before resolving a target or sending keys", asyn
   expect(interaction.killTarget).not.toHaveBeenCalled();
 });
 
-it.each(["query", "ownership", "timeout"] as const)(
-  "retains history and uploads when delete exit encounters %s",
-  async (failure) => {
+it("retains history and uploads when delete exit encounters query, ownership, or timeout failures", async () => {
+  for (const failure of ["query", "ownership", "timeout"] as const) {
     const uploads = { cleanup: vi.fn(async () => {}) };
     const { service, manager, interaction, set, time } = setup(30_000, uploads);
-    set({ sessions: [session()] });
-    interaction.resolveTarget.mockResolvedValue(target);
-    interaction.inspectTarget.mockResolvedValue("alive");
-    const op = service.manage("delete", "session");
-    await flush();
-    if (failure === "timeout") time(30_001);
-    else
-      interaction.inspectTarget.mockRejectedValue(
-        new Error(failure === "ownership" ? "Target ownership changed" : "permission denied"),
-      );
-    await service.poll();
-    expect(await service.get(op.operationId)).toMatchObject({ status: "unknown" });
-    interaction.inspectTarget.mockResolvedValue("exited");
-    await service.poll();
-    expect(manager.delete).not.toHaveBeenCalled();
-    expect(manager.archive).not.toHaveBeenCalled();
-    expect(uploads.cleanup).not.toHaveBeenCalled();
-  },
-);
+    try {
+      set({ sessions: [session()] });
+      interaction.resolveTarget.mockResolvedValue(target);
+      interaction.inspectTarget.mockResolvedValue("alive");
+      const op = service.manage("delete", "session");
+      await flush();
+      if (failure === "timeout") time(30_001);
+      else
+        interaction.inspectTarget.mockRejectedValue(
+          new Error(failure === "ownership" ? "Target ownership changed" : "permission denied"),
+        );
+      await service.poll();
+      expect(await service.get(op.operationId)).toMatchObject({ status: "unknown" });
+      interaction.inspectTarget.mockResolvedValue("exited");
+      await service.poll();
+      expect(manager.delete).not.toHaveBeenCalled();
+      expect(manager.archive).not.toHaveBeenCalled();
+      expect(uploads.cleanup).not.toHaveBeenCalled();
+    } finally {
+      service.close();
+    }
+  }
+});
 
 it("gives delete and confirmation fresh budgets after a slow exit", async () => {
   const { service, manager, interaction, set, time } = setup(30_000);
