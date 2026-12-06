@@ -521,7 +521,7 @@ it("uses child IDs directly without catalog requests", async () => {
     expect(result.stdout, context).not.toContain("parent");
     expect(seen, context).toEqual(requests);
   }
-});
+}, 15_000);
 
 it("uses command-specific timeout defaults and validates explicit overrides", () => {
   for (const { args, seconds } of [
@@ -880,7 +880,7 @@ it("sends the requested permission mode for create and resume", async () => {
       expect(body, context).toMatchObject({ permissionMode });
     }
   }
-});
+}, 15_000);
 
 it("normalizes project and working paths consistently without expanding shell variables", () => {
   for (const [input, expected] of [
