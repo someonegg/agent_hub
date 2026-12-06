@@ -79,18 +79,20 @@ it("streams updates and cancels the subscription when the client leaves", async 
   expect(signal.aborted).toBe(true);
 });
 
-it.each([
-  ["session_not_found", false],
-  ["interaction_not_connected", false],
-  ["operation_result_unknown", true],
-] as const)("sends structured %s errors with retryable=%s", async (code, retryable) => {
-  const server = await start(async () => {
-    throw new SessionInteractionError(code, "failure");
-  });
-  const client = server.connect();
-  const close = closed(client.socket);
-  expect(await close).toBe(retryable ? 1013 : 1008);
-  expect(client.messages).toEqual([{ type: "error", code, message: "failure", retryable }]);
+it("sends structured errors with expected retryability and close codes", async () => {
+  for (const [code, retryable] of [
+    ["session_not_found", false],
+    ["interaction_not_connected", false],
+    ["operation_result_unknown", true],
+  ] as const) {
+    const server = await start(async () => {
+      throw new SessionInteractionError(code, "failure");
+    });
+    const client = server.connect();
+    const close = closed(client.socket);
+    expect(await close, code).toBe(retryable ? 1013 : 1008);
+    expect(client.messages, code).toEqual([{ type: "error", code, message: "failure", retryable }]);
+  }
 });
 
 it("reports unavailable interaction after upgrading", async () => {
@@ -104,23 +106,25 @@ it("reports unavailable interaction after upgrading", async () => {
   ]);
 });
 
-it.each([
-  ["/api/v1/sessions/invalid/terminal-preview", undefined, 404],
-  [`/api/v1/sessions/${PREVIEW_SESSION_ID}/terminal-preview?unexpected=1`, undefined, 400],
-  [`/api/v1/sessions/${PREVIEW_SESSION_ID}/terminal-preview`, "https://other.example", 403],
-] as const)("rejects invalid upgrade %s (%s)", async (path, origin, status) => {
+it("rejects invalid upgrades before subscribing", async () => {
   const server = await start();
-  const socket = new WebSocket(`${server.base}${path}`, { origin });
-  socket.on("error", () => {});
-  const response = await new Promise<number>((resolve) => {
-    socket.once("unexpected-response", (_request, response) => {
-      response.resume();
-      socket.terminate();
-      resolve(response.statusCode!);
+  for (const [path, origin, status] of [
+    ["/api/v1/sessions/invalid/terminal-preview", undefined, 404],
+    [`/api/v1/sessions/${PREVIEW_SESSION_ID}/terminal-preview?unexpected=1`, undefined, 400],
+    [`/api/v1/sessions/${PREVIEW_SESSION_ID}/terminal-preview`, "https://other.example", 403],
+  ] as const) {
+    const socket = new WebSocket(`${server.base}${path}`, { origin });
+    socket.on("error", () => {});
+    const response = await new Promise<number>((resolve) => {
+      socket.once("unexpected-response", (_request, response) => {
+        response.resume();
+        socket.terminate();
+        resolve(response.statusCode!);
+      });
     });
-  });
-  expect(response).toBe(status);
-  expect(server.subscribePreview).not.toHaveBeenCalled();
+    expect(response, `${path} (${origin ?? "none"})`).toBe(status);
+    expect(server.subscribePreview).not.toHaveBeenCalled();
+  }
 });
 
 it("accepts same-origin upgrades and advertises the exact WebSocket CSP source", async () => {
@@ -295,18 +299,17 @@ it("forces unresponsive close handshakes to terminate after one second", async (
   }
 });
 
-it.each([false, true])(
-  "serves WSS through the configured TLS server (mTLS: %s)",
-  async (mutual) => {
-    const directory = await createTempDirectory("codex-preview-tls-");
-    const certificatePath = join(directory, "server.pem"),
-      privateKeyPath = join(directory, "server.key"),
-      certificateAuthorityPath = join(directory, "ca.pem");
-    await Promise.all([
-      writeFile(certificatePath, TEST_SERVER_CERTIFICATE),
-      writeFile(privateKeyPath, TEST_SERVER_KEY),
-      writeFile(certificateAuthorityPath, TEST_CA),
-    ]);
+it("serves WSS through the configured TLS server with and without mTLS", async () => {
+  const directory = await createTempDirectory("codex-preview-tls-");
+  const certificatePath = join(directory, "server.pem"),
+    privateKeyPath = join(directory, "server.key"),
+    certificateAuthorityPath = join(directory, "ca.pem");
+  await Promise.all([
+    writeFile(certificatePath, TEST_SERVER_CERTIFICATE),
+    writeFile(privateKeyPath, TEST_SERVER_KEY),
+    writeFile(certificateAuthorityPath, TEST_CA),
+  ]);
+  for (const mutual of [false, true]) {
     const server = await startPreviewServer(
       {
         subscribePreview: async (_id, frame) => {
@@ -333,5 +336,5 @@ it.each([false, true])(
       const unauthenticated = server.connect(undefined, { ca: TEST_CA });
       await expect(opened(unauthenticated.socket)).rejects.toThrow();
     }
-  },
-);
+  }
+});

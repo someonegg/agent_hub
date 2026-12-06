@@ -240,84 +240,85 @@ describe("tmux interaction transport", () => {
     expect(runner.calls.filter((call) => call.args.at(-1) === "Enter")).toHaveLength(0);
   });
 
-  it("cleans up a temporary buffer when loading it fails", async () => {
+  it("cleans up temporary buffers and preserves original load or paste failures", async () => {
     const socketPath = await unixSocket();
-    const runner = new FakeRunner();
-    const service = new TmuxInteractionService(runner);
-    const binding = await service.connect({
-      ordinal: 1,
-      valid: true,
-      socketPath,
-      sessionName: MAIN,
-    });
-    const loadFailure = new InteractionTransportError("timeout", "result unknown");
-    runner.failure = (call) => (call.args[0] === "load-buffer" ? loadFailure : null);
 
-    await expect(service.sendMessage(binding, "hello")).rejects.toBe(loadFailure);
-    const load = runner.calls.find((call) => call.args[0] === "load-buffer");
-    expect(runner.calls.find((call) => call.args[0] === "delete-buffer")?.args).toEqual([
-      "delete-buffer",
-      "-b",
-      load?.args[2],
-    ]);
-    expect(runner.calls.some((call) => call.args[0] === "paste-buffer")).toBe(false);
-  });
+    {
+      const runner = new FakeRunner();
+      const service = new TmuxInteractionService(runner);
+      const binding = await service.connect({
+        ordinal: 1,
+        valid: true,
+        socketPath,
+        sessionName: MAIN,
+      });
+      const loadFailure = new InteractionTransportError("timeout", "result unknown");
+      runner.failure = (call) => (call.args[0] === "load-buffer" ? loadFailure : null);
 
-  it("preserves a load failure when deleting its temporary buffer also fails", async () => {
-    const socketPath = await unixSocket();
-    const runner = new FakeRunner();
-    const service = new TmuxInteractionService(runner);
-    const binding = await service.connect({
-      ordinal: 1,
-      valid: true,
-      socketPath,
-      sessionName: MAIN,
-    });
-    const loadFailure = new InteractionTransportError("command_failed", "load failed");
-    runner.failure = (call) => {
-      if (call.args[0] === "load-buffer") return loadFailure;
-      if (call.args[0] === "delete-buffer") {
-        return new InteractionTransportError("command_failed", "buffer missing");
-      }
-      return null;
-    };
+      await expect(service.sendMessage(binding, "hello")).rejects.toBe(loadFailure);
+      const load = runner.calls.find((call) => call.args[0] === "load-buffer");
+      expect(runner.calls.find((call) => call.args[0] === "delete-buffer")?.args).toEqual([
+        "delete-buffer",
+        "-b",
+        load?.args[2],
+      ]);
+      expect(runner.calls.some((call) => call.args[0] === "paste-buffer")).toBe(false);
+    }
 
-    await expect(service.sendMessage(binding, "hello")).rejects.toBe(loadFailure);
-    expect(runner.calls.map((call) => call.args[0])).toEqual([
-      "list-sessions",
-      "list-sessions",
-      "load-buffer",
-      "delete-buffer",
-    ]);
-  });
+    {
+      const runner = new FakeRunner();
+      const service = new TmuxInteractionService(runner);
+      const binding = await service.connect({
+        ordinal: 1,
+        valid: true,
+        socketPath,
+        sessionName: MAIN,
+      });
+      const loadFailure = new InteractionTransportError("command_failed", "load failed");
+      runner.failure = (call) => {
+        if (call.args[0] === "load-buffer") return loadFailure;
+        if (call.args[0] === "delete-buffer") {
+          return new InteractionTransportError("command_failed", "buffer missing");
+        }
+        return null;
+      };
 
-  it("preserves a paste failure when deleting its temporary buffer also fails", async () => {
-    const socketPath = await unixSocket();
-    const runner = new FakeRunner();
-    const service = new TmuxInteractionService(runner);
-    const binding = await service.connect({
-      ordinal: 1,
-      valid: true,
-      socketPath,
-      sessionName: MAIN,
-    });
-    const pasteFailure = new InteractionTransportError("command_failed", "pane disappeared");
-    runner.failure = (call) => {
-      if (call.args[0] === "paste-buffer") return pasteFailure;
-      if (call.args[0] === "delete-buffer") {
-        return new InteractionTransportError("command_failed", "buffer missing");
-      }
-      return null;
-    };
+      await expect(service.sendMessage(binding, "hello")).rejects.toBe(loadFailure);
+      expect(runner.calls.map((call) => call.args[0])).toEqual([
+        "list-sessions",
+        "list-sessions",
+        "load-buffer",
+        "delete-buffer",
+      ]);
+    }
 
-    await expect(service.sendMessage(binding, "hello")).rejects.toBe(pasteFailure);
-    expect(runner.calls.map((call) => call.args[0])).toEqual([
-      "list-sessions",
-      "list-sessions",
-      "load-buffer",
-      "paste-buffer",
-      "delete-buffer",
-    ]);
+    {
+      const runner = new FakeRunner();
+      const service = new TmuxInteractionService(runner);
+      const binding = await service.connect({
+        ordinal: 1,
+        valid: true,
+        socketPath,
+        sessionName: MAIN,
+      });
+      const pasteFailure = new InteractionTransportError("command_failed", "pane disappeared");
+      runner.failure = (call) => {
+        if (call.args[0] === "paste-buffer") return pasteFailure;
+        if (call.args[0] === "delete-buffer") {
+          return new InteractionTransportError("command_failed", "buffer missing");
+        }
+        return null;
+      };
+
+      await expect(service.sendMessage(binding, "hello")).rejects.toBe(pasteFailure);
+      expect(runner.calls.map((call) => call.args[0])).toEqual([
+        "list-sessions",
+        "list-sessions",
+        "load-buffer",
+        "paste-buffer",
+        "delete-buffer",
+      ]);
+    }
   });
 });
 
@@ -341,10 +342,9 @@ it("freshly resolves disconnected and dead targets and observes the original ide
   expect(await service.inspect(binding)).toBe("alive");
 });
 
-it.each(["timeout", "command_failed"] as const)(
-  "does not treat %s as exit evidence for a listening socket",
-  async (code) => {
-    const socketPath = await unixSocket();
+it("does not treat timeout or command_failed as exit evidence for a listening socket", async () => {
+  const socketPath = await unixSocket();
+  for (const code of ["timeout", "command_failed"] as const) {
     const runner = new FakeRunner();
     const service = new TmuxInteractionService(runner);
     const binding = await service.connect({
@@ -363,8 +363,8 @@ it.each(["timeout", "command_failed"] as const)(
         sessionName: MAIN,
       }),
     ).rejects.toMatchObject({ code });
-  },
-);
+  }
+});
 
 it("disconnects a missing session before sending or after capture failure", async () => {
   const socketPath = await unixSocket();
@@ -691,9 +691,8 @@ it("prepares sends, captures, and subscriptions without extra upper-layer probes
   }
 });
 
-it.each(["%1", "AHUB-00000000-0000-0000-0000-000000000001"])(
-  "rejects invalid session name %s before querying",
-  async (sessionName) => {
+it("rejects invalid session names before querying", async () => {
+  for (const sessionName of ["%1", "AHUB-00000000-0000-0000-0000-000000000001"]) {
     const runner = new FakeRunner();
     const service = new TmuxInteractionService(runner);
     expect(
@@ -705,13 +704,12 @@ it.each(["%1", "AHUB-00000000-0000-0000-0000-000000000001"])(
       }),
     ).toBeNull();
     expect(runner.calls).toEqual([]);
-  },
-);
+  }
+});
 
-it.each(["alive", "query_failed"])(
-  "preserves capture errors when fallback is %s",
-  async (state) => {
-    const socketPath = await unixSocket();
+it("preserves capture errors when fallback is alive or query_failed", async () => {
+  const socketPath = await unixSocket();
+  for (const state of ["alive", "query_failed"] as const) {
     const runner = new FakeRunner();
     const service = new TmuxInteractionService(runner);
     const error = new InteractionTransportError("command_failed", "capture failed");
@@ -728,8 +726,8 @@ it.each(["alive", "query_failed"])(
       }),
     ).rejects.toBe(error);
     expect(runner.calls.map((call) => call.args[0])).toEqual(["capture-pane", "list-sessions"]);
-  },
-);
+  }
+});
 
 it("maps send-keys command_failed to disconnected only when target absence is confirmed", async () => {
   const socketPath = await unixSocket();
@@ -752,10 +750,9 @@ it("maps send-keys command_failed to disconnected only when target absence is co
   ]);
 });
 
-it.each(["alive", "query_failed"] as const)(
-  "preserves send-keys command_failed when fallback probe is %s",
-  async (state) => {
-    const socketPath = await unixSocket();
+it("preserves send-keys command_failed when fallback probe is alive or query_failed", async () => {
+  const socketPath = await unixSocket();
+  for (const state of ["alive", "query_failed"] as const) {
     const runner = new FakeRunner();
     const service = new TmuxInteractionService(runner);
     const error = new InteractionTransportError("command_failed", "send failed");
@@ -778,8 +775,8 @@ it.each(["alive", "query_failed"] as const)(
       "send-keys",
       "list-sessions",
     ]);
-  },
-);
+  }
+});
 
 it("preserves send-keys timeout without probing target absence", async () => {
   const socketPath = await unixSocket();

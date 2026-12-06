@@ -46,37 +46,37 @@ const agents = [
   { nickname: "beta", runtimeName: "codex" },
 ];
 
-it.each(["project", "agent"])(
-  "lists %s as sorted text and JSON through the existing API",
-  async (kind) => {
-    const requests: string[] = [];
-    const url = await serve((req, res) => {
-      requests.push(`${req.method} ${req.url}`);
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          projects: [projects[1], projects[0], projects[1]],
-          agents: [...agents].reverse(),
-          sessions: [],
-          revision: "1",
-        }),
-      );
-    });
+it("lists projects and agents as sorted text and JSON through the existing API", async () => {
+  const requests: string[] = [];
+  const url = await serve((req, res) => {
+    requests.push(`${req.method} ${req.url}`);
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        projects: [projects[1], projects[0], projects[1]],
+        agents: [...agents].reverse(),
+        sessions: [],
+        revision: "1",
+      }),
+    );
+  });
+  for (const kind of ["project", "agent"]) {
+    requests.length = 0;
     const text = await cli([kind, "list", "--url", url]);
-    expect(text.code).toBe(0);
-    expect(text.stderr).toBe("");
-    expect(text.stdout).toBe(
+    expect(text.code, kind).toBe(0);
+    expect(text.stderr, kind).toBe("");
+    expect(text.stdout, kind).toBe(
       kind === "project"
         ? "DIRECTORY\n/a/project\n/z/project\n"
         : "NICKNAME  RUNTIME  ARCHIVE\nalpha     claude   false\nalpha     codex    true\nbeta      codex    -\n",
     );
     const json = await cli([kind, "list", "--json"], url);
-    expect(json.code).toBe(0);
-    expect(json.stderr).toBe("");
-    expect(JSON.parse(json.stdout)).toEqual(kind === "project" ? projects : agents);
-    expect(requests).toEqual(["GET /api/v1/sessions", "GET /api/v1/sessions"]);
-  },
-);
+    expect(json.code, kind).toBe(0);
+    expect(json.stderr, kind).toBe("");
+    expect(JSON.parse(json.stdout), kind).toEqual(kind === "project" ? projects : agents);
+    expect(requests, kind).toEqual(["GET /api/v1/sessions", "GET /api/v1/sessions"]);
+  }
+});
 
 it("handles catalog help, empty lists and errors", async () => {
   const kind = "project";
@@ -112,23 +112,25 @@ it("handles catalog help, empty lists and errors", async () => {
   expect(JSON.parse(timeout.stdout).error.code).toBe("query_failed");
 });
 
-it.each([
-  { category: "positionals", cases: [["create"], ["list", "extra"]] },
-  { category: "unknown options", cases: [["list", "--unknown"]] },
-  {
-    category: "timeout bounds",
-    cases: [
-      ["list", "--timeout", "0"],
-      ["list", "--timeout", "2147484"],
-    ],
-  },
-  { category: "non-origin URLs", cases: [["list", "--url", "http://example.com/path"]] },
-])("rejects invalid catalog $category", ({ cases }) => {
-  for (const args of cases) {
-    expect(() => parseCatalogArguments(args), JSON.stringify(args)).toThrow(CommandError);
-    expect(() => parseCatalogArguments(args), JSON.stringify(args)).toThrow(
-      expect.objectContaining({ code: "invalid_arguments" }),
-    );
+it("rejects invalid catalog arguments", () => {
+  for (const { cases } of [
+    { category: "positionals", cases: [["create"], ["list", "extra"]] },
+    { category: "unknown options", cases: [["list", "--unknown"]] },
+    {
+      category: "timeout bounds",
+      cases: [
+        ["list", "--timeout", "0"],
+        ["list", "--timeout", "2147484"],
+      ],
+    },
+    { category: "non-origin URLs", cases: [["list", "--url", "http://example.com/path"]] },
+  ]) {
+    for (const args of cases) {
+      expect(() => parseCatalogArguments(args), JSON.stringify(args)).toThrow(CommandError);
+      expect(() => parseCatalogArguments(args), JSON.stringify(args)).toThrow(
+        expect.objectContaining({ code: "invalid_arguments" }),
+      );
+    }
   }
 });
 

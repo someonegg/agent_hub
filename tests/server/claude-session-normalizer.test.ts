@@ -283,54 +283,60 @@ describe("Claude incremental allocation", () => {
   });
 
   const okBlock = [{ type: "text", text: "OK" }];
-  it.each([
-    {
-      name: "substantial assistant reply",
-      rows: [
-        message("assistant", "Native Claude integration response"),
-        message("assistant", "OK"),
-      ],
-      expected: ["assistant:Native Claude integration response", "assistant:OK"],
-    },
-    {
-      name: "API error marked with isApiErrorMessage",
-      rows: [{ ...message("assistant", okBlock), isApiErrorMessage: true }],
-    },
-    {
-      name: "synthetic model error",
-      rows: [message("assistant", okBlock, { model: "<synthetic>" })],
-    },
-    {
-      name: "assistant row with tool_use block",
-      rows: [
-        message("assistant", [...okBlock, { type: "tool_use", id: "t1", name: "Read", input: {} }]),
-      ],
-    },
-    {
-      name: "assistant row with tool_use stop_reason",
-      rows: [message("assistant", okBlock, { stop_reason: "tool_use" })],
-    },
-    ...["msg_b", undefined].map((id) => ({
-      name: `${id === undefined ? "missing" : "different"} assistant message ID after thinking row`,
-      rows: [
-        message("assistant", [{ type: "thinking", thinking: "hmm" }], {
-          id: "msg_a",
-          stop_reason: null,
-        }),
-        message("assistant", okBlock, { id, stop_reason: "end_turn" }),
-      ],
-    })),
-    {
-      name: "user interruption clears pending binding reply",
-      rows: [message("user", "[Request interrupted by user]"), message("assistant", "OK")],
-    },
-    {
-      name: "local command clears pending binding reply",
-      rows: [message("user", "<command-name>/help</command-name>"), message("assistant", "OK")],
-    },
-  ])("retains visible replies after a binding ($name)", ({ rows, expected = ["assistant:OK"] }) => {
-    const state = append(createClaudeState(id), bindingPrompt, ...rows);
-    expect(timelineContent(state)).toEqual(expected);
+  it("retains visible replies after a binding", () => {
+    const cases: { name: string; rows: Record<string, unknown>[]; expected?: string[] }[] = [
+      {
+        name: "substantial assistant reply",
+        rows: [
+          message("assistant", "Native Claude integration response"),
+          message("assistant", "OK"),
+        ],
+        expected: ["assistant:Native Claude integration response", "assistant:OK"],
+      },
+      {
+        name: "API error marked with isApiErrorMessage",
+        rows: [{ ...message("assistant", okBlock), isApiErrorMessage: true }],
+      },
+      {
+        name: "synthetic model error",
+        rows: [message("assistant", okBlock, { model: "<synthetic>" })],
+      },
+      {
+        name: "assistant row with tool_use block",
+        rows: [
+          message("assistant", [
+            ...okBlock,
+            { type: "tool_use", id: "t1", name: "Read", input: {} },
+          ]),
+        ],
+      },
+      {
+        name: "assistant row with tool_use stop_reason",
+        rows: [message("assistant", okBlock, { stop_reason: "tool_use" })],
+      },
+      ...["msg_b", undefined].map((msgId) => ({
+        name: `${msgId === undefined ? "missing" : "different"} assistant message ID after thinking row`,
+        rows: [
+          message("assistant", [{ type: "thinking", thinking: "hmm" }], {
+            id: "msg_a",
+            stop_reason: null,
+          }),
+          message("assistant", okBlock, { id: msgId, stop_reason: "end_turn" }),
+        ],
+      })),
+      {
+        name: "user interruption clears pending binding reply",
+        rows: [message("user", "[Request interrupted by user]"), message("assistant", "OK")],
+      },
+      {
+        name: "local command clears pending binding reply",
+        rows: [message("user", "<command-name>/help</command-name>"), message("assistant", "OK")],
+      },
+    ];
+    for (const { name, rows, expected = ["assistant:OK"] } of cases) {
+      const state = append(createClaudeState(id), bindingPrompt, ...rows);
+      expect(timelineContent(state), name).toEqual(expected);
+    }
   });
 
   it("copies the timeline only when emitting and preserves existing items", () => {

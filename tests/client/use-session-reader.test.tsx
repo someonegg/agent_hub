@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { api, ApiClientError } from "../../src/client/api/client";
@@ -84,34 +84,38 @@ it("retries a failed tail poll without waiting before resuming long polling", as
   expect(hook.result.current.readerRetrying).toBe(false);
 });
 
-it.each(["refresh", "poll"] as const)(
-  "reloads once from zero when %s finds an out-of-range ordinal",
-  async (operation) => {
-    const cache = new SessionCache(new SessionMessageCache(), undefined);
-    const mock = vi
-      .spyOn(api, "messages")
-      .mockResolvedValueOnce({
-        ...firstPage,
-        items: throughNine,
-        total: operation === "refresh" ? 10 : 9,
-      })
-      .mockRejectedValueOnce(new ApiClientError(400, "ordinal_out_of_range", "rewritten"))
-      .mockImplementationOnce(async () => {
-        expect(cache.messages(SESSION_ID)).toBeNull();
-        return firstPage;
-      });
-    const hook = renderHook(() => useSessionReader(SESSION_ID, cache));
-    if (operation === "refresh") {
-      await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9));
-      await act(() => hook.result.current.refreshLatest());
+it("reloads once from zero when refresh or poll finds an out-of-range ordinal", async () => {
+  for (const operation of ["refresh", "poll"] as const) {
+    try {
+      const cache = new SessionCache(new SessionMessageCache(), undefined);
+      const mock = vi
+        .spyOn(api, "messages")
+        .mockResolvedValueOnce({
+          ...firstPage,
+          items: throughNine,
+          total: operation === "refresh" ? 10 : 9,
+        })
+        .mockRejectedValueOnce(new ApiClientError(400, "ordinal_out_of_range", "rewritten"))
+        .mockImplementationOnce(async () => {
+          expect(cache.messages(SESSION_ID)).toBeNull();
+          return firstPage;
+        });
+      const hook = renderHook(() => useSessionReader(SESSION_ID, cache));
+      if (operation === "refresh") {
+        await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9));
+        await act(() => hook.result.current.refreshLatest());
+      }
+      await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(1));
+      expect(mock).toHaveBeenCalledTimes(4);
+      expect(mock.mock.calls[1]![1]).toMatchObject({ after: 9, wait: operation === "poll" });
+      expect(mock.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
+      expect(hook.result.current.context?.items).toBe(firstPage.items);
+    } finally {
+      cleanup();
+      vi.restoreAllMocks();
     }
-    await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(1));
-    expect(mock).toHaveBeenCalledTimes(4);
-    expect(mock.mock.calls[1]![1]).toMatchObject({ after: 9, wait: operation === "poll" });
-    expect(mock.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
-    expect(hook.result.current.context?.items).toBe(firstPage.items);
-  },
-);
+  }
+});
 
 it("refreshes during history pagination and appends even when the cache rejects the snapshot", async () => {
   const first = { ...firstPage, total: 3 };
@@ -179,40 +183,50 @@ async function flush() {
   });
 }
 
-it.each([
-  ["page", new Error("Offline")],
-  ["page", new ApiClientError(429, "capacity", "Busy")],
-  ["poll", new ApiClientError(503, "unavailable", "Unavailable")],
-] as const)("resumes %s backoff after visibility returns (%s)", async (operation, error) => {
-  vi.useFakeTimers();
-  const request = vi
-    .spyOn(api, "messages")
-    .mockResolvedValueOnce({ ...seven, total: operation === "page" ? 10 : 7 })
-    .mockRejectedValueOnce(error)
-    .mockResolvedValueOnce({ ...seven, items: messages(8, 9), total: 10 });
-  const hook = renderHook(() => useSessionReader(SESSION_ID));
-  await flush();
-  if (operation === "page") {
-    act(() => {
-      void hook.result.current.loadMore();
-    });
-    await flush();
+it("resumes page and poll backoff after visibility returns", async () => {
+  const cases = [
+    ["page", new Error("Offline")],
+    ["page", new ApiClientError(429, "capacity", "Busy")],
+    ["poll", new ApiClientError(503, "unavailable", "Unavailable")],
+  ] as const;
+  for (const [operation, error] of cases) {
+    try {
+      vi.useFakeTimers();
+      const request = vi
+        .spyOn(api, "messages")
+        .mockResolvedValueOnce({ ...seven, total: operation === "page" ? 10 : 7 })
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce({ ...seven, items: messages(8, 9), total: 10 });
+      const hook = renderHook(() => useSessionReader(SESSION_ID));
+      await flush();
+      if (operation === "page") {
+        act(() => {
+          void hook.result.current.loadMore();
+        });
+        await flush();
+      }
+      expect(hook.result.current.readerRetrying).toBe(true);
+      setHidden(true);
+      await flush();
+      expect(request.mock.calls[1]![2]!.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(request).toHaveBeenCalledTimes(2);
+      setHidden(false);
+      await flush();
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(request.mock.calls[2]![1]).toEqual(request.mock.calls[1]![1]);
+      expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9);
+      expect(hook.result.current.context?.items).toEqual(throughNine);
+      expect(hook.result.current.readerError).toBeNull();
+      expect(hook.result.current.readerRetrying).toBe(false);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    }
   }
-  expect(hook.result.current.readerRetrying).toBe(true);
-  setHidden(true);
-  await flush();
-  expect(request.mock.calls[1]![2]!.aborted).toBe(true);
-  expect(vi.getTimerCount()).toBe(0);
-  await act(() => vi.advanceTimersByTimeAsync(30_000));
-  expect(request).toHaveBeenCalledTimes(2);
-  setHidden(false);
-  await flush();
-  expect(request).toHaveBeenCalledTimes(3);
-  expect(request.mock.calls[2]![1]).toEqual(request.mock.calls[1]![1]);
-  expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9);
-  expect(hook.result.current.context?.items).toEqual(throughNine);
-  expect(hook.result.current.readerError).toBeNull();
-  expect(hook.result.current.readerRetrying).toBe(false);
 });
 
 it("resumes an interrupted history page without retriggering its sentinel", async () => {

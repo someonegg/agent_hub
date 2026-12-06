@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -110,25 +110,32 @@ it("renders a truncated terminal preview as plain text", () => {
   expect(screen.getByText(/terminal output exceeded the preview limit/i)).toBeInTheDocument();
 });
 
-it.each([
-  ["Enter", "enter"],
-  ["ArrowLeft", "left"],
-  ["0", "0"],
-  ["Escape", "interrupt"],
-])("maps physical %s in the preview and prevents defaults", (physical, key) => {
-  const handlers = props();
-  render(<TerminalPreview {...handlers} />);
-  const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
-  body.focus();
-  expect(body).toHaveFocus();
-  expect(fireEvent.keyDown(body, { key: physical })).toBe(false);
-  expect(handlers.onSendKeys).toHaveBeenLastCalledWith([key]);
-  const button = screen.getByRole("button", { name: /^Left$/ });
-  button.focus();
-  expect(fireEvent.keyDown(button, { key: physical })).toBe(false);
-  expect(handlers.onSendKeys).toHaveBeenCalledTimes(2);
-  expect(handlers.onToggle).not.toHaveBeenCalled();
-  expect(button).toHaveFocus();
+it("maps physical keys in the preview and prevents defaults", () => {
+  const keys = [
+    ["Enter", "enter"],
+    ["ArrowLeft", "left"],
+    ["0", "0"],
+    ["Escape", "interrupt"],
+  ] as const;
+  for (const [physical, key] of keys) {
+    try {
+      const handlers = props();
+      render(<TerminalPreview {...handlers} />);
+      const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
+      body.focus();
+      expect(body).toHaveFocus();
+      expect(fireEvent.keyDown(body, { key: physical })).toBe(false);
+      expect(handlers.onSendKeys).toHaveBeenLastCalledWith([key]);
+      const button = screen.getByRole("button", { name: /^Left$/ });
+      button.focus();
+      expect(fireEvent.keyDown(button, { key: physical })).toBe(false);
+      expect(handlers.onSendKeys).toHaveBeenCalledTimes(2);
+      expect(handlers.onToggle).not.toHaveBeenCalled();
+      expect(button).toHaveFocus();
+    } finally {
+      cleanup();
+    }
+  }
 });
 
 it("renders Interrupt to the left of Collapse terminal and sends interrupt without collapsing", () => {

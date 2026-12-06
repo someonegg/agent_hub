@@ -21,36 +21,45 @@ describe("checkpointed JSONL decoder", () => {
     ]);
   });
 
-  it.each([
-    ["ordinary", Buffer.from("ordinary tail")],
-    ["whitespace", Buffer.from("   \t\r")],
-    ["valid JSON", Buffer.from('{"type":"pending"}')],
-    ["non-object JSON", Buffer.from("[]")],
-    ["partial UTF-8", Buffer.from([0xe2, 0x82])],
-  ])("silently ignores an unterminated %s tail", async (label, tail) => {
-    const { path, descriptor } = await jsonlFile(
-      "silent-tail",
-      Buffer.concat([Buffer.from('{"type":"committed"}\n'), tail]),
-    );
-    const decoder = new CheckpointedJsonlDecoder();
-    const before = await decoder.decode(descriptor);
-    expect(before.records.map((record) => record.value.type)).toEqual(["committed"]);
-    expect(before.diagnostics).toEqual([]);
+  it("silently ignores unterminated tails of various kinds until newline-terminated", async () => {
+    const cases: [string, Buffer][] = [
+      ["ordinary", Buffer.from("ordinary tail")],
+      ["whitespace", Buffer.from("   \t\r")],
+      ["valid JSON", Buffer.from('{"type":"pending"}')],
+      ["non-object JSON", Buffer.from("[]")],
+      ["partial UTF-8", Buffer.from([0xe2, 0x82])],
+    ];
+    for (const [label, tail] of cases) {
+      const { path, descriptor } = await jsonlFile(
+        "silent-tail",
+        Buffer.concat([Buffer.from('{"type":"committed"}\n'), tail]),
+      );
+      const decoder = new CheckpointedJsonlDecoder();
+      const before = await decoder.decode(descriptor);
+      expect(
+        before.records.map((record) => record.value.type),
+        label,
+      ).toEqual(["committed"]);
+      expect(before.diagnostics, label).toEqual([]);
 
-    await appendFile(path, "\n");
-    const after = await decoder.decode(descriptor, before.checkpoint);
-    expect(after.mode).toBe("append");
-    if (label === "valid JSON") {
-      expect(after.records.map((record) => record.value.type)).toEqual(["pending"]);
-      expect(after.diagnostics).toEqual([]);
-    } else if (label === "non-object JSON") {
-      expect(after.diagnostics).toEqual([
-        expect.objectContaining({ code: "invalid_record", ordinal: 2 }),
-      ]);
-    } else {
-      expect(after.diagnostics).toEqual([
-        expect.objectContaining({ code: "malformed_json", ordinal: 2 }),
-      ]);
+      await appendFile(path, "\n");
+      const after = await decoder.decode(descriptor, before.checkpoint);
+      expect(after.mode, label).toBe("append");
+      if (label === "valid JSON") {
+        expect(
+          after.records.map((record) => record.value.type),
+          label,
+        ).toEqual(["pending"]);
+        expect(after.diagnostics, label).toEqual([]);
+      } else if (label === "non-object JSON") {
+        expect(after.diagnostics, label).toEqual([
+          expect.objectContaining({ code: "invalid_record", ordinal: 2 }),
+        ]);
+      } else {
+        expect(after.diagnostics, label).toEqual([
+          expect.objectContaining({ code: "malformed_json", ordinal: 2 }),
+        ]);
+      }
     }
   });
 
@@ -187,9 +196,8 @@ describe("checkpointed JSONL decoder", () => {
     expect(third.checkpoint.physicalLineCount).toBe(2);
   });
 
-  it.each(["head", "old EOF"])(
-    "falls back to a full decode when the %s probe changes before growth",
-    async (probe) => {
+  it("falls back to a full decode when the head or old EOF probe changes before growth", async () => {
+    for (const probe of ["head", "old EOF"] as const) {
       const prefix = `${'{"type":"first"}\n'}${" ".repeat(9_000)}`;
       const { path, descriptor } = await jsonlFile("checkpoint-probe", prefix);
       const decoder = new CheckpointedJsonlDecoder();
@@ -201,14 +209,16 @@ describe("checkpointed JSONL decoder", () => {
 
       const next = await decoder.decode(descriptor, first.checkpoint);
 
-      expect(next.mode).toBe("full");
-      expect(next.telemetry.decodeBytes).toBe(next.checkpoint.observedEof);
-      expect(next.records.at(-1)).toEqual(expect.objectContaining({ value: { type: "appended" } }));
-      expect(next.diagnostics).toContainEqual(
+      expect(next.mode, probe).toBe("full");
+      expect(next.telemetry.decodeBytes, probe).toBe(next.checkpoint.observedEof);
+      expect(next.records.at(-1), probe).toEqual(
+        expect.objectContaining({ value: { type: "appended" } }),
+      );
+      expect(next.diagnostics, probe).toContainEqual(
         expect.objectContaining({ code: "malformed_json", ordinal: 2 }),
       );
-    },
-  );
+    }
+  });
 
   it("falls back on non-growth", async () => {
     const { descriptor } = await jsonlFile("checkpoint-non-growth", '{"type":"one"}\n');
@@ -273,9 +283,9 @@ async function jsonlFile(name: string, contents: string | Uint8Array) {
   return { path, descriptor: { path } };
 }
 
-it.each([1, 7, 17, 18, 65536, 2000000])(
-  "continues the same parser after a %i-byte head",
-  async (maxBytes) => {
+it("continues the same parser after head reads of varying sizes", async () => {
+  for (const maxBytes of [1, 7, 17, 18, 65536, 2000000]) {
+    const label = `maxBytes=${maxBytes}`;
     const content = Buffer.from(
       "{}\r\n\n[]\ninvalid\n" +
         JSON.stringify({ text: "界".repeat(30000) }) +
@@ -293,24 +303,24 @@ it.each([1, 7, 17, 18, 65536, 2000000])(
       inspect: (records, complete) => {
         inspections++;
         const lines = content.subarray(0, maxBytes).filter((byte) => byte === 10).length;
-        expect(records).toEqual(full.records.filter((r) => r.ordinal <= lines));
-        expect(complete).toBe(false);
+        expect(records, label).toEqual(full.records.filter((r) => r.ordinal <= lines));
+        expect(complete, label).toBe(false);
         return "continue";
       },
     });
-    expect(inspections).toBe(1);
+    expect(inspections, label).toBe(1);
     if (checked.mode === "stopped") throw new Error("unexpected stop");
-    expect(checked.records).toEqual(full.records);
-    expect(checked.diagnostics).toEqual(full.diagnostics);
-    expect(checked.batchDiagnostics).toEqual(full.batchDiagnostics);
-    expect(checked.checkpoint).toEqual(full.checkpoint);
-    expect(checked.telemetry).toEqual({
+    expect(checked.records, label).toEqual(full.records);
+    expect(checked.diagnostics, label).toEqual(full.diagnostics);
+    expect(checked.batchDiagnostics, label).toEqual(full.batchDiagnostics);
+    expect(checked.checkpoint, label).toEqual(full.checkpoint);
+    expect(checked.telemetry, label).toEqual({
       probeBytes: Math.min(maxBytes, content.length),
       decodeBytes: Math.max(0, content.length - maxBytes),
       totalBytes: content.length,
     });
-  },
-);
+  }
+});
 
 it("stops explicitly without a checkpoint and reports complete heads", async () => {
   const { descriptor } = await jsonlFile("head-stop", "{}\r\n");
