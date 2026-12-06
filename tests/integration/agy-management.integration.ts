@@ -14,6 +14,7 @@ const fakeAgy = (home: string) => `#!/usr/bin/env node
 const fs = require("fs");
 const path = require("path");
 const args = process.argv.slice(2);
+if (args[0] === "conversations" && args[1] === "clean" && args[2] === "--yes") process.exit(0);
 const bindingMarker = "[ahub-bind:";
 const resume = args.indexOf("--resume") >= 0 ? args[args.indexOf("--resume") + 1] : null;
 let id = resume || require("crypto").randomUUID();
@@ -188,7 +189,11 @@ it("runs the Antigravity lifecycle with a fake agy", async () => {
 
     await succeeded(active.operations.manage("delete", handoffId).operationId);
     await expect(access(worktree)).resolves.toBeUndefined();
-    await expect(access(join(agent, "brain", handoffNative))).rejects.toThrow();
+    await expect(
+      access(
+        join(agent, "brain", handoffNative, ".system_generated", "logs", "transcript_full.jsonl"),
+      ),
+    ).rejects.toThrow();
     await expect(
       access(join(agent, "ahub_archived_sessions", `${handoffNative}.jsonl`)),
     ).rejects.toThrow();

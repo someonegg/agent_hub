@@ -83,21 +83,18 @@ Archive refreshes the source; already archived succeeds. Otherwise it validates
 native identity, exits, invokes the owning adapter once (25-second execution limit),
 and confirms archive state within 30 seconds.
 
-Claude and Antigravity move the main JSONL to the flat
-`ahub_archived_sessions/<UUID>.jsonl` directory under the adapter's configured
-home, replacing any existing archive for the same UUID. The same source reads
-this directory as archived history. After moving the file, the adapter attempts
-to remove the session's remaining native files within its delete scope.
-Permanent deletion also removes the archived JSONL.
+Claude and Antigravity store archived history in
+`ahub_archived_sessions/<UUID>.jsonl` under the adapter's configured home,
+replacing any existing archive for the same UUID. Permanent deletion removes
+archived history. Antigravity preserves user-facing artifacts and removes the
+live transcript only after native cleanup succeeds or a complete native list
+confirms absence.
 
-Delete runs Exit validation and sequence, then permanently removes history through
-the owning adapter (Codex: `codex delete <UUID> --force`; Claude: remove the
-session JSONL, its `<UUID>/subagents` directory, and the per-session directory
-if empty; Antigravity: remove UUID-named data under `brain/`, `conversations/`,
-`annotations/`, and `presence/`, plus any archived JSONL). Exit, deletion, and same-source
-absence confirmation have separate 30-, 25-, and 30-second budgets. Initially
-absent in a successful snapshot succeeds. Successful snapshots may skip unreadable
-data and confirm absence; thrown reads cannot.
+Delete runs Exit first, then removes session history through the owning adapter
+and confirms the session is absent. An initial successful snapshot showing
+absence completes the operation. Successful snapshots may skip unreadable
+data and confirm absence. Failed snapshots cannot confirm absence.
+Exit, deletion, and confirmation have separate 30-, 25-, and 30-second budgets.
 
 Occupancy blocks ordinary input/handoff with `409 session_busy`; archive/delete
 hold it through confirmation. Native identity validation, directory resolution,
@@ -108,11 +105,11 @@ the exit flow. See [operation-service.ts](../../src/server/management/operation-
 
 Adapters require authenticated runtime CLIs on `PATH`:
 
-| Runtime     | Create and resume                                                                      | Launch options                                                                        | History management                                       |
-| ----------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Codex       | Interactive `codex` and `codex resume <UUID>`, both with `--no-daemon --no-alt-screen` | `--worktree`; Auto: `--approve-for-me`; YOLO: `--yolo`                                | `codex archive <UUID>` and `codex delete <UUID> --force` |
-| Claude Code | Interactive `claude` and `claude --resume <UUID>`                                      | `--worktree`; Auto: `--permission-mode auto`; YOLO: `--dangerously-skip-permissions`  | Local file archive and delete                            |
-| Antigravity | Interactive `agy -i <binding>` and `agy --resume <UUID> -i <binding>`                  | Hub-managed Git worktree; Auto: `--mode auto`; YOLO: `--dangerously-skip-permissions` | Local file archive and delete                            |
+| Runtime     | Create and resume                                                                      | Launch options                                                                        | History management                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Codex       | Interactive `codex` and `codex resume <UUID>`, both with `--no-daemon --no-alt-screen` | `--worktree`; Auto: `--approve-for-me`; YOLO: `--yolo`                                | `codex archive <UUID>` and `codex delete <UUID> --force`                                                 |
+| Claude Code | Interactive `claude` and `claude --resume <UUID>`                                      | `--worktree`; Auto: `--permission-mode auto`; YOLO: `--dangerously-skip-permissions`  | Local file archive and delete                                                                            |
+| Antigravity | Interactive `agy -i <binding>` and `agy --resume <UUID> -i <binding>`                  | Hub-managed Git worktree; Auto: `--mode auto`; YOLO: `--dangerously-skip-permissions` | Local archive, `agy conversations clean --yes <UUID>`, and `agy conversations list --limit 0` (fallback) |
 
 With `--trust-workspace-for-session`, local Create and Resume override native
 workspace trust for the launch, including in Default permission mode. Codex
