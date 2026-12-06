@@ -1,5 +1,8 @@
-import { rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { constants, copyFile, mkdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 
 import { TASK_NAME_ERROR, validTaskName } from "../../../shared/task-name.js";
 import { TmuxLauncher } from "../../interaction/tmux-launcher.js";
@@ -7,13 +10,32 @@ import {
   type SessionLaunchOptions,
   type SessionManager,
 } from "../../management/session-manager.js";
-import { archivePath, cleanupAfterArchive, moveToArchive } from "../shared/file-archive.js";
+import { archivePath, lstatIfPresent } from "../shared/file-archive.js";
 import { readLaunchEnvironment } from "../shared/launch-environment.js";
 import { exitSteps, resolveDirectory } from "../shared/session-management.js";
 import { formatAgyBindingMessage } from "./binding-message.js";
 import { validAgyId } from "./identity.js";
 import { agyTranscriptPath } from "./paths.js";
 import { createAgyWorktree } from "./worktree.js";
+
+const execute = promisify(execFile);
+const cleanupTimeoutMs = 25_000;
+
+function confirmsConversationAbsent(stdout: string, nativeId: string): boolean {
+  if (stdout.toLowerCase().includes(nativeId.toLowerCase()) || stdout.includes("\x1b"))
+    return false;
+  const output = stdout.trim();
+  if (output === "No saved conversations found.") return true;
+  const [summary, header, ...rows] = output.split(/\r?\n/).filter((line) => line.trim());
+  const count = /^Saved conversations: (\d+) \(total [^)]+\)$/.exec(summary ?? "")?.[1];
+  return (
+    count !== undefined &&
+    /^ID\s+SIZE\s+MODIFIED\s+STATUS\s+TITLE$/.test(header?.trim() ?? "") &&
+    rows.length > 0 &&
+    rows.length === Number(count) &&
+    rows.every((row) => validAgyId(row.trimStart().split(/\s+/, 1)[0] ?? ""))
+  );
+}
 
 export class AgySessionManager implements SessionManager {
   constructor(
@@ -65,34 +87,67 @@ export class AgySessionManager implements SessionManager {
   async archive(nativeId: string): Promise<void> {
     if (!this.isValidNativeId(nativeId)) throw new Error("Invalid Antigravity session identity");
     const source = agyTranscriptPath(this.configDirectory, nativeId);
-    await moveToArchive(source, archivePath(this.configDirectory, nativeId));
-    for (const path of this.#sessionPaths(nativeId))
-      await cleanupAfterArchive(path, () => this.#remove(path));
+    if (!(await lstatIfPresent(source))?.isFile())
+      throw new Error("Antigravity session history is missing or is not a regular file");
+    const destination = archivePath(this.configDirectory, nativeId);
+    const archiveDirectory = dirname(destination);
+    const staged = join(archiveDirectory, `.${randomUUID()}.tmp`);
+    await mkdir(archiveDirectory, { recursive: true });
+    let retainStaged = false;
+    try {
+      await copyFile(source, staged, constants.COPYFILE_EXCL);
+      await this.#cleanConversation(nativeId);
+      await rm(source, { force: true });
+      try {
+        await rename(staged, destination);
+      } catch (error) {
+        try {
+          await copyFile(staged, source, constants.COPYFILE_EXCL);
+        } catch (restoreError) {
+          retainStaged = true;
+          throw new Error(`Could not publish or restore Antigravity history; backup: ${staged}`, {
+            cause: new AggregateError([error, restoreError]),
+          });
+        }
+        throw error;
+      }
+    } finally {
+      if (!retainStaged) await rm(staged, { force: true });
+    }
   }
 
   async delete(nativeId: string): Promise<void> {
     if (!this.isValidNativeId(nativeId)) throw new Error("Invalid Antigravity session identity");
-    for (const path of this.#sessionPaths(nativeId)) await this.#remove(path);
+    await this.#cleanConversation(nativeId);
+    // Agy preserves files under brain/, including the transcript that Hub indexes.
+    await rm(agyTranscriptPath(this.configDirectory, nativeId), { force: true });
     await rm(archivePath(this.configDirectory, nativeId), { force: true });
   }
 
-  #sessionPaths(nativeId: string) {
-    const root = this.configDirectory;
-    return [
-      join(root, "brain", nativeId),
-      join(root, "conversations", `${nativeId}.db`),
-      join(root, "conversations", `${nativeId}.db-shm`),
-      join(root, "conversations", `${nativeId}.db-wal`),
-      join(root, "annotations", `${nativeId}.pbtxt`),
-      join(root, "presence", `${nativeId}.lock`),
-    ];
-  }
-
-  #remove(path: string) {
-    return rm(path, {
-      recursive: dirname(path) === join(this.configDirectory, "brain"),
-      force: true,
-    });
+  async #cleanConversation(nativeId: string) {
+    const env = { ...process.env, ...(await readLaunchEnvironment(this.configDirectory)) };
+    const deadline = Date.now() + cleanupTimeoutMs;
+    try {
+      await execute(this.command, ["conversations", "clean", "--yes", nativeId], {
+        env,
+        timeout: cleanupTimeoutMs,
+        maxBuffer: 64 * 1024,
+      });
+    } catch (error) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw error;
+      let stdout: string;
+      try {
+        ({ stdout } = await execute(this.command, ["conversations", "list", "--limit", "0"], {
+          env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
+          timeout: remaining,
+          maxBuffer: 8 * 1024 * 1024,
+        }));
+      } catch (listError) {
+        throw new AggregateError([error, listError], `${String(error)}\n${String(listError)}`);
+      }
+      if (!confirmsConversationAbsent(stdout, nativeId)) throw error;
+    }
   }
   exitSteps = exitSteps;
 }

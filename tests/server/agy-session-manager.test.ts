@@ -1,6 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { access, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  access,
+  chmod,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
@@ -157,29 +166,10 @@ it("validates session identities", async () => {
   await expect(manager.archive("../x")).rejects.toThrow("Invalid Antigravity session identity");
 });
 
-it("deletes UUID-named files best-effort without touching the summary database", async () => {
-  const { directory, manager } = await setup();
-  const paths = [
-    join("brain", nativeId, "a.txt"),
-    join("conversations", `${nativeId}.db`),
-    join("conversations", `${nativeId}.db-wal`),
-    join("annotations", `${nativeId}.pbtxt`),
-    join("presence", `${nativeId}.lock`),
-    join("conversations", "conversation_summaries.db"),
-  ];
-  for (const path of paths) {
-    await mkdir(join(directory, path, ".."), { recursive: true });
-    await writeFile(join(directory, path), "x");
-  }
-  await manager.delete(nativeId);
-  await manager.delete(nativeId);
-  for (const path of paths.slice(0, -1))
-    await expect(access(join(directory, path))).rejects.toThrow();
-  await expect(access(join(directory, paths.at(-1)!))).resolves.toBeUndefined();
-});
-
-it("replaces existing archived history even when an associated file cannot be removed", async () => {
-  const { directory, manager } = await setup();
+it("uses native cleanup for archive and delete while preserving artifacts", async () => {
+  const { directory, tmux } = await setup();
+  const command = join(directory, "fake agy");
+  const manager = new AgySessionManager(directory, tmux, command);
   const transcript = join(
     directory,
     "brain",
@@ -188,26 +178,100 @@ it("replaces existing archived history even when an associated file cannot be re
     "logs",
     "transcript_full.jsonl",
   );
-  const blocked = join(directory, "conversations", `${nativeId}.db`);
-  const annotation = join(directory, "annotations", `${nativeId}.pbtxt`);
-  const archive = join(directory, "ahub_archived_sessions", `${nativeId}.jsonl`);
-  await mkdir(join(transcript, ".."), { recursive: true });
-  await mkdir(blocked, { recursive: true });
-  await mkdir(join(annotation, ".."));
-  await mkdir(join(archive, ".."));
-  await writeFile(transcript, "history");
-  await writeFile(annotation, "annotation");
-  await writeFile(archive, "stale history");
+  const archiveDirectory = join(directory, "ahub_archived_sessions");
+  const archive = join(archiveDirectory, `${nativeId}.jsonl`);
+  const database = join(directory, "conversations", `${nativeId}.db`);
+  const artifact = join(directory, "brain", nativeId, "plan.md");
+  await mkdir(dirname(transcript), { recursive: true });
+  await mkdir(dirname(database));
+  await writeFile(artifact, "plan");
+  await writeFile(join(directory, ".ahub-env"), 'HTTPS_PROXY="http://proxy.local:8080"\n');
+  const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+  await writeFile(
+    command,
+    `#!/bin/sh
+set -eu
+[ "\${HTTPS_PROXY:-}" = "http://proxy.local:8080" ]
+database=${shellQuote(database)}
+[ "$#" -eq 4 ]
+[ "$1" = "conversations" ]
+if [ "\${2:-}" = "list" ]; then
+  [ "$3" = "--limit" ]
+  [ "$4" = "0" ]
+  [ "\${NO_COLOR:-}" = "1" ]
+  [ "\${FORCE_COLOR:-}" = "0" ]
+  if [ -f "$database" ]; then
+    mode=$(cat "$database")
+  else
+    mode="absent"
+  fi
+  if [ "$mode" = "list unavailable" ]; then exit 2; fi
+  if [ "$mode" = "unknown format" ]; then
+    printf '%s\\n' "Unable to display conversations"
+    exit 0
+  fi
+  printf '%s\\n' "Saved conversations: 1 (total 8.0 KB)" "ID  SIZE  MODIFIED  STATUS  TITLE"
+  if [ "$mode" = "active" ]; then
+    printf '%s\\n' "  ${nativeId.toUpperCase()} 8.0 KB 2026-12-06 active Test conversation"
+  elif [ "$mode" != "incomplete list" ]; then
+    title="Other conversation"
+    if [ "$mode" = "title mentions UUID" ]; then title="Title mentions ${nativeId}"; fi
+    printf '%s\\n' "  22222222-2222-4333-8444-555555555555 8.0 KB 2026-12-06 idle $title"
+  fi
+  exit 0
+fi
+[ "$2" = "clean" ]
+[ "$3" = "--yes" ]
+[ "$4" = "${nativeId}" ]
+if [ ! -f "$database" ] || [ -s "$database" ]; then
+  printf '%s\\n' "Native cleanup failed" >&2
+  exit 3
+fi
+rm "$database"
+`,
+  );
+  await chmod(command, 0o755);
 
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  try {
-    await manager.archive(nativeId);
-    expect(warn).toHaveBeenCalledWith(expect.any(String), blocked, expect.any(Error));
-    expect(await readFile(archive, "utf8")).toBe("history");
-    await expect(access(annotation)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(access(transcript)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(access(blocked)).resolves.toBeUndefined();
-  } finally {
-    warn.mockRestore();
+  await writeFile(transcript, "history");
+  await writeFile(database, "list unavailable");
+  await expect(manager.delete(nativeId)).rejects.toThrow(
+    /Native cleanup failed[\s\S]*conversations list/,
+  );
+  await expect(readFile(transcript, "utf8")).resolves.toBe("history");
+
+  for (const mode of ["unknown format", "incomplete list", "title mentions UUID", "active"]) {
+    await writeFile(database, mode);
+    await expect(manager.delete(nativeId), mode).rejects.toThrow("Native cleanup failed");
+    await expect(readFile(transcript, "utf8"), mode).resolves.toBe("history");
   }
+
+  await mkdir(archiveDirectory);
+  await writeFile(archive, "previous archive");
+  await expect(manager.archive(nativeId)).rejects.toThrow("Native cleanup failed");
+  await expect(readFile(transcript, "utf8")).resolves.toBe("history");
+  await expect(readFile(archive, "utf8")).resolves.toBe("previous archive");
+  await expect(readdir(archiveDirectory)).resolves.toEqual([`${nativeId}.jsonl`]);
+
+  await writeFile(database, "");
+  await manager.delete(nativeId);
+  await expect(access(database)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(access(transcript)).rejects.toMatchObject({ code: "ENOENT" });
+
+  await writeFile(transcript, "history to archive");
+  await writeFile(database, "");
+  await mkdir(archive);
+  await expect(manager.archive(nativeId)).rejects.toThrow();
+  await expect(access(database)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(readFile(transcript, "utf8")).resolves.toBe("history to archive");
+  await expect(readdir(archiveDirectory)).resolves.toEqual([`${nativeId}.jsonl`]);
+  await rmdir(archive);
+
+  await manager.archive(nativeId);
+  await expect(access(database)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(access(transcript)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(readFile(archive, "utf8")).resolves.toBe("history to archive");
+
+  await manager.delete(nativeId);
+  await expect(access(archive)).rejects.toMatchObject({ code: "ENOENT" });
+  await expect(readFile(artifact, "utf8")).resolves.toBe("plan");
 });
