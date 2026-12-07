@@ -1,4 +1,4 @@
-"""Generate the hive SVG/PNG/ICO icons from shared geometry.
+"""Generate hive icons and Apple startup images from shared geometry.
 
 Requires Python 3 and Pillow.
 """
@@ -6,6 +6,18 @@ from math import cos, pi, sin, sqrt
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+STARTUP_BACKGROUND = '#f7fafa'
+STARTUP_ICON_SIZE = 144
+# Full-screen portrait viewport dimensions in CSS pixels, followed by DPR.
+APPLE_SCREENS = [
+    (375, 667, 2), (414, 736, 3), (375, 812, 3), (414, 896, 2),
+    (414, 896, 3), (390, 844, 3), (393, 852, 3), (428, 926, 3),
+    (430, 932, 3), (402, 874, 3), (440, 956, 3), (420, 912, 3),
+    (744, 1133, 2), (768, 1024, 2), (810, 1080, 2), (820, 1180, 2),
+    (834, 1112, 2), (834, 1194, 2), (834, 1210, 2), (1024, 1366, 2),
+    (1032, 1376, 2),
+]
 
 BACKGROUND = '#ffffff'
 SCALE = 4
@@ -127,13 +139,50 @@ def canvas(background, scale=1.0):
     return image
 
 
+def resized(image, size):
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def generate_startup(directory, icon):
+    startup = directory / 'startup'
+    startup.mkdir(exist_ok=True)
+    links = []
+    for width, height, dpr in APPLE_SCREENS:
+        size = STARTUP_ICON_SIZE * dpr
+        mark = resized(icon, size)
+        pixel_width, pixel_height = width * dpr, height * dpr
+        orientations = [
+            ('portrait', (pixel_width, pixel_height)),
+            ('landscape', (pixel_height, pixel_width)),
+        ]
+        for orientation, dimensions in orientations:
+            image = Image.new('RGB', dimensions, STARTUP_BACKGROUND)
+            image.paste(mark, ((image.width - size) // 2, (image.height - size) // 2), mark)
+            name = f'{image.width}x{image.height}.png'
+            image.save(startup / name, optimize=True)
+            links.append(
+                '    <link\n'
+                '      rel="apple-touch-startup-image"\n'
+                f'      href="/startup/{name}"\n'
+                f'      media="(device-width: {width}px) and (device-height: {height}px) '
+                f'and (-webkit-device-pixel-ratio: {dpr}) and (orientation: {orientation})"\n'
+                '    />'
+            )
+
+    index = directory.parent / 'index.html'
+    html = index.read_text()
+
+    start = '    <!-- Apple startup images -->\n'
+    end = '    <!-- End Apple startup images -->'
+    before, rest = html.split(start, 1)
+    _, after = rest.split(end, 1)
+    index.write_text(before + start + '\n'.join(links) + '\n' + end + after)
+
+
 def main():
     directory = Path(__file__).resolve().parents[1] / 'public'
     (directory / 'icons').mkdir(parents=True, exist_ok=True)
     (directory / 'favicon.svg').write_text(svg())
-
-    def resized(image, size):
-        return image.resize((size, size), Image.Resampling.LANCZOS)
 
     opaque = canvas(BACKGROUND).convert('RGB')
     for size, name in [
@@ -146,9 +195,10 @@ def main():
     resized(canvas(BACKGROUND, MASKABLE_SCALE).convert('RGB'), 512).save(
         directory / 'icons/icon-maskable-512.png')
 
-    # Browser tabs get a compact, transparent, frameless mark.
     transparent = canvas((0, 0, 0, 0), FAVICON_SCALE)
-    # Supply independently downsampled frames, avoiding an extra resize from 64px.
+    generate_startup(directory, transparent)
+
+    # Supply independently downsampled favicon frames, avoiding an extra resize from 64px.
     frames = [resized(transparent, size) for size in (16, 32, 48, 64)]
     frames[-1].save(
         directory / 'favicon.ico',
