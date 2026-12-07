@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,8 @@ import { useSessionComposerPreference } from "../state/composer-preferences";
 import { useSessionDraft } from "../state/session-drafts";
 import { InteractionComposer } from "./InteractionComposer";
 import { InternalLink } from "./InternalLink";
-import { isBlankRegionClick, scrollToEdge } from "./scroll-position";
+import { scrollToEdge } from "./scroll-position";
+import { ScrollEdgeButton } from "./ScrollEdgeButton";
 import { TerminalPreview } from "./TerminalPreview";
 
 interface InteractionRegionProps {
@@ -116,8 +117,7 @@ export function InteractionRegion({
   const scrollToEnd = () => {
     messageScroll?.scrollTo({ top: messageScroll.scrollHeight, behavior: "instant" });
   };
-  const scrollToBottomOnBlankClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!isBlankRegionClick(event)) return;
+  const scrollToBottom = () => {
     scrollToEdge(messageScroll, "bottom");
   };
   const previewContentId = useId();
@@ -165,7 +165,7 @@ export function InteractionRegion({
     return (
       <section className="interaction-region" aria-label={t("sessionInteraction")}>
         {interactionAvailable ? (
-          <div className="interaction-toolbar" onClick={scrollToBottomOnBlankClick}>
+          <div className="interaction-toolbar">
             <button
               type="button"
               className="composer-toggle"
@@ -199,6 +199,7 @@ export function InteractionRegion({
                 {interaction.activity === "working" ? t("working") : t("idle")}
               </span>
             ) : null}
+            <ScrollEdgeButton edge="bottom" onClick={scrollToBottom} />
             <button
               type="button"
               ref={previewToggle}
@@ -230,7 +231,7 @@ export function InteractionRegion({
         ) : null}
 
         {status.kind !== "connected" || recoveryActions ? (
-          <div className="interaction-recovery-bar" onClick={scrollToBottomOnBlankClick}>
+          <div className="interaction-recovery-bar">
             {status.kind !== "connected" ? connectionStatus : null}
             {interaction?.supported && interaction.state === "superseded" ? (
               interaction.supersededBySessionId ? (
@@ -246,6 +247,7 @@ export function InteractionRegion({
                 <span>{t("replacementSessionUnavailable")}</span>
               )
             ) : null}
+            <ScrollEdgeButton edge="bottom" onClick={scrollToBottom} />
             <div className="interaction-management-actions">{recoveryActions}</div>
           </div>
         ) : null}

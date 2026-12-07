@@ -12,15 +12,6 @@ export function isNearScrollEnd(element: HTMLElement): boolean {
   );
 }
 
-export function isBlankRegionClick(event: {
-  target: EventTarget | null;
-  currentTarget: EventTarget;
-}): boolean {
-  if (event.target !== event.currentTarget) return false;
-  const selection = window.getSelection();
-  return !selection || selection.isCollapsed;
-}
-
 export function scrollToEdge(
   element: HTMLElement | null | undefined,
   edge: "top" | "bottom",

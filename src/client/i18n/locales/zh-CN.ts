@@ -3,6 +3,8 @@ export const messages: Record<keyof typeof english, string> = {
   nodes: "节点",
   scrollNodesLeft: "向左滚动节点标签",
   scrollNodesRight: "向右滚动节点标签",
+  scrollToTop: "滚动到顶部",
+  scrollToBottom: "滚动到底部",
 
   collapseSidebar: "收起侧栏",
   expandSidebar: "展开侧栏",

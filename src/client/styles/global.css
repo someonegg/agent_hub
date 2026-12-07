@@ -103,6 +103,46 @@ button[aria-disabled="true"] {
 button:hover:not(:disabled, [aria-disabled="true"]) {
   filter: brightness(0.97);
 }
+.scroll-edge-button {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 140ms ease;
+}
+.scroll-edge-button svg {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.scroll-edge-button:hover {
+  filter: none;
+}
+.scroll-edge-button:active,
+.scroll-edge-button:focus-visible {
+  background: color-mix(in srgb, var(--ink-soft) 10%, transparent);
+}
+.scroll-edge-button:active svg,
+.scroll-edge-button:focus-visible svg {
+  opacity: 0.72;
+}
+@media (hover: hover) and (pointer: fine) {
+  .scroll-edge-button:hover {
+    background: color-mix(in srgb, var(--ink-soft) 10%, transparent);
+  }
+  .scroll-edge-button:hover svg {
+    opacity: 0.72;
+  }
+}
 .error-state {
   position: relative;
   max-width: var(--reader-max-width);

@@ -2,6 +2,8 @@ export const messages = {
   nodes: "Nodes",
   scrollNodesLeft: "Scroll nodes left",
   scrollNodesRight: "Scroll nodes right",
+  scrollToTop: "Scroll to top",
+  scrollToBottom: "Scroll to bottom",
 
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",

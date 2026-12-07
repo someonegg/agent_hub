@@ -307,12 +307,20 @@
 .hub-topbar {
   min-height: 52px;
   padding: 0 var(--content-inline-padding);
-  display: flex;
-  align-items: center;
-  gap: 12px;
   border-bottom: 1px solid var(--mist);
   font-size: var(--text-control);
   color: var(--ink-soft);
+}
+.hub-topbar-inner {
+  width: 100%;
+  max-width: var(--interaction-max-width);
+  min-height: inherit;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hub-topbar .scroll-edge-button {
+  margin-block: 6px;
 }
 .hub-topbar strong {
   min-width: 0;
@@ -365,12 +373,10 @@
   }
   .hub-topbar {
     min-height: 48px;
-    padding: 0 var(--content-inline-padding);
-    gap: var(--space-small);
     font-size: var(--text-small);
   }
-  .hub-topbar-actions {
-    margin-inline-start: auto;
+  .hub-topbar-inner {
+    gap: var(--space-small);
   }
   .hub-topbar-status {
     padding-block: 0.6rem;

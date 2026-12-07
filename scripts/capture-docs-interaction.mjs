@@ -69,20 +69,6 @@ async function capture(
     demo.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
-  const clickBlankSpot = async (selector) => {
-    const point = await demo.evaluate((barSelector) => {
-      const bar = document.querySelector(barSelector);
-      if (!bar) return null;
-      const box = bar.getBoundingClientRect();
-      const y = box.top + box.height / 2;
-      for (let x = box.left + 6; x <= box.right - 6; x += 6) {
-        if (document.elementFromPoint(x, y) === bar) return { x, y };
-      }
-      return null;
-    }, selector);
-    if (!point) throw new Error(`${selector} has no blank space to click`);
-    await demo.mouse.click(point.x, point.y);
-  };
 
   await demo.route("**/api/v1/capabilities", (route) => route.fulfill({ json: { hosting: true } }));
   const verifyMessageRegionLayout = async () => {
@@ -118,7 +104,7 @@ async function capture(
     await previewToggle.click();
     if (!(await previewToggle.evaluate((element) => document.activeElement === element)))
       throw new Error("Preview expansion stole switch focus");
-    // Grow the real message flow to exercise message-region ResizeObserver and blank-click dock behavior.
+    // Grow the real message flow to exercise message-region ResizeObserver and scroll controls.
     await demo.evaluate(() => {
       const spacer = document.createElement("li");
       spacer.id = "scroll-verification";
@@ -170,12 +156,12 @@ async function capture(
         document.querySelector(".interaction-region").getBoundingClientRect().top,
     );
     if (!previewAboveDock) throw new Error("Dock covers the terminal preview");
-    await clickBlankSpot(".interaction-toolbar");
+    await demo.getByRole("button", { name: label("Scroll to bottom"), exact: true }).click();
     await demo.waitForFunction(() => {
       const scroll = document.querySelector(".message-scroll");
       return scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2;
     });
-    await clickBlankSpot(".hub-topbar");
+    await demo.getByRole("button", { name: label("Scroll to top"), exact: true }).click();
     await demo.waitForFunction(() => document.querySelector(".message-scroll").scrollTop < 2);
     await demo.evaluate(() => document.querySelector("#scroll-verification").remove());
     await settle();
