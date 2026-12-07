@@ -1,4 +1,4 @@
-import { createReadStream, readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import {
   createServer as createHttpServer,
@@ -8,7 +8,6 @@ import {
 import { createServer as createHttpsServer } from "node:https";
 import type { Server as NetServer } from "node:net";
 import { resolve, sep } from "node:path";
-import { pipeline } from "node:stream";
 
 import { NODE_ID_PATTERN } from "../../shared/node-id.js";
 import {
@@ -26,6 +25,7 @@ import { DiffStore } from "../hosting/diff-store.js";
 import { FileStore } from "../hosting/file-store.js";
 import { hostingRoutes } from "../hosting/routes.js";
 import { UploadStore } from "../uploads/store.js";
+import { sendCompressedBuffer, sendCompressedFile } from "./compression.js";
 import { mimeTypeForPath } from "./mime-types.js";
 import {
   decodePath,
@@ -57,9 +57,7 @@ function sendText(
 ): void {
   response.statusCode = status;
   applyResponsePolicy(response, policy);
-  response.setHeader("Content-Type", contentType);
-  response.setHeader("Content-Length", Buffer.byteLength(message));
-  response.end(headOnly ? undefined : message);
+  sendCompressedBuffer(response, message, contentType, headOnly);
 }
 
 function sendRedirect(response: ServerResponse, location: string): void {
@@ -80,16 +78,14 @@ async function serveFile(
     const info = await stat(filePath);
     if (!info.isFile()) return false;
     response.statusCode = status;
-    response.setHeader("Content-Type", mimeTypeForPath(filePath));
-    response.setHeader("Content-Length", info.size);
-    if (headOnly) {
-      response.end();
-    } else if (!response.destroyed) {
-      pipeline(createReadStream(filePath), response, (error) => {
-        if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
-          onStreamError(error);
-      });
-    }
+    sendCompressedFile(
+      response,
+      filePath,
+      info.size,
+      mimeTypeForPath(filePath),
+      headOnly,
+      onStreamError,
+    );
     return true;
   } catch (error) {
     if (!isMissingFile(error)) throw error;

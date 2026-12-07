@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { ApiError } from "../../shared/api-contract.js";
+import { sendCompressedBuffer } from "./compression.js";
 import { applyResponsePolicy } from "./security.js";
 
 export interface ApiErrorLogger {
@@ -34,9 +35,7 @@ export function sendJson(
   const json = JSON.stringify(body);
   response.statusCode = status;
   applyResponsePolicy(response, { kind: "api" });
-  response.setHeader("Content-Type", "application/json; charset=utf-8");
-  response.setHeader("Content-Length", Buffer.byteLength(json));
-  response.end(headOnly ? undefined : json);
+  sendCompressedBuffer(response, json, "application/json; charset=utf-8", headOnly);
 }
 
 export function sendEmpty(response: ServerResponse, status: number): void {
