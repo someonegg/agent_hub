@@ -54,38 +54,32 @@ agent-hub
 
 ## 功能
 
-- 按项目浏览会话。
-- 阅读会话消息、计划和用户输入，支持 Markdown、代码、表格和数学公式。
-- 浏览历史记录的同时跟进会话更新。
-- 创建会话，可选 worktree；发送输入并预览终端。
-- 查看运行中的会话、恢复已退出会话、停止会话运行，以及归档或删除历史记录。
-- [发布静态网页、文件和查看代码差异](docs/usage.zh-CN.md#发布网页文件与差异)，可选启用本地托管。
-- 在英文、简体中文与繁体中文之间切换界面。
+- **多智能体统一视图** — 在电脑或手机上按项目浏览单机或多节点的 Codex、Claude Code 和 `agy` 会话。
+- **实时可读的对话体验** — 浏览历史记录的同时跟进最新回复，完整渲染 Markdown、代码、表格、数学公式、计划和交互提示。
+- **完整会话生命周期** — 创建会话（支持可选 git worktree）、恢复已退出会话、随时中断运行，以及归档或删除记录。
+- **实时交互与文件上传** — 直接在会话页面发送提示、回复提问，并上传图片或文件。
+
+## 内置技能
+
+Agent Hub 内置了三个基于 `ahub-cli` 的技能：
+
+- **[`ahub-link`](skills/ahub-link)** — 将智能体产出的页面、文件和 diff 发布为链接，手机上直接查看（[托管配置](docs/usage.zh-CN.md#发布网页文件与差异)）。
+- **[`ahub-ctrl`](skills/ahub-ctrl)** — 让智能体相互发现、查看和操作彼此的会话。
+- **[`ahub-task`](skills/ahub-task)** — 跨多个会话编排任务，让智能体像小团队一样协作。
+
+运行 `ahub-cli skill path <name>` 查看技能目录，也可在脚本中直接使用 `ahub-cli session`（支持 `--json` 结构化输出）。详见[会话 CLI 使用说明](docs/usage.zh-CN.md#会话命令)。
 
 ## 会话交互
 
-在会话页面发送提示并控制实时终端。可以拍照、粘贴图片或拖放文件，预览后发送。
-上传存储、清理和限制见[文件上传](docs/usage.zh-CN.md#文件上传)。
+在会话页面发送提示、回复提问并控制运行状态，也可拍照、粘贴图片或拖放文件，预览后发送。
+上传存储、清理和限制见[文件上传](docs/usage.zh-CN.md#文件上传)；快捷键、屏幕控制、中断与会话移交详见[与会话交互](docs/usage.zh-CN.md#发送提示与文件)。
 
 <details>
 <summary>查看会话交互截图</summary>
 
-<img src="docs/images/zh-CN/ahub-session-interaction.png" alt="会话、已回答问题、终端预览与消息输入" width="900">
+<img src="docs/images/zh-CN/ahub-session-interaction.png" alt="会话、已回答问题、快捷控制与消息输入" width="900">
 
 </details>
-
-展开**终端**跟进 CLI，并通过屏幕按钮处理提示。
-快捷键、中断与会话移交详见[与会话交互](docs/usage.zh-CN.md#发送提示与文件)。
-
-## 通过管理 CLI 操作会话
-
-使用 `ahub-cli session` 在另一个终端中列出、创建、恢复、查看和管理会话，或向运行中的会话发送输入。
-添加 `--json` 可输出结构化结果，便于脚本和智能体工作流使用。
-命令与示例见[会话 CLI 使用说明](docs/usage.zh-CN.md#会话命令)。
-
-如需智能体协助管理会话，可使用 npm 包附带的
-[`ahub-ctrl` skill](skills/ahub-ctrl)。运行
-`ahub-cli skill path ahub-ctrl` 查看目录。
 
 ## 安全
 

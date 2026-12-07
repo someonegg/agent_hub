@@ -54,38 +54,32 @@ agent-hub
 
 ## 功能
 
-- 按專案瀏覽工作階段。
-- 閱讀工作階段訊息、計畫和使用者輸入，支援 Markdown、程式碼、表格和數學公式。
-- 瀏覽歷史記錄的同時跟進工作階段更新。
-- 建立工作階段，可選 worktree；傳送輸入並預覽終端。
-- 檢視執行中的工作階段、恢復已退出工作階段、停止工作階段執行，以及封存或刪除歷史記錄。
-- [發布靜態網頁、檔案和檢視程式碼差異](docs/usage.zh-TW.md#發布網頁檔案與差異)，可選啟用本機託管。
-- 在英文、簡體中文與繁體中文之間切換介面。
+- **多智慧體統一檢視** — 在電腦或手機上按專案瀏覽單機或多節點的 Codex、Claude Code 和 `agy` 工作階段。
+- **即時可讀的對話體驗** — 瀏覽歷史記錄的同時跟進最新回覆，完整呈現 Markdown、程式碼、表格、數學公式、計畫和互動提示。
+- **完整工作階段生命週期** — 建立工作階段（支援可選 git worktree）、恢復已退出工作階段、隨時中斷執行，以及封存或刪除記錄。
+- **即時互動與檔案上傳** — 直接在工作階段頁面傳送提示、回覆提問，並上傳圖片或檔案。
+
+## 內建技能
+
+Agent Hub 內建了三個基於 `ahub-cli` 的技能：
+
+- **[`ahub-link`](skills/ahub-link)** — 將智慧體產出的頁面、檔案和 diff 發布為連結，手機上直接檢視（[託管設定](docs/usage.zh-TW.md#發布網頁檔案與差異)）。
+- **[`ahub-ctrl`](skills/ahub-ctrl)** — 讓智慧體相互發現、檢視和操作彼此的工作階段。
+- **[`ahub-task`](skills/ahub-task)** — 跨多個工作階段編排任務，讓智慧體像小團隊一樣協作。
+
+執行 `ahub-cli skill path <name>` 檢視技能目錄，也可在指令碼中直接使用 `ahub-cli session`（支援 `--json` 結構化輸出）。詳見[工作階段 CLI 使用說明](docs/usage.zh-TW.md#工作階段命令)。
 
 ## 工作階段互動
 
-在工作階段頁面傳送提示並控制即時終端。可以拍照、貼上圖片或拖放檔案，預覽後傳送。
-上傳儲存、清理和限制見[檔案上傳](docs/usage.zh-TW.md#檔案上傳)。
+在工作階段頁面傳送提示、回覆提問並控制執行狀態，也可拍照、貼上圖片或拖放檔案，預覽後傳送。
+上傳儲存、清理和限制見[檔案上傳](docs/usage.zh-TW.md#檔案上傳)；快捷鍵、螢幕控制、中斷與工作階段移交詳見[與工作階段互動](docs/usage.zh-TW.md#傳送提示與檔案)。
 
 <details>
 <summary>檢視工作階段互動截圖</summary>
 
-<img src="docs/images/zh-TW/ahub-session-interaction.png" alt="工作階段、已回答問題、終端預覽與訊息輸入" width="900">
+<img src="docs/images/zh-TW/ahub-session-interaction.png" alt="工作階段、已回答問題、快捷控制與訊息輸入" width="900">
 
 </details>
-
-展開**終端**跟進 CLI，並透過螢幕按鈕處理提示。
-快捷鍵、中斷與工作階段移交詳見[與工作階段互動](docs/usage.zh-TW.md#傳送提示與檔案)。
-
-## 透過管理 CLI 操作工作階段
-
-使用 `ahub-cli session` 在另一個終端中列出、建立、恢復、檢視和管理工作階段，或向執行中的工作階段傳送輸入。
-新增 `--json` 可輸出結構化結果，方便指令碼和智慧體工作流程使用。
-命令與範例見[工作階段 CLI 使用說明](docs/usage.zh-TW.md#工作階段命令)。
-
-如需智慧體協助管理工作階段，可使用 npm 套件附帶的
-[`ahub-ctrl` skill](skills/ahub-ctrl)。執行
-`ahub-cli skill path ahub-ctrl` 查看目錄。
 
 ## 安全
 

@@ -57,41 +57,32 @@ configuration.
 
 ## Features
 
-- Navigate projects and sessions.
-- Read conversation messages, plans, and user input with Markdown, code, tables, and math.
-- Follow conversation updates while browsing their history.
-- Create sessions with optional worktrees, send input, and preview their terminals.
-- View live sessions, resume exited sessions, stop session execution, and archive or delete history.
-- [Publish static pages, files, and review diffs](docs/usage.md#publish-pages-files-and-diffs) with optional local hosting.
-- Switch the interface between English, Simplified Chinese, and Traditional Chinese.
+- **Unified multi-agent view** — Browse Codex, Claude Code, and `agy` sessions by project across one or more machines, on desktop or mobile.
+- **Readable live conversations** — Follow streaming updates alongside history, with Markdown, code, tables, math, plans, and interactive prompts.
+- **Full session lifecycle** — Start new sessions (with optional git worktrees), resume exited ones, interrupt runs, and archive or delete history.
+- **Live interaction & uploads** — Send prompts, respond to questions, and attach images or files directly from the session page.
+
+## Built-in skills
+
+Agent Hub bundles three skills powered by `ahub-cli`:
+
+- **[`ahub-link`](skills/ahub-link)** — Turn agent-generated pages, files, and diffs into shareable links you can open straight on your phone ([hosting setup](docs/usage.md#publish-pages-files-and-diffs)).
+- **[`ahub-ctrl`](skills/ahub-ctrl)** — Let agents discover, inspect, and interact with each other's sessions.
+- **[`ahub-task`](skills/ahub-task)** — Orchestrate a task across multiple sessions so agents work together like a small team.
+
+Run `ahub-cli skill path <name>` to locate a bundled skill, or use `ahub-cli session` directly in scripts (`--json` for structured output). See [session CLI usage](docs/usage.md#session-commands).
 
 ## Session interaction
 
-Send prompts and control the live terminal from the session page. Take photos,
-paste images, or drop files, then preview and send.
-See [file uploads](docs/usage.md#file-uploads) for storage, cleanup, and file limits.
+Send prompts, answer questions, and control active runs from the session page, or attach media by taking photos, pasting images, or dropping files to preview and send.
+See [file uploads](docs/usage.md#file-uploads) for storage, cleanup, and file limits, and [session interaction](docs/usage.md#send-prompts-and-files) for keyboard shortcuts, on-screen controls, interruption, and session handoff.
 
 <details>
 <summary>Show session interaction screenshot</summary>
 
-<img src="docs/images/ahub-session-interaction.png" alt="Session conversation with answered User input, live terminal preview, controls, and message input" width="900">
+<img src="docs/images/ahub-session-interaction.png" alt="Session conversation with answered User input, on-screen controls, and message input" width="900">
 
 </details>
-
-Expand **Terminal** to follow the CLI and handle prompts with the on-screen
-controls. See [session interaction](docs/usage.md#send-prompts-and-files) for keyboard
-shortcuts, interruption, and session handoff.
-
-## Command-line management
-
-Use `ahub-cli session` to list, create, resume, inspect, and manage sessions from
-another terminal, or send input to a live session. Add `--json` for structured
-output in scripts and agent workflows.
-See [session CLI usage](docs/usage.md#session-commands) for commands and examples.
-
-For agent-assisted session workflows, use the bundled
-[`ahub-ctrl` skill](skills/ahub-ctrl). Run
-`ahub-cli skill path ahub-ctrl` to locate it.
 
 ## Security
 
