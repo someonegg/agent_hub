@@ -378,7 +378,6 @@ async function capture(
   };
   const errors = [];
   demo.on("pageerror", (error) => errors.push(error.message));
-  session = { ...session, messageCount: 2 };
   demo.setDefaultTimeout(10000);
   const snapshot = () => ({
     session,

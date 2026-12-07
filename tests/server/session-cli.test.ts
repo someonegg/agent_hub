@@ -107,7 +107,7 @@ const reply = (res: ServerResponse, value: unknown, status = 200) => {
 };
 
 it("rejects invalid arguments without I/O", () => {
-  for (const { cases } of [
+  for (const { category, cases } of [
     {
       category: "pagination",
       cases: [
@@ -145,8 +145,9 @@ it("rejects invalid arguments without I/O", () => {
     },
   ]) {
     for (const args of cases) {
-      expect(() => parseSessionArguments(args), JSON.stringify(args)).toThrow(CommandError);
-      expect(() => parseSessionArguments(args), JSON.stringify(args)).toThrow(
+      const label = `${category}: ${JSON.stringify(args)}`;
+      expect(() => parseSessionArguments(args), label).toThrow(CommandError);
+      expect(() => parseSessionArguments(args), label).toThrow(
         expect.objectContaining({ code: "invalid_arguments" }),
       );
     }
