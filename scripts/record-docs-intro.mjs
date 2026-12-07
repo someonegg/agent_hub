@@ -125,7 +125,7 @@ async function record(
     session: session(),
     interaction: resumable ? { ...interaction, state: "disconnected" } : interaction,
     total: items().length,
-    revision: String(stage),
+    revision: `${stage}-${resumable}`,
   });
   const newSessionMessages = `/sessions/${newSessionId}/messages`;
   await context.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
@@ -136,18 +136,19 @@ async function record(
     const method = route.request().method();
     if (path === "/capabilities") return json({ hosting: true });
     if (node === "linux" && method === "GET") {
-      if (path === "/sessions")
+      if (path === "/sessions") {
+        if (url.searchParams.get("wait") === "true" && url.searchParams.get("revision") === "1") {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          return route.fulfill({ status: 204 });
+        }
         return json({
           revision: "1",
           agents: [{ nickname: "default", runtimeName: "Codex" }],
           projects: [{ directory: linuxProject }],
           sessions: [linuxSession],
         });
+      }
       if (path === `/sessions/${linuxSession.id}/messages`) {
-        if (url.searchParams.get("wait") === "true" && url.searchParams.get("revision") === "1") {
-          await new Promise((resolve) => setTimeout(resolve, 200));
-          return route.fulfill({ status: 204 });
-        }
         return json({
           session: linuxSession,
           interaction: {
@@ -194,8 +195,15 @@ async function record(
         });
       }
       await new Promise((resolve) => setTimeout(resolve, 200));
+      const detail = url.searchParams.get("sessionId") === newSessionId ? snapshot() : undefined;
+      if (url.searchParams.get("revision") === String(created)) {
+        return detail && detail.revision !== url.searchParams.get("sessionRevision")
+          ? json({ sessionDetail: detail })
+          : route.fulfill({ status: 204 });
+      }
       return json({
         revision: String(created),
+        sessionDetail: detail,
         agents: [
           { nickname: "default", runtimeName: "Codex" },
           { nickname: "work", runtimeName: "Claude Code" },
@@ -208,11 +216,6 @@ async function record(
       });
     }
     if (path === newSessionMessages && method === "GET") {
-      if (url.searchParams.get("wait") === "true") {
-        await new Promise((resolve) => setTimeout(resolve, 200));
-        if (url.searchParams.get("revision") === String(stage))
-          return route.fulfill({ status: 204 });
-      }
       return json({
         ...snapshot(),
         items: items().filter((item) => item.ordinal > Number(url.searchParams.get("after") ?? 0)),

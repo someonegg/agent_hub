@@ -32,15 +32,29 @@ export function createSessionReadRoutes(dependencies: {
       const readMethod = request.method === "GET" || headOnly;
       if (!readMethod) return false;
       if (pathname === SESSION_ROOT) {
-        only(url.searchParams, ["wait", "revision"]);
+        only(url.searchParams, ["wait", "revision", "sessionId", "sessionRevision"]);
         const revision = parseWaitRevision(url.searchParams);
+        const sessionId = optional(url.searchParams, "sessionId");
+        const sessionRevision = optional(url.searchParams, "sessionRevision");
+        if (sessionId !== undefined && !isOpaqueId(sessionId)) invalid("sessionId is malformed");
+        if (sessionRevision !== undefined && !REVISION_PATTERN.test(sessionRevision))
+          invalid("sessionRevision is malformed");
+        if (sessionRevision !== undefined && (revision === undefined || sessionId === undefined))
+          invalid("sessionRevision requires wait=true and sessionId");
         if (headOnly || revision === undefined) {
-          const result = await dependencies.catalog.read();
+          const result = await dependencies.catalog.read(sessionId);
           sendJson(response, 200, result, headOnly);
           return true;
         }
         return sendWaitResponse(request, response, (signal) =>
-          dependencies.catalog.wait(revision, signal),
+          dependencies.catalog.wait(
+            {
+              revision,
+              sessionId,
+              sessionRevision: sessionRevision as UpdateRevision | undefined,
+            },
+            signal,
+          ),
         );
       }
       if (!pathname.startsWith(`${SESSION_ROOT}/`)) {

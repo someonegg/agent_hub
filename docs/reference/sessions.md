@@ -113,18 +113,25 @@ locally. Catalog reads resolve titles from the owning agent’s valid
 
 Catalog and message reads accept `wait` (`true` or `false`, default `false`).
 Send `revision` (43-character base64url) exactly when `wait=true`.
-Invalid or extra queries return `400`. Plain reads and `HEAD` skip the wait.
+Catalog reads accept an optional opaque `sessionId` to include `sessionDetail`
+in the response. A missing session yields `sessionDetail: null` with HTTP `200`.
+The optional `sessionRevision` (43-character base64url) requires both `wait=true`
+and `sessionId`. Omitting it when watching a session makes the watch return
+immediately. Invalid or extra queries return `400`. Plain reads and `HEAD` skip
+the wait.
 
-| Catalog long poll                           | Result                   |
-| ------------------------------------------- | ------------------------ |
-| Revision differs                            | Immediate `200` snapshot |
-| Matching revision changes within 25 seconds | `200` snapshot           |
-| Unchanged after 25 seconds                  | Bodyless `204`           |
-| Over 100 waiters                            | `429`, `Retry-After: 2`  |
+| Catalog long poll                              | Result                                                  |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| Catalog `revision` differs                     | `200` snapshot (includes `sessionDetail` when watching) |
+| Only the watched session changes or is missing | `200` `{ sessionDetail }`                               |
+| Unchanged after 25 seconds                     | Bodyless `204`                                          |
+| Over 100 waiters                               | `429`, `Retry-After: 2`                                 |
 
 Waiters share a 1.5-second probe that stops when idle; disconnect or shutdown
-releases waiters. Revisions cover agents, titles, projects, task associations, and
-effective runtime status. Timestamps, conversation content, and diagnostics are excluded.
+releases waiters. Watched `sessionId` reads are deduplicated per probe round, and
+per-session read failures fail only waiters watching that session. Catalog
+revisions cover agents, titles, projects, task associations, and effective runtime status.
+Timestamps, conversation content, and diagnostics are excluded.
 
 Status is `normal | live | archived`: archive wins; Live requires an observed
 living, owned tmux session. Normal does not authorize Resume. Runtime checks coalesce

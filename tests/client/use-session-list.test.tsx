@@ -2,10 +2,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SessionDetailResponse, UpdateRevision } from "../../src/shared/api-contract";
+
 import { api, ApiClientError } from "../../src/client/api/client";
 import { INITIAL_RETRY_MS } from "../../src/client/state/retry-policy";
+import { SessionCache, SessionMessageCache } from "../../src/client/state/session-cache";
 import { useSessionList } from "../../src/client/state/use-session-list";
-import { listBody, SESSION_ID } from "./session.fixtures";
+import { firstPage, listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fixtures";
 
 const flush = async () => {
   await act(async () => {
@@ -182,6 +185,161 @@ describe("session catalog", () => {
     const empty = view.result.current.list;
     act(() => view.result.current.reportUpdatedAt(SESSION_ID, "2099-01-01T00:00:00Z"));
     expect(view.result.current.list).toBe(empty);
+    view.unmount();
+  });
+
+  it("watches the open session, reuses cached sessionRevision, handles detail-only updates, and resets on retry", async () => {
+    const cache = new SessionCache(new SessionMessageCache(), undefined);
+    cache.storeMessages(SESSION_ID, firstPage);
+    const rev2 = "2".repeat(43) as UpdateRevision;
+    const detail1: SessionDetailResponse = {
+      session: firstPage.session,
+      interaction: firstPage.interaction,
+      revision: rev2,
+      total: 2,
+    };
+    const otherDetail: SessionDetailResponse = {
+      session: { ...firstPage.session, id: OTHER_SESSION_ID, title: "Other" },
+      interaction: firstPage.interaction,
+      revision: "3".repeat(43) as UpdateRevision,
+      total: 1,
+    };
+    const watched = deferred<{ sessionDetail: SessionDetailResponse }>();
+    const sessions = vi
+      .spyOn(api, "sessions")
+      .mockResolvedValueOnce(listBody)
+      .mockImplementationOnce(() => new Promise(() => {})) // idle wait on list
+      .mockReturnValueOnce(watched.promise)
+      .mockImplementationOnce(() => new Promise(() => {})) // next wait on SESSION_ID with rev2
+      .mockResolvedValueOnce({ sessionDetail: otherDetail }) // switch to OTHER_SESSION_ID (no cached rev)
+      .mockRejectedValueOnce(new Error("offline")) // retryable error resets both revisions
+      .mockResolvedValueOnce({ ...listBody, sessionDetail: otherDetail }) // recovery plain read
+      .mockImplementation(() => new Promise(() => {}));
+
+    const view = renderHook(
+      ({ sessionId }: { sessionId: string | null }) => useSessionList(cache, sessionId),
+      { initialProps: { sessionId: null as string | null } },
+    );
+    await flush();
+    expect(sessions.mock.calls[0]?.[0]).toEqual({});
+    expect(sessions.mock.calls[1]?.[0]).toEqual({ wait: true, revision: listBody.revision });
+
+    // Open cached session: aborts old wait, carries cached sessionRevision
+    view.rerender({ sessionId: SESSION_ID });
+    await flush();
+    expect(sessions.mock.calls[1]?.[1]?.aborted).toBe(true);
+    expect(sessions.mock.calls[2]?.[0]).toEqual({
+      wait: true,
+      revision: listBody.revision,
+      sessionId: SESSION_ID,
+      sessionRevision: firstPage.revision,
+    });
+    cache.reportLoadedOrdinal(SESSION_ID, 2);
+    watched.resolve({ sessionDetail: detail1 });
+    await flush();
+    // Detail-only response does not overwrite list
+    expect(view.result.current.list).toEqual(listBody);
+    expect(view.result.current.watchedSession).toEqual({
+      sessionId: SESSION_ID,
+      detail: detail1,
+      loadedOrdinalAtRequest: 1,
+    });
+    expect(sessions.mock.calls[3]?.[0]).toEqual({
+      wait: true,
+      revision: listBody.revision,
+      sessionId: SESSION_ID,
+      sessionRevision: rev2,
+    });
+
+    // Switch to uncached session: aborts old wait, clears watchedSession, omits sessionRevision
+    view.rerender({ sessionId: OTHER_SESSION_ID });
+    await flush();
+    expect(sessions.mock.calls[3]?.[1]?.aborted).toBe(true);
+    expect(sessions.mock.calls[4]?.[0]).toEqual({
+      wait: true,
+      revision: listBody.revision,
+      sessionId: OTHER_SESSION_ID,
+    });
+    expect(view.result.current.watchedSession).toEqual({
+      sessionId: OTHER_SESSION_ID,
+      detail: otherDetail,
+      loadedOrdinalAtRequest: 0,
+    });
+    // Error backoff resets both revisions, recovery sends plain read with sessionId
+    expect(view.result.current.listRetrying).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(INITIAL_RETRY_MS));
+    await flush();
+    expect(sessions.mock.calls[6]?.[0]).toEqual({ sessionId: OTHER_SESSION_ID });
+    expect(sessions.mock.calls[7]?.[0]).toEqual({
+      wait: true,
+      revision: listBody.revision,
+      sessionId: OTHER_SESSION_ID,
+      sessionRevision: otherDetail.revision,
+    });
+    // Cache list must not be polluted with sessionDetail
+    expect(cache.list && "sessionDetail" in cache.list).toBe(false);
+
+    // resetWatchedSession cancels the active wait, clears session state, and keeps list + revision
+    act(() => view.result.current.resetWatchedSession());
+    await flush();
+    expect(sessions.mock.calls[7]?.[1]?.aborted).toBe(true);
+    expect(view.result.current.list).toEqual(listBody);
+    expect(view.result.current.watchedSession).toBeNull();
+    expect(sessions.mock.calls[8]?.[0]).toEqual({
+      wait: true,
+      revision: listBody.revision,
+      sessionId: OTHER_SESSION_ID,
+    });
+    view.unmount();
+  });
+
+  it("suppresses watching after sessionDetail: null across refresh/visibility/retry until leaving and reopening", async () => {
+    const sessions = vi
+      .spyOn(api, "sessions")
+      .mockResolvedValueOnce({ ...listBody, sessionDetail: null })
+      .mockImplementationOnce(() => new Promise(() => {})) // wait without sessionId
+      .mockResolvedValueOnce(listBody) // refresh() still without sessionId
+      .mockImplementationOnce(() => new Promise(() => {})) // wait after refresh
+      .mockImplementationOnce(() => new Promise(() => {})) // visibility resume still without sessionId
+      .mockImplementationOnce(() => new Promise(() => {})) // leave session (sessionId = null)
+      .mockImplementation(() => new Promise(() => {})); // reopen session (re-watches)
+
+    const view = renderHook(
+      ({ sessionId }: { sessionId: string | null }) => useSessionList(undefined, sessionId),
+      { initialProps: { sessionId: SESSION_ID as string | null } },
+    );
+    await flush();
+    expect(view.result.current.watchedSession).toEqual({
+      sessionId: SESSION_ID,
+      detail: null,
+      loadedOrdinalAtRequest: 0,
+    });
+    expect(sessions.mock.calls[1]?.[0]).toEqual({ wait: true, revision: listBody.revision });
+
+    // refresh() keeps watch suppressed on same route
+    act(() => view.result.current.refresh());
+    await flush();
+    expect(sessions.mock.calls[2]?.[0]).toEqual({});
+    expect(sessions.mock.calls[3]?.[0]).toEqual({ wait: true, revision: listBody.revision });
+
+    // visibility hide/show keeps watch suppressed
+    visibility("hidden");
+    visibility("visible");
+    await flush();
+    expect(sessions.mock.calls[4]?.[0]).toEqual({ wait: true, revision: listBody.revision });
+
+    // Leave session clears watchedSession; reopening resumes watching
+    view.rerender({ sessionId: null });
+    await flush();
+    expect(view.result.current.watchedSession).toBeNull();
+
+    view.rerender({ sessionId: SESSION_ID });
+    await flush();
+    expect(sessions.mock.calls[6]?.[0]).toEqual({
+      wait: true,
+      revision: listBody.revision,
+      sessionId: SESSION_ID,
+    });
     view.unmount();
   });
 });

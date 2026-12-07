@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SessionMessagesResponse } from "../../shared/api-contract";
+import type { SessionDetailResponse, SessionMessagesResponse } from "../../shared/api-contract";
 
 import { api, ApiClientError } from "../api/client";
 import { isAbort, messageFor } from "./request-errors";
@@ -12,21 +12,23 @@ import {
 } from "./retry-policy";
 import type { SessionCache } from "./session-cache";
 
-type Operation = "open" | "resume" | "page" | "poll";
+type FetchKind = "open" | "page" | "sync";
 interface ActiveRequest {
   controller: AbortController;
-  operation: Operation;
+  kind: FetchKind;
 }
-interface ReadState {
+interface ReaderState {
   page: SessionMessagesResponse | null;
-  operation: Operation | null;
+  tailing: boolean;
+  pending: FetchKind | null;
   error: string | null;
   retrying: boolean;
   missing: boolean;
 }
-const initial: ReadState = {
+const initial: ReaderState = {
   page: null,
-  operation: null,
+  tailing: false,
+  pending: null,
   error: null,
   retrying: false,
   missing: false,
@@ -36,14 +38,25 @@ export function hasMoreMessages(page: SessionMessagesResponse | null): boolean {
   return page !== null && (page.items.at(-1)?.ordinal ?? 0) < page.total;
 }
 
-export function useSessionReader(sessionId: string, cache?: SessionCache) {
-  const [state, setState] = useState(() => ({
-    ...initial,
-    page: cache?.messages(sessionId) ?? null,
-  }));
-  const latestPage = useRef(state.page);
+export function useSessionReader(
+  sessionId: string,
+  sessionDetail?: SessionDetailResponse | null,
+  cache?: SessionCache,
+  loadedOrdinalAtRequest = 0,
+  onResetSessionWatch?: () => void,
+) {
+  const [state, setState] = useState<ReaderState>(() => {
+    if (sessionDetail === null) return { ...initial, missing: true };
+    const page = cache?.messages(sessionId) ?? null;
+    return { ...initial, page, tailing: cache?.isTailing(page) ?? false };
+  });
+  const latestPage = useRef<SessionMessagesResponse | null>(state.page);
+  const snapshot = useRef<SessionDetailResponse | null>(null);
+  const tailing = useRef(state.tailing);
   const active = useRef<ActiveRequest | null>(null);
-  const suspended = useRef<Operation | null>(null);
+  const resumePage = useRef(false);
+  const resetSessionWatchRef = useRef(onResetSessionWatch);
+  resetSessionWatchRef.current = onResetSessionWatch;
   const [visible, setVisible] = useState(() => !document.hidden);
 
   const cancelRead = useCallback(() => {
@@ -51,51 +64,60 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
     active.current = null;
   }, []);
 
-  const read = useCallback(
-    async (operation: Operation) => {
+  const clearMessages = useCallback(() => {
+    latestPage.current = null;
+    snapshot.current = null;
+    tailing.current = false;
+    resumePage.current = false;
+    cache?.storeMessages(sessionId, null);
+    cache?.reportLoadedOrdinal(sessionId, 0);
+    setState((s) => ({ ...s, page: null, tailing: false }));
+  }, [cache, sessionId]);
+
+  const fetchMessages = useCallback(
+    async (kind: FetchKind, recovered = false) => {
       if (active.current) return false;
       if (document.hidden) {
-        suspended.current = operation;
+        if (kind === "page") resumePage.current = true;
         return false;
       }
-      suspended.current = null;
+      if (kind === "page") resumePage.current = false;
       const controller = new AbortController();
-      const request = { controller, operation };
+      const request: ActiveRequest = { controller, kind };
       active.current = request;
-      let page = operation === "open" ? null : latestPage.current;
-      let recovered = false;
-      let retrying = false;
+      let page = kind === "open" ? null : latestPage.current;
       let retryMs = INITIAL_RETRY_MS;
-      setState((s) => ({ ...s, operation, error: null, retrying: false }));
+      setState((s) => ({ ...s, pending: kind, error: null, retrying: false }));
       try {
         for (;;) {
           try {
-            const baseQuery = { after: page?.items.at(-1)?.ordinal ?? 0, limit: 500 };
-            const query =
-              operation === "poll" && !recovered && !retrying && page !== null
-                ? { ...baseQuery, wait: true as const, revision: page.revision }
-                : baseQuery;
-            const result = await api.messages(sessionId, query, controller.signal);
-            if (controller.signal.aborted) return false;
-            let nextPage: SessionMessagesResponse | null = null;
-            if (result) {
-              nextPage = page
-                ? {
-                    ...result,
-                    items: result.items.length ? [...page.items, ...result.items] : page.items,
-                  }
-                : result;
-              latestPage.current = nextPage;
-              cache?.storeMessages(sessionId, nextPage);
+            const after = page?.items.at(-1)?.ordinal ?? 0;
+            const expectedTotal = snapshot.current?.total;
+            const result = await api.messages(sessionId, { after, limit: 500 }, controller.signal);
+            if (controller.signal.aborted || !result) return false;
+            const targetTotal = expectedTotal ?? result.total;
+            if (after < targetTotal && result.items.length === 0) {
+              throw new ApiClientError(
+                400,
+                "ordinal_out_of_range",
+                "Expected messages but received an empty range",
+              );
             }
-            setState((s) => ({
-              ...s,
-              page: nextPage ?? s.page,
-              operation: null,
-              error: null,
-              retrying: false,
-              missing: false,
-            }));
+            const { items: receivedItems, ...rangeSnapshot } = result;
+            snapshot.current ??= rangeSnapshot;
+            const items =
+              page && receivedItems.length
+                ? [...page.items, ...receivedItems]
+                : (page?.items ?? receivedItems);
+            const loadedOrdinal = items.at(-1)?.ordinal ?? 0;
+            const nextPage: SessionMessagesResponse = { ...snapshot.current, items };
+            // Opening can reach the end of the range snapshot before catching up to the watch.
+            const endOfHistory = page ? Math.max(expectedTotal ?? 0, result.total) : result.total;
+            tailing.current ||= loadedOrdinal >= endOfHistory;
+            latestPage.current = nextPage;
+            cache?.storeMessages(sessionId, nextPage, tailing.current);
+            cache?.reportLoadedOrdinal(sessionId, loadedOrdinal);
+            setState({ ...initial, page: nextPage, tailing: tailing.current });
             return true;
           } catch (reason) {
             if (controller.signal.aborted || isAbort(reason)) return false;
@@ -104,13 +126,13 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
               reason.code === "ordinal_out_of_range" &&
               !recovered
             ) {
-              cache?.storeMessages(sessionId, null);
+              clearMessages();
+              resetSessionWatchRef.current?.();
               page = null;
               recovered = true;
               continue;
             }
             if (!isRetryableRequestError(reason)) throw reason;
-            retrying = true;
             setState((s) => ({ ...s, error: messageFor(reason), retrying: true }));
             await waitForRetry(retryMs, controller.signal);
             retryMs = nextRetryMs(retryMs);
@@ -120,13 +142,12 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
         if (!controller.signal.aborted) {
           const missing = reason instanceof ApiClientError && reason.code === "session_not_found";
           if (missing) {
-            latestPage.current = null;
-            cache?.storeMessages(sessionId, null);
+            clearMessages();
             cache?.storeReadingPosition(sessionId, null);
           }
           setState((s) => ({
-            page: missing ? null : s.page,
-            operation: null,
+            ...s,
+            pending: null,
             error: messageFor(reason),
             retrying: false,
             missing,
@@ -137,69 +158,124 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
         if (active.current === request) active.current = null;
       }
     },
-    [cache, sessionId],
+    [cache, clearMessages, sessionId],
   );
 
   useEffect(() => {
-    suspended.current = null;
+    resumePage.current = false;
     const page = cache?.messages(sessionId, true) ?? null;
     latestPage.current = page;
-    setState({ ...initial, page });
-    void read(page ? "resume" : "open");
+    if (page) {
+      const { session, interaction, total, revision } = page;
+      snapshot.current = { session, interaction, total, revision };
+    } else {
+      snapshot.current = null;
+    }
+    cache?.reportLoadedOrdinal(sessionId, page?.items.at(-1)?.ordinal ?? 0);
+    tailing.current = cache?.isTailing(page) ?? false;
+    setState({ ...initial, page, tailing: tailing.current });
     return () => {
       cancelRead();
-      suspended.current = null;
+      cache?.reportLoadedOrdinal(sessionId, null);
+      resumePage.current = false;
     };
-  }, [cache, cancelRead, read, sessionId]);
+  }, [cache, cancelRead, sessionId]);
+
+  useEffect(() => {
+    if (sessionDetail === undefined) return;
+    if (sessionDetail === null) {
+      cancelRead();
+      clearMessages();
+      cache?.storeReadingPosition(sessionId, null);
+      setState({ ...initial, missing: true });
+      return;
+    }
+    const current = latestPage.current;
+    if (current !== null && sessionDetail.total < loadedOrdinalAtRequest) {
+      cancelRead();
+      clearMessages();
+      resetSessionWatchRef.current?.();
+      setState(initial);
+      void fetchMessages("open", true);
+      return;
+    }
+    snapshot.current = sessionDetail;
+    if (current === null) return;
+    const nextPage: SessionMessagesResponse = { ...sessionDetail, items: current.items };
+    latestPage.current = nextPage;
+    cache?.storeMessages(sessionId, nextPage, tailing.current);
+    setState((s) => (s.page === null ? s : { ...s, page: nextPage }));
+  }, [
+    cache,
+    cancelRead,
+    clearMessages,
+    fetchMessages,
+    loadedOrdinalAtRequest,
+    sessionDetail,
+    sessionId,
+  ]);
 
   useEffect(() => {
     const visibility = () => {
       setVisible(!document.hidden);
       if (document.hidden) {
-        if (active.current) suspended.current = active.current.operation;
+        if (active.current?.kind === "page") resumePage.current = true;
         cancelRead();
-        setState((s) => ({ ...s, operation: null, retrying: false }));
+        setState((s) => ({
+          ...s,
+          pending: null,
+          retrying: false,
+          error: s.retrying ? null : s.error,
+        }));
       }
     };
     document.addEventListener("visibilitychange", visibility);
     return () => document.removeEventListener("visibilitychange", visibility);
   }, [cancelRead]);
 
+  const sessionMissing = sessionDetail === null;
   useEffect(() => {
-    if (!visible || state.operation) return;
-    if (suspended.current) {
-      void read(suspended.current);
+    if (
+      !visible ||
+      sessionMissing ||
+      state.pending !== null ||
+      state.missing ||
+      state.error !== null
+    )
+      return;
+    if (state.page === null) {
+      void fetchMessages("open");
       return;
     }
-    if (state.error || hasMoreMessages(state.page) || state.page?.session.status === "archived")
+    if (!hasMoreMessages(state.page)) {
+      resumePage.current = false;
       return;
-    // The same request slot serializes history pagination and tail waiting.
-    void read(state.page ? "poll" : "open");
-  }, [read, visible, state]);
+    }
+    if (state.tailing) void fetchMessages("sync");
+    else if (resumePage.current) void fetchMessages("page");
+  }, [fetchMessages, sessionMissing, state, visible]);
 
   const loadMore = useCallback(
-    () => (hasMoreMessages(latestPage.current) ? read("page") : Promise.resolve(false)),
-    [read],
+    () =>
+      !tailing.current && hasMoreMessages(latestPage.current)
+        ? fetchMessages("page")
+        : Promise.resolve(false),
+    [fetchMessages],
   );
-  const refreshLatest = useCallback(() => {
-    cancelRead();
-    return read(latestPage.current ? "resume" : "open");
-  }, [cancelRead, read]);
   const retryFromStart = useCallback(() => {
     cancelRead();
-    cache?.storeMessages(sessionId, null);
-    return read("open");
-  }, [cache, cancelRead, read, sessionId]);
+    clearMessages();
+    return fetchMessages("open");
+  }, [cancelRead, clearMessages, fetchMessages]);
   return {
     context: state.page,
-    operation: state.operation,
-    readerLoading:
-      state.operation !== null && state.operation !== "poll" && state.operation !== "resume",
+    tailing: state.tailing,
+    readerLoading: state.pending === "open" || state.pending === "page",
+    readerBusy: state.pending !== null,
     readerError: state.error,
     readerRetrying: state.retrying,
     missing: state.missing,
     loadMore,
-    refreshLatest,
     retryFromStart,
   };
 }

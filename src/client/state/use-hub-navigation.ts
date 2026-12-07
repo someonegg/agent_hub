@@ -36,9 +36,27 @@ function saveNavigation(navigation: NavigationState, node: string | null) {
     /* Optional storage. */
   }
 }
-export function useHubNavigation(list: SessionListResponse | null) {
+export function useSessionRoute() {
   const node = currentNode() ?? null;
   const [sessionId, setSessionId] = useState(() => currentWorkspace()?.sessionId ?? null);
+  useEffect(() => {
+    const pop = () => {
+      const workspace = currentWorkspace();
+      if ((workspace?.node ?? null) !== node) return;
+      setSessionId(workspace?.sessionId ?? null);
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [node]);
+  return { sessionId, setSessionId };
+}
+
+export function useHubNavigation(
+  list: SessionListResponse | null,
+  sessionId: string | null,
+  setSessionId: (id: string | null) => void,
+) {
+  const node = currentNode() ?? null;
   const [navigation, setNavigation] = useState(readNavigation);
   const navigationRef = useRef(navigation);
   const scrollSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -57,15 +75,6 @@ export function useHubNavigation(list: SessionListResponse | null) {
       requestAnimationFrame(() => target?.focus({ preventScroll: true }));
     }
   };
-  useEffect(() => {
-    const pop = () => {
-      const workspace = currentWorkspace();
-      if ((workspace?.node ?? null) !== node) return;
-      setSessionId(workspace?.sessionId ?? null);
-    };
-    window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, [node]);
   useEffect(() => {
     if (scrollSaveTimer.current !== null) {
       clearTimeout(scrollSaveTimer.current);

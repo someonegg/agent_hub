@@ -71,27 +71,13 @@ const flush = async () => {
   });
 };
 
-it("refreshes the catalog and reads from the current cursor when resume, exit, or archive succeeds", async () => {
+it("refreshes the catalog and applies updated session detail when resume, exit, or archive succeeds", async () => {
   for (const operation of ["resume", "exit", "archive"] as const) {
     try {
       const page = firstPage;
       const cache = new SessionCache(new SessionMessageCache(), undefined);
       const interaction = { ...page.interaction, attachCommand: "tmux attach -t updated" };
-      const messages = vi
-        .spyOn(api, "messages")
-        .mockResolvedValueOnce(page)
-        .mockImplementationOnce(() => new Promise(() => {}))
-        .mockResolvedValueOnce({
-          ...page,
-          items: [],
-          interaction,
-          session: {
-            ...page.session,
-            title: "Updated session",
-            status: operation === "archive" ? "archived" : "normal",
-          },
-        })
-        .mockImplementation(() => new Promise(() => {}));
+      const messages = vi.spyOn(api, "messages").mockResolvedValueOnce(page);
       sessionStorage.setItem(`ahub.operation.${SESSION_ID}`, pending.operationId);
       let finishOperation!: (result: HubOperation) => void;
       vi.spyOn(api, "operation").mockImplementationOnce(
@@ -101,10 +87,10 @@ it("refreshes the catalog and reads from the current cursor when resume, exit, o
           }),
       );
       const onCatalogChanged = vi.fn();
-      render(
+      const view = render(
         <SessionPage sessionId={SESSION_ID} cache={cache} onCatalogChanged={onCatalogChanged} />,
       );
-      await waitFor(() => expect(messages).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(messages).toHaveBeenCalledTimes(1));
       const message = screen.getByText("Hello");
       const scroll = message.closest(".message-scroll")!;
       scroll.scrollTop = 42;
@@ -120,20 +106,24 @@ it("refreshes the catalog and reads from the current cursor when resume, exit, o
       });
 
       expect(onCatalogChanged).toHaveBeenCalledOnce();
-      expect(messages.mock.calls[1]![2]!.aborted).toBe(true);
-      expect(messages.mock.calls[2]![1]).toEqual({
-        after: 1,
-        limit: 500,
-      });
-      expect(messages).toHaveBeenCalledTimes(operation === "archive" ? 3 : 4);
-      if (operation !== "archive") {
-        expect(messages.mock.calls[3]![1]).toEqual({
-          after: 1,
-          limit: 500,
-          wait: true,
-          revision: UPDATE_REVISION,
-        });
-      }
+      view.rerender(
+        <SessionPage
+          sessionId={SESSION_ID}
+          sessionDetail={{
+            session: {
+              ...page.session,
+              title: "Updated session",
+              status: operation === "archive" ? "archived" : "normal",
+            },
+            interaction,
+            revision: UPDATE_REVISION,
+            total: page.total,
+          }}
+          cache={cache}
+          onCatalogChanged={onCatalogChanged}
+        />,
+      );
+      expect(messages).toHaveBeenCalledTimes(1);
       expect(cache.messages(SESSION_ID)?.items).toBe(page.items);
       expect(cache.messages(SESSION_ID)?.interaction).toBe(interaction);
       expect(screen.getByText("Updated session")).toBeInTheDocument();

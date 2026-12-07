@@ -444,7 +444,7 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
       wait: true,
       revision: "different" as never,
     }))!;
-    const changedCatalog = catalog.wait(live.revision);
+    const changedCatalog = catalog.wait({ revision: live.revision });
     const changedDetail = updates.wait(initial.id, {
       after: page.total,
       wait: true,
@@ -456,7 +456,7 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
       status: "normal",
       resume: { allowed: true, reason: null },
     });
-    expect((await changedCatalog)!.sessions[0]!.status).toBe("normal");
+    expect(await changedCatalog).toMatchObject({ sessions: [{ status: "normal" }] });
     expect((await reader.getSession(initial.id))!.session.status).toBe("normal");
     resolveTarget.mockRejectedValue(new Error("timeout"));
     const failed = (await updates.wait(initial.id, {

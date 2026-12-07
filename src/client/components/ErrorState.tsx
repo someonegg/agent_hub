@@ -11,7 +11,7 @@ export function ErrorState({
   retryNotice,
 }: {
   title: string;
-  message: string;
+  message?: string | null;
   onDismiss?: () => void;
   onRetry?: () => void;
   retryLabel?: string;
@@ -21,9 +21,11 @@ export function ErrorState({
   return (
     <div className="error-state" role="alert">
       <strong>{title}</strong>
-      <p>
-        <RequestError error={message} />
-      </p>
+      {message ? (
+        <p>
+          <RequestError error={message} />
+        </p>
+      ) : null}
       {retryNotice ? <p role="status">{retryNotice}</p> : null}
       {onRetry ? (
         <button type="button" onClick={onRetry}>

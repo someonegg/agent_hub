@@ -15,8 +15,8 @@ export interface ApiError {
 }
 
 export type SessionListQuery =
-  | { wait?: false; revision?: never }
-  | { wait: true; revision: string };
+  | { wait?: false; revision?: never; sessionId?: string; sessionRevision?: never }
+  | { wait: true; revision: string; sessionId?: string; sessionRevision?: UpdateRevision };
 
 export interface SessionProject {
   directory: string;
@@ -33,7 +33,15 @@ export interface SessionListResponse {
   revision: string;
   projects: SessionProject[];
   sessions: SessionSummary[];
+  /** Present only when the request includes sessionId; null means the session does not exist. */
+  sessionDetail?: SessionDetailResponse | null;
 }
+
+export interface SessionDetailUpdateResponse {
+  sessionDetail: SessionDetailResponse | null;
+}
+
+export type SessionWatchResponse = SessionListResponse | SessionDetailUpdateResponse;
 
 export interface SessionDetailResponse {
   session: SessionDetail;

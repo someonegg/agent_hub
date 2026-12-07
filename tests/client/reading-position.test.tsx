@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionMessagesResponse } from "../../src/shared/api-contract";
 
-import { api, ApiClientError } from "../../src/client/api/client";
 import {
   captureReadingPosition,
   type ReadingPosition,
@@ -611,17 +610,17 @@ describe("SessionReader reading position integration", () => {
     }
   });
 
-  it("does not write back reading position when an open session receives session_not_found", async () => {
+  it("does not write back reading position when an open session becomes missing", async () => {
     const cache = new SessionCache(new SessionMessageCache(), undefined);
     cache.storeMessages(SESSION_ID, makeContext());
     cache.storeReadingPosition(SESSION_ID, { mode: "bottom" });
 
-    vi.spyOn(api, "messages").mockRejectedValueOnce(
-      new ApiClientError(404, "session_not_found", "Session not found"),
-    );
     const view = render(<SessionPage sessionId={SESSION_ID} cache={cache} />);
+    expect(view.container.querySelector(".message-scroll")).not.toBeNull();
+    view.rerender(<SessionPage sessionId={SESSION_ID} sessionDetail={null} cache={cache} />);
     await waitFor(() => {
       expect(view.container.querySelector(".message-scroll")).toBeNull();
+      expect(view.getByRole("alert")).toBeInTheDocument();
     });
     expect(cache.readingPosition(SESSION_ID)).toBeNull();
     view.unmount();

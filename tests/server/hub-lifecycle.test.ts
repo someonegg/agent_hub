@@ -42,7 +42,7 @@ it("closes the composed services once before waiting for HTTP connections", asyn
   server = await startServer(settings, createApiRouter(hub), close);
   try {
     const catalog = await hub.sessions.list();
-    const waiting = hub.catalog.wait(catalog.revision);
+    const waiting = hub.catalog.wait({ revision: catalog.revision });
     await new Promise<void>((resolve) => setImmediate(resolve));
     const released = expect(waiting).resolves.toBeNull();
     await new Promise<void>((resolve, reject) =>
@@ -56,7 +56,9 @@ it("closes the composed services once before waiting for HTTP connections", asyn
     expect(updatesClose).toHaveBeenCalledOnce();
     expect(operationsClose).toHaveBeenCalledOnce();
     expect(interactionClose).toHaveBeenCalledOnce();
-    await expect(hub.catalog.wait(catalog.revision)).rejects.toMatchObject({ name: "AbortError" });
+    await expect(hub.catalog.wait({ revision: catalog.revision })).rejects.toMatchObject({
+      name: "AbortError",
+    });
   } finally {
     hub.close();
     if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));

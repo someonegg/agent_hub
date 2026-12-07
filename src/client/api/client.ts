@@ -8,9 +8,9 @@ import type {
   HubOperation,
   InteractionKey,
   SessionListQuery,
-  SessionListResponse,
   SessionMessagesQuery,
   SessionMessagesResponse,
+  SessionWatchResponse,
 } from "../../shared/api-contract";
 import type { UploadAttachment } from "../../shared/uploads";
 
@@ -132,8 +132,17 @@ export const api = {
   operation: (id: string, signal?: AbortSignal) =>
     request<HubOperation>(`/api/v1/operations/${encodeURIComponent(id)}`, signal),
   sessions: (query: SessionListQuery = {}, signal?: AbortSignal) =>
-    request<SessionListResponse | null>(
-      `/api/v1/sessions${queryString(query.wait ? { wait: true, revision: query.revision } : {})}`,
+    request<SessionWatchResponse | null>(
+      `/api/v1/sessions${queryString(
+        query.wait
+          ? {
+              wait: true,
+              revision: query.revision,
+              sessionId: query.sessionId,
+              sessionRevision: query.sessionRevision,
+            }
+          : { sessionId: query.sessionId },
+      )}`,
       signal,
     ).then((value) => value ?? null),
   messages: (id: string, query: SessionMessagesQuery, signal?: AbortSignal) =>

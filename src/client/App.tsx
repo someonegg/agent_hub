@@ -19,7 +19,7 @@ import { SessionPage } from "./SessionPage";
 import { browserStorage } from "./state/browser-storage";
 import { SessionCache, SessionMessageCache } from "./state/session-cache";
 import { SessionDraftProvider } from "./state/session-drafts";
-import { useHubNavigation } from "./state/use-hub-navigation";
+import { useHubNavigation, useSessionRoute } from "./state/use-hub-navigation";
 import { useSessionList } from "./state/use-session-list";
 export function App({ multi = false }: { multi?: boolean } = {}) {
   const url = useSyncExternalStore(subscribeNode, () => location.href);
@@ -78,7 +78,8 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
 
 function SessionHub({ cache }: { cache: SessionCache }) {
   useTranslation();
-  const catalog = useSessionList(cache);
+  const { sessionId, setSessionId } = useSessionRoute();
+  const catalog = useSessionList(cache, sessionId);
   const [agentFilter, setAgentFilter] = useState(() => browserStorage.getItem("ahub.agent") ?? "");
   const agents = catalog.list?.agents ?? [];
   const selectedAgent = agents.some((agent) => agent.nickname === agentFilter) ? agentFilter : "";
@@ -98,8 +99,12 @@ function SessionHub({ cache }: { cache: SessionCache }) {
     [catalog.list, selectedAgent],
   );
   const visibleCatalog = { ...catalog, list: visibleList };
-  const hub = useHubNavigation(catalog.list);
-  const { sessionId, navigate, selectedProject } = hub;
+  const hub = useHubNavigation(catalog.list, sessionId, setSessionId);
+  const { navigate, selectedProject } = hub;
+  const watchedSession =
+    sessionId !== null && catalog.watchedSession?.sessionId === sessionId
+      ? catalog.watchedSession
+      : undefined;
   const sessionAgent = catalog.list?.sessions.find((session) => session.id === sessionId)?.agent;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => browserStorage.getItem("ahub.sidebar-collapsed") === "true",
@@ -193,6 +198,9 @@ function SessionHub({ cache }: { cache: SessionCache }) {
             cache={cache}
             key={sessionId}
             sessionId={sessionId}
+            sessionDetail={watchedSession?.detail}
+            loadedOrdinalAtRequest={watchedSession?.loadedOrdinalAtRequest}
+            onResetSessionWatch={catalog.resetWatchedSession}
             agents={agents}
             topbarActionsTarget={topbarActionsTarget}
             topbarStatusTarget={topbarStatusTarget}
