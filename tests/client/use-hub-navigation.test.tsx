@@ -5,8 +5,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { SessionListResponse } from "../../src/shared/api-contract";
 
 import { browserStorage } from "../../src/client/state/browser-storage";
-import { useHubNavigation } from "../../src/client/state/use-hub-navigation";
+import { useHubNavigation, useSessionRoute } from "../../src/client/state/use-hub-navigation";
 import { listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fixtures";
+
+function useNavigation(list: SessionListResponse | null) {
+  const { sessionId, setSessionId } = useSessionRoute();
+  return useHubNavigation(list, sessionId, setSessionId);
+}
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -17,7 +22,7 @@ beforeEach(() => {
 it("debounces sidebar scroll saves and flushes pending positions when hidden or unmounted", () => {
   vi.useFakeTimers();
   const save = vi.spyOn(browserStorage, "setItem");
-  const { result, unmount } = renderHook(() => useHubNavigation(listBody));
+  const { result, unmount } = renderHook(() => useNavigation(listBody));
   const element = document.createElement("nav");
   vi.spyOn(element, "getClientRects").mockReturnValue([{ height: 100 }] as unknown as DOMRectList);
   const storedScroll = () => JSON.parse(browserStorage.getItem("ahub.navigation")!).scroll;
@@ -58,7 +63,7 @@ it("debounces sidebar scroll saves and flushes pending positions when hidden or 
 it("expands a directly opened session once its catalog arrives, and allows manual collapse", () => {
   window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
   const { result, rerender } = renderHook(
-    ({ list }: { list: SessionListResponse | null }) => useHubNavigation(list),
+    ({ list }: { list: SessionListResponse | null }) => useNavigation(list),
     { initialProps: { list: null as SessionListResponse | null } },
   );
   expect(result.current.navigation.expanded).toEqual([]);
@@ -70,7 +75,7 @@ it("expands a directly opened session once its catalog arrives, and allows manua
 });
 
 it("expands a new destination when it appears in a later catalog snapshot", () => {
-  const { result, rerender } = renderHook(({ list }) => useHubNavigation(list), {
+  const { result, rerender } = renderHook(({ list }) => useNavigation(list), {
     initialProps: { list: listBody },
   });
   act(() => result.current.navigate(OTHER_SESSION_ID));
@@ -97,14 +102,14 @@ it("opens the session project without closing other projects", () => {
       },
     ],
   };
-  const { result } = renderHook(() => useHubNavigation(list));
+  const { result } = renderHook(() => useNavigation(list));
   act(() => result.current.toggleProject("other"));
   act(() => result.current.navigate(OTHER_SESSION_ID));
   expect(result.current.navigation.expanded).toEqual(["other", "/project/worktree"]);
 });
 
 it("reopens the destination project on browser history navigation", () => {
-  const { result } = renderHook(() => useHubNavigation(listBody));
+  const { result } = renderHook(() => useNavigation(listBody));
   act(() => result.current.navigate(SESSION_ID));
   act(() => result.current.toggleProject("/project/reader"));
   act(() => result.current.navigate(null));
@@ -121,7 +126,7 @@ it("expands Unknown project for sessions without an associated project", () => {
     ...listBody,
     sessions: [{ ...listBody.sessions[0]!, projectDirectory: null }],
   };
-  const { result } = renderHook(() => useHubNavigation(list));
+  const { result } = renderHook(() => useNavigation(list));
   act(() => result.current.navigate(SESSION_ID));
   expect(result.current.navigation.expanded).toEqual(["unknown"]);
 });

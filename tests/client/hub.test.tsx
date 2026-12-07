@@ -377,7 +377,12 @@ it("feeds displayed session updatedAt back into sidebar ordering without refresh
       .getByRole("link", { name: /Reader work/ })
       .querySelector("time"),
   ).toHaveAttribute("datetime", baseSession.updatedAt);
-  expect(api.sessions).toHaveBeenCalledTimes(2);
+  expect(api.sessions).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(api.sessions).mock.calls[2]?.[0]).toEqual({
+    wait: true,
+    revision: listBody.revision,
+    sessionId: SESSION_ID,
+  });
 });
 
 function multiAgentCatalog(): SessionListResponse {
@@ -642,18 +647,20 @@ it("restores a node's catalog and messages while syncing from their saved cursor
   act(() => navigateNode(`/app/nodes/Remote${suffix}`));
   await flush();
   expect(screen.getByRole("heading", { name: "Remote trace" })).toBeInTheDocument();
-  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({});
+  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ sessionId: SESSION_ID });
   expect(messageRequests.mock.calls[0]?.[1]).toEqual({ after: 0, limit: 500 });
 
   sessionRequests.mockClear();
   messageRequests.mockClear();
   act(() => navigateNode(`/app/nodes/local${suffix}`));
   expect(screen.getByRole("heading", { name: "Local trace" })).toBeInTheDocument();
-  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ wait: true, revision: listBody.revision });
-  expect(messageRequests.mock.calls[0]?.[1]).toEqual({
-    after: 7,
-    limit: 500,
+  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({
+    wait: true,
+    revision: listBody.revision,
+    sessionId: SESSION_ID,
+    sessionRevision: firstPage.revision,
   });
+  expect(messageRequests).not.toHaveBeenCalled();
 });
 
 it("scrolls the message region to top when clicking the adaptive button in .hub-topbar", async () => {

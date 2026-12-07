@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { SessionAgent } from "../shared/api-contract";
+import type { SessionAgent, SessionDetailResponse } from "../shared/api-contract";
 
 import { ErrorState } from "./components/ErrorState";
 import { ManageSession, OperationStatus, ResumeSession } from "./components/HubManagement";
@@ -17,6 +17,9 @@ interface SessionPageProps {
   cache?: SessionCache;
   agents?: readonly SessionAgent[];
   sessionId: string;
+  sessionDetail?: SessionDetailResponse | null;
+  loadedOrdinalAtRequest?: number;
+  onResetSessionWatch?: () => void;
   topbarActionsTarget?: HTMLElement | null;
   topbarStatusTarget?: HTMLElement | null;
   onNavigate?: (id: string | null) => void;
@@ -27,6 +30,9 @@ interface SessionPageProps {
 
 export function SessionPage({
   sessionId,
+  sessionDetail,
+  loadedOrdinalAtRequest,
+  onResetSessionWatch,
   cache,
   agents = [],
   topbarActionsTarget = null,
@@ -38,7 +44,13 @@ export function SessionPage({
 }: SessionPageProps) {
   useTranslation();
   const focused = useRef(false);
-  const reader = useSessionReader(sessionId, cache);
+  const reader = useSessionReader(
+    sessionId,
+    sessionDetail,
+    cache,
+    loadedOrdinalAtRequest,
+    onResetSessionWatch,
+  );
   const [managementOperation, setManagementOperation] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
   const deleted = useRef(false);
@@ -55,7 +67,7 @@ export function SessionPage({
       cache?.storeMessages(sessionId, null);
       cache?.storeReadingPosition(sessionId, null);
       onNavigate?.(null);
-    } else void reader.refreshLatest();
+    }
   });
   const handleReadingPositionChange = useCallback(
     (position: ReadingPosition) => {
@@ -129,13 +141,14 @@ export function SessionPage({
           onMessageScrollChange={onMessageScrollChange}
           readingPosition={cache?.readingPosition(sessionId) ?? null}
           onReadingPositionChange={handleReadingPositionChange}
+          tailing={reader.tailing}
           readerLoading={reader.readerLoading}
-          readerBusy={reader.operation !== null}
+          readerBusy={reader.readerBusy}
           onLoadMore={reader.loadMore}
           error={reader.readerError}
           retrying={reader.readerRetrying}
         />
-      ) : reader.readerError ? (
+      ) : reader.missing || reader.readerError ? (
         <section className="reader">
           <ErrorState
             title={reader.missing ? t("sessionNotFound") : t("couldNotLoadSession")}

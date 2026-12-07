@@ -84,6 +84,8 @@ export class SessionMessageCache {
 
 export class SessionCache {
   list: SessionListResponse | null = null;
+  #tailingPages = new WeakMap<SessionMessagesResponse, boolean>();
+  #openReader: { id: string; ordinal: number } | null = null;
   #readingPositions = new Map<string, ReadingPosition>();
 
   constructor(
@@ -95,7 +97,25 @@ export class SessionCache {
     return this.messageCache.read(JSON.stringify([this.node, id]), markAccessed);
   }
 
-  storeMessages(id: string, page: SessionMessagesResponse | null) {
+  loadedOrdinal(id: string) {
+    if (this.#openReader?.id === id) return this.#openReader.ordinal;
+    return this.messages(id)?.items.at(-1)?.ordinal ?? 0;
+  }
+
+  reportLoadedOrdinal(id: string, ordinal: number | null) {
+    if (ordinal !== null) this.#openReader = { id, ordinal };
+    else if (this.#openReader?.id === id) this.#openReader = null;
+  }
+
+  isTailing(page: SessionMessagesResponse | null) {
+    return (
+      page !== null &&
+      (this.#tailingPages.get(page) ?? (page.items.at(-1)?.ordinal ?? 0) >= page.total)
+    );
+  }
+
+  storeMessages(id: string, page: SessionMessagesResponse | null, tailing?: boolean) {
+    if (page && tailing !== undefined) this.#tailingPages.set(page, tailing);
     this.messageCache.store(JSON.stringify([this.node, id]), page);
   }
 

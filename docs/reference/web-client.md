@@ -12,15 +12,24 @@ Sorting uses best-effort `updatedAt`, retaining newer catalog/reader timestamps
 in memory. Projects follow their latest visible session; IDs break ties and
 invalid times sort last.
 
-The reader starts at `after=0`, loading up to 500 items per page. History and
-tail waiting share one request slot; unarchived sessions tail at EOF. Session
-changes, hiding, or unmount cancel reads. Successful resume, exit, or archive
-refreshes the catalog and fetches messages from the current cursor, preserving
-loaded messages and scroll position. On `ordinal_out_of_range`, the reader retries once from `after=0`.
+Each tab uses one [catalog long poll](sessions.md#catalog) to watch the
+catalog and the open session, including archived sessions. If the session goes
+missing, the tab keeps polling the catalog and stops watching that session until
+the user navigates away. Successful resume, exit, or archive refreshes the catalog.
+
+The reader loads up to 500 messages per request and runs one range request at
+a time. At the end of history, it fetches new messages as the watch reports them.
+The viewport follows new messages when the user is near the bottom. Switching
+sessions, hiding the tab, or unmounting the reader cancels active range requests.
+
+The reader clears cached messages and restarts from `after=0` once if the watch
+reports a total below the ordinal captured when polling began, a range expected
+to contain messages is empty, or the server returns `ordinal_out_of_range`.
 
 Message snapshots share a 32 MiB LRU cache across Nodes. Opening a cached session
 or writing a snapshot promotes it. Oversized snapshots stay in the open reader.
-Reading positions restore within loaded messages and clear on deletion or `404`.
+Reading positions restore within loaded messages and clear when a session is
+deleted or reported missing.
 
 Management polls one second after query completion. Hidden pages pause reads
 while submitted writes continue. Closing the creation dialog or switching

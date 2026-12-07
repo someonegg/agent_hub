@@ -26,6 +26,7 @@ interface SessionReaderProps {
   readingPosition?: ReadingPosition | null;
   onReadingPositionChange?: (position: ReadingPosition) => void;
   context: SessionMessagesResponse;
+  tailing?: boolean;
   readerLoading: boolean;
   readerBusy: boolean;
   onLoadMore: () => void;
@@ -43,6 +44,7 @@ export function SessionReader({
   readingPosition = null,
   onReadingPositionChange,
   context,
+  tailing = false,
   readerLoading,
   readerBusy,
   onLoadMore,
@@ -54,7 +56,7 @@ export function SessionReader({
   const [previewTarget, setPreviewTarget] = useState<HTMLElement | null>(null);
   const reader = useRef<HTMLDivElement | null>(null);
   const [messageScroll, setMessageScroll] = useState<HTMLDivElement | null>(null);
-  const hasMore = hasMoreMessages(context);
+  const hasMore = !tailing && hasMoreMessages(context);
   useEffect(() => {
     onMessageScrollChange?.(messageScroll);
     return () => onMessageScrollChange?.(null);
@@ -76,7 +78,7 @@ export function SessionReader({
     items: typeof items;
     message: string;
   } | null>(null);
-  // The reader preserves the items array when a poll contains no displayable messages.
+  // Metadata updates preserve the items array.
   const messagePreview =
     preview?.sessionId === context.session.id && preview.items === items ? preview : null;
   useEffect(() => {
