@@ -27,9 +27,22 @@ body:has(.session-layout) {
   height: 100%;
 }
 .message-region {
+  position: relative;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+}
+.terminal-preview-layer {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0 var(--content-inline-padding) var(--space-small);
+  pointer-events: none;
+}
+.terminal-preview-layer:empty,
+.terminal-preview-layer:has(> [hidden]) {
+  display: none;
 }
 .message-scroll {
   height: 100%;

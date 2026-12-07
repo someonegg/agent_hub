@@ -9,6 +9,8 @@ import { InteractionRegion } from "./InteractionRegion";
 
 interface SessionInteractionProps {
   dockTarget?: HTMLElement | null;
+  previewTarget?: HTMLElement | null;
+  messageScroll?: HTMLElement | null;
   recoveryActions?: ReactNode;
   operationStatus?: ReactNode;
   managementBusy?: boolean;
@@ -23,6 +25,8 @@ interface SessionInteractionProps {
 
 export function SessionInteraction({
   dockTarget,
+  previewTarget,
+  messageScroll,
   recoveryActions,
   operationStatus,
   managementBusy,
@@ -67,6 +71,8 @@ export function SessionInteraction({
       messagesReady={messagesReady}
       hasMoreMessages={hasMoreMessages}
       dockTarget={dockTarget}
+      previewTarget={previewTarget}
+      messageScroll={messageScroll}
       recoveryActions={recoveryActions}
       operationStatus={operationStatus}
       interaction={interaction}

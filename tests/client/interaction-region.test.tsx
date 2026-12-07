@@ -1,4 +1,4 @@
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,27 +78,44 @@ function StatefulInteractionRegion(
 }
 
 describe("interaction region", () => {
-  it("preserves focus on manual and automatic expansion, including before output arrives", async () => {
+  it("preserves focus and timeline scroll on manual and automatic expansion, including before output arrives", async () => {
     const handlers = props(interaction("connected"));
     const user = userEvent.setup();
-    const { rerender } = render(<InteractionRegion {...handlers} previewExpanded={false} />);
+    const { container } = render(
+      <>
+        <div className="message-scroll" />
+        <div className="terminal-preview-layer" />
+      </>,
+    );
+    const messageScroll = container.querySelector<HTMLElement>(".message-scroll")!;
+    const previewTarget = container.querySelector<HTMLElement>(".terminal-preview-layer")!;
+    const scrollTo = vi.fn();
+    messageScroll.scrollTo = scrollTo;
+    const targetProps = { ...handlers, messageScroll, previewTarget };
+    const { rerender } = render(<InteractionRegion {...targetProps} previewExpanded={false} />);
     const toggle = screen.getByRole("button", { name: "Terminal" });
     const composer = screen.getByRole("textbox", { name: "Message to agent" });
+
     await user.click(composer);
-    rerender(<InteractionRegion {...handlers} previewExpanded />);
+    rerender(<InteractionRegion {...targetProps} previewExpanded />);
     expect(composer).toHaveFocus();
-    rerender(<InteractionRegion {...handlers} previewExpanded={false} />);
+    const previewRegion = screen.getByRole("region", { name: "Terminal" });
+    expect(previewTarget).toContainElement(previewRegion);
+    expect(messageScroll).not.toContainElement(previewRegion);
+
+    rerender(<InteractionRegion {...targetProps} previewExpanded={false} />);
     await user.click(toggle);
-    rerender(<InteractionRegion {...handlers} previewExpanded />);
-    const previewBody = document.getElementById(toggle.getAttribute("aria-controls")!);
+    rerender(<InteractionRegion {...targetProps} previewExpanded />);
     expect(toggle).toHaveFocus();
-    (previewBody as HTMLElement).focus();
+    const previewBody = document.getElementById(toggle.getAttribute("aria-controls")!);
+    previewBody?.focus();
     await user.keyboard("{ArrowUp}");
     expect(handlers.onSendKeys).toHaveBeenCalledWith(["up"]);
+
     await user.click(composer);
     rerender(
       <InteractionRegion
-        {...handlers}
+        {...targetProps}
         previewExpanded
         preview={{
           content: "fresh output",
@@ -109,11 +126,11 @@ describe("interaction region", () => {
       />,
     );
     expect(composer).toHaveFocus();
+    await new Promise(requestAnimationFrame);
+    expect(scrollTo).not.toHaveBeenCalled();
+
     await user.click(toggle);
-    rerender(<InteractionRegion {...handlers} previewExpanded={false} />);
-    expect(toggle).toHaveFocus();
-    await user.click(toggle);
-    rerender(<InteractionRegion {...handlers} previewExpanded />);
+    rerender(<InteractionRegion {...targetProps} previewExpanded={false} />);
     expect(toggle).toHaveFocus();
   });
 
@@ -1099,37 +1116,38 @@ describe("composer entry state", () => {
           bottom: this.classList.contains("timeline") ? timelineBottom : clientHeight,
         } as DOMRect;
       });
+    const renderComposer = (messages: ReactNode, previewExpanded = false) => {
+      const messageScroll = render(<div className="message-scroll">{messages}</div>).container
+        .firstElementChild as HTMLElement;
+      return render(
+        <InteractionRegion
+          {...props(interaction("connected"))}
+          messageScroll={messageScroll}
+          previewExpanded={previewExpanded}
+        />,
+      );
+    };
     try {
-      const tallView = render(
-        <div className="message-scroll">
-          <ol className="timeline">
-            <li>A single long message</li>
-          </ol>
-          <InteractionRegion {...props(interaction("connected"))} previewExpanded={false} />
-        </div>,
+      const tallView = renderComposer(
+        <ol className="timeline">
+          <li>A single long message</li>
+        </ol>,
       );
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
       tallView.unmount();
 
       clientHeight = 200;
       timelineBottom = 180;
-      const fittingView = render(
-        <div className="message-scroll">
-          <ol className="timeline">
-            <li>Short message</li>
-          </ol>
-          <InteractionRegion {...props(interaction("connected"))} previewExpanded />
-        </div>,
+      const fittingView = renderComposer(
+        <ol className="timeline">
+          <li>Short message</li>
+        </ol>,
+        true,
       );
       expect(screen.getByRole("textbox")).toBeVisible();
       fittingView.unmount();
 
-      render(
-        <div className="message-scroll">
-          <p>This session has no messages yet.</p>
-          <InteractionRegion {...props(interaction("connected"))} previewExpanded={false} />
-        </div>,
-      );
+      renderComposer(<p>This session has no messages yet.</p>);
       expect(screen.getByRole("textbox")).toBeVisible();
     } finally {
       height.mockRestore();

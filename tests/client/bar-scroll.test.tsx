@@ -16,31 +16,31 @@ afterEach(() => {
 
 function renderInteractionInScrollRegion(interaction: InteractionResponse) {
   const scrollTo = vi.fn();
+  const scroll = render(<div className="message-scroll" />).container
+    .firstElementChild as HTMLElement;
   const { container } = render(
     <SessionDraftProvider>
-      <div className="message-scroll">
-        <InteractionRegion
-          sessionId="session-1"
-          interaction={interaction}
-          actionsDisabled={false}
-          error={null}
-          onDismissError={vi.fn()}
-          onExpandPreview={vi.fn()}
-          onSendMessage={vi.fn().mockResolvedValue(undefined)}
-          onSendKeys={vi.fn().mockResolvedValue(undefined)}
-          preview={null}
-          previewBusy={false}
-          previewStopped={false}
-          onRetryPreview={vi.fn()}
-          previewError={null}
-          previewExpanded={false}
-          onTogglePreview={vi.fn()}
-          recoveryActions={<button type="button">Resume</button>}
-        />
-      </div>
+      <InteractionRegion
+        messageScroll={scroll}
+        sessionId="session-1"
+        interaction={interaction}
+        actionsDisabled={false}
+        error={null}
+        onDismissError={vi.fn()}
+        onExpandPreview={vi.fn()}
+        onSendMessage={vi.fn().mockResolvedValue(undefined)}
+        onSendKeys={vi.fn().mockResolvedValue(undefined)}
+        preview={null}
+        previewBusy={false}
+        previewStopped={false}
+        onRetryPreview={vi.fn()}
+        previewError={null}
+        previewExpanded={false}
+        onTogglePreview={vi.fn()}
+        recoveryActions={<button type="button">Resume</button>}
+      />
     </SessionDraftProvider>,
   );
-  const scroll = container.querySelector<HTMLElement>(".message-scroll")!;
   Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 3_000 });
   scroll.scrollTo = scrollTo;
   return { container, scrollTo };

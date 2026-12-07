@@ -68,14 +68,6 @@
   color: var(--ink-soft);
   font-size: var(--text-small);
 }
-.interaction-flow {
-  max-width: var(--interaction-max-width);
-  margin-top: var(--space-small);
-}
-.interaction-flow:empty,
-.interaction-flow:has(> [hidden]) {
-  display: none;
-}
 .interaction-toolbar {
   display: flex;
   align-items: center;
