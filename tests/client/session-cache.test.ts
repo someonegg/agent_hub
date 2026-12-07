@@ -72,3 +72,25 @@ it("keeps reading positions per node independent of message cache eviction and r
   local.storeReadingPosition(SESSION_ID, null);
   expect(local.readingPosition(SESSION_ID)).toBeNull();
 });
+
+it("counts unchanged items toward the byte budget when metadata changes", () => {
+  const itemsBytes = firstPage.items.reduce(
+    (sum, item) => sum + (JSON.stringify(item).length + 1) * 2,
+    0,
+  );
+  const cache = new SessionCache(new SessionMessageCache(pageBytes + itemsBytes + 2), "local");
+
+  cache.storeMessages(SESSION_ID, firstPage);
+  const updatedMetadata = {
+    ...firstPage,
+    session: { ...firstPage.session, title: `${firstPage.session.title}!` },
+  };
+  cache.storeMessages(SESSION_ID, updatedMetadata);
+  expect(cache.messages(SESSION_ID)).toBe(updatedMetadata);
+
+  cache.storeMessages(SESSION_ID, {
+    ...firstPage,
+    session: { ...firstPage.session, title: `${firstPage.session.title}!!` },
+  });
+  expect(cache.messages(SESSION_ID)).toBeNull();
+});

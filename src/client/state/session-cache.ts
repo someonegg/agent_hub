@@ -17,7 +17,10 @@ export type ReadingPosition =
 const MESSAGE_CACHE_BUDGET_BYTES = 32 * 1024 * 1024;
 
 export class SessionMessageCache {
-  #entries = new Map<string, { page: SessionMessagesResponse; bytes: number }>();
+  #entries = new Map<
+    string,
+    { page: SessionMessagesResponse; bytes: number; itemsBytes: number }
+  >();
   #itemBytes = new WeakMap<SessionMessagesResponse["items"][number], number>();
   #totalBytes = 0;
 
@@ -39,17 +42,24 @@ export class SessionMessageCache {
     }
 
     const { items, ...metadata } = page;
+    const existing = this.#entries.get(key);
     // Estimate two bytes per serialized character. Reuse item sizes across polls and pages.
-    let bytes = JSON.stringify(metadata).length * 2;
-    for (const item of items) {
-      let itemBytes = this.#itemBytes.get(item);
-      if (itemBytes === undefined) {
-        itemBytes = (JSON.stringify(item).length + 1) * 2;
-        this.#itemBytes.set(item, itemBytes);
+    const metadataBytes = JSON.stringify(metadata).length * 2;
+    let itemsBytes = 0;
+    if (existing && existing.page.items === items) {
+      itemsBytes = existing.itemsBytes;
+    } else {
+      for (const item of items) {
+        let itemBytes = this.#itemBytes.get(item);
+        if (itemBytes === undefined) {
+          itemBytes = (JSON.stringify(item).length + 1) * 2;
+          this.#itemBytes.set(item, itemBytes);
+        }
+        itemsBytes += itemBytes;
+        if (metadataBytes + itemsBytes > this.budgetBytes) break;
       }
-      bytes += itemBytes;
-      if (bytes > this.budgetBytes) break;
     }
+    const bytes = metadataBytes + itemsBytes;
     if (bytes > this.budgetBytes) {
       this.#remove(key);
       return;
@@ -57,7 +67,7 @@ export class SessionMessageCache {
 
     this.#remove(key);
     this.#totalBytes += bytes;
-    this.#entries.set(key, { page, bytes });
+    this.#entries.set(key, { page, bytes, itemsBytes });
     for (const oldest of this.#entries.keys()) {
       if (this.#totalBytes <= this.budgetBytes) break;
       this.#remove(oldest);

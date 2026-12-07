@@ -203,6 +203,46 @@ describe("reading position helpers", () => {
     expect(after.scrollTo).toHaveBeenCalledWith({ top: 500, behavior: "instant" });
   });
 
+  it("restores exact anchors via CSS.escape when available and falls back for NUL ids", () => {
+    const cssEscape = vi.fn((value: string) =>
+      value
+        .replace(/([\\"\[\]:.\s])/g, "\\$1")
+        .replace(/^(\d)/, (_, digit: string) => `\\${digit.charCodeAt(0).toString(16)} `),
+    );
+    vi.stubGlobal("CSS", { escape: cssEscape });
+
+    const cases = [
+      { id: 'msg-"a\\b"', expectEscape: true },
+      { id: "0-leading-digit", expectEscape: true },
+      { id: "msg-\0-null", expectEscape: false },
+    ];
+
+    for (const { id, expectEscape } of cases) {
+      cssEscape.mockClear();
+      const target = makeScrollContainer({
+        scrollHeight: 2000,
+        clientHeight: 500,
+        scrollTop: 0,
+        items: [
+          { id: "msg-1", ordinal: 1, top: 100, height: 200 },
+          { id, ordinal: 2, top: 460, height: 300 },
+        ],
+      });
+      const saved: ReadingPosition = {
+        mode: "anchor",
+        itemId: id,
+        ordinal: 2,
+        offsetTop: -40,
+        scrollTop: 420,
+      };
+
+      expect(restoreReadingPosition(target.container, saved, false)).toBe("restored");
+      expect(target.getScrollTop()).toBe(500);
+      if (expectEscape) expect(cssEscape).toHaveBeenCalledWith(id);
+      else expect(cssEscape).not.toHaveBeenCalled();
+    }
+  });
+
   it("aligns to the anchor top when the anchored item shrank past the saved intra-item offset", () => {
     const collapsed = makeScrollContainer({
       scrollHeight: 2000,

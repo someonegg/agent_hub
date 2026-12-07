@@ -76,19 +76,39 @@ export function captureReadingPosition(element: HTMLElement, hasMore: boolean): 
   return { mode: "offset", scrollTop: element.scrollTop };
 }
 
+function findNearestByOrdinal(items: NodeListOf<HTMLElement>, ordinal: number): HTMLElement | null {
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (Number(items[mid]!.dataset.itemOrdinal) >= ordinal) high = mid;
+    else low = mid + 1;
+  }
+  return low < items.length ? items[low]! : null;
+}
+
 function findAnchorTarget(
-  items: NodeListOf<HTMLElement>,
+  element: HTMLElement,
   itemId: string,
   ordinal: number,
   allowNearest: boolean,
 ): { item: HTMLElement; exact: boolean } | null {
-  let nearest: HTMLElement | null = null;
-  for (const candidate of items) {
-    if (candidate.dataset.itemId === itemId) return { item: candidate, exact: true };
-    if (allowNearest && !nearest && Number(candidate.dataset.itemOrdinal) >= ordinal) {
-      nearest = candidate;
+  let items: NodeListOf<HTMLElement> | undefined;
+  let exact: HTMLElement | null = null;
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function" && !itemId.includes("\0")) {
+    exact = element.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(itemId)}"]`);
+  } else {
+    items = timelineElements(element);
+    for (const item of items) {
+      if (item.dataset.itemId === itemId) {
+        exact = item;
+        break;
+      }
     }
   }
+  if (exact) return { item: exact, exact: true };
+  if (!allowNearest) return null;
+  const nearest = findNearestByOrdinal(items ?? timelineElements(element), ordinal);
   return nearest ? { item: nearest, exact: false } : null;
 }
 
@@ -108,12 +128,7 @@ export function restoreReadingPosition(
     setScrollTopInstant(element, Math.max(0, Math.min(top, maxScrollTop)));
 
   if (position.mode === "anchor") {
-    const target = findAnchorTarget(
-      timelineElements(element),
-      position.itemId,
-      position.ordinal,
-      !hasMore,
-    );
+    const target = findAnchorTarget(element, position.itemId, position.ordinal, !hasMore);
     if (target) {
       const rect = target.item.getBoundingClientRect();
       // If the anchored item shrank (e.g. a collapsed plan card) so the saved intra-item

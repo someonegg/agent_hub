@@ -265,7 +265,7 @@ function PlanMessage({ item, planOpen, onTogglePlan }: MessageItemProps) {
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
   const contentId = useId();
-  const preview = useMemo(() => planPreview(item.markdown), [item.markdown]);
+  const preview = useMemo(() => (open ? null : planPreview(item.markdown)), [item.markdown, open]);
   return (
     <article className="message-body assistant-message plan-message">
       <button
