@@ -132,7 +132,7 @@ concurrent observations and bound socket concurrency; errors revoke Live and res
 
 `GET /api/v1/sessions/:id/messages` is the single conversation read endpoint.
 Queries accept `after` or `before` (exclusive, nonnegative safe integers),
-`limit` (1–300, default 10), `wait` (default false), and `stateRevision`
+`limit` (1–1000, default 100), `wait` (default false), and `stateRevision`
 (43-character base64url). `before` cannot be combined with `wait=true`.
 `GET /api/v1/sessions/:id` returns `{ session, interaction, stateRevision, total }`
 and accepts no query parameters. Message reads add `items` in ascending order.

@@ -12,6 +12,7 @@ import {
   type TmuxTarget,
 } from "../../shared/api-contract.js";
 import { isPermissionMode } from "../../shared/permission-mode.js";
+import { MAX_SESSION_MESSAGES_LIMIT } from "../../shared/session-messages.js";
 import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
 import { resolvePathOption } from "../config.js";
 import { normalizeMessage } from "../interaction/message.js";
@@ -33,7 +34,7 @@ const sessionHelp = `Usage: ahub-cli session <command> [options]
   create --project <directory> [--task <name>] [--cwd <directory>] [--agent <nickname>] [--worktree] [--permission-mode <default|auto|yolo> | --yolo]
   resume <id> [--permission-mode <default|auto|yolo> | --yolo]
   send <id> (--message <text> | --stdin) [--force]
-  inspect <id> [--limit 1-300] [--after <number> | --before <number>] [--follow [--count <N>]]
+  inspect <id> [--limit 1-${MAX_SESSION_MESSAGES_LIMIT}] [--after <number> | --before <number>] [--follow [--count <N>]]
   terminal <id>
   keys <id> <key...> [--force]
   interrupt <id>
@@ -184,10 +185,11 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
     for (const name of ["limit", "after", "before"] as const) {
       const value = values[name];
       if (value === undefined) continue;
+      const number = Number(value);
       if (
         !/^\d+$/.test(value) ||
-        !Number.isSafeInteger(Number(value)) ||
-        (name === "limit" && (Number(value) < 1 || Number(value) > 300))
+        !Number.isSafeInteger(number) ||
+        (name === "limit" && (number < 1 || number > MAX_SESSION_MESSAGES_LIMIT))
       )
         throw new CommandError("invalid_arguments", `Invalid ${name}`);
     }
@@ -243,8 +245,8 @@ export async function runSessionCommand(args: string[]): Promise<void> {
           : { ...list, sessions: list.sessions.filter((session) => session.taskName === task) };
       result = mapList(taskList, project, values.all);
     } else if (command === "inspect") {
-      const query = new URLSearchParams();
-      for (const name of ["limit", "after", "before"] as const) {
+      const query = new URLSearchParams({ limit: values.limit ?? "10" });
+      for (const name of ["after", "before"] as const) {
         if (values[name] !== undefined) query.set(name, values[name]);
       }
       if (following) {

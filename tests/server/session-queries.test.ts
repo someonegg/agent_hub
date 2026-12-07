@@ -99,7 +99,7 @@ it("skips unrelated history for latest and after reads", () => {
   let reads = 0;
   const timeline = countedTimeline(10_000, () => reads++);
   const queries = new SessionQueries();
-  const latest = queries.messages(timeline, {});
+  const latest = queries.messages(timeline, { limit: 10 });
   expect(latest.map((item) => item.id)).toEqual(
     Array.from({ length: 10 }, (_, index) => `item-${9990 + index}`),
   );
@@ -110,18 +110,18 @@ it("skips unrelated history for latest and after reads", () => {
   expect(reads).toBe(2);
 });
 
-it("defaults to 10 messages and accepts the maximum page length", () => {
+it("defaults to 100 messages and accepts the maximum page length", () => {
   const queries = new SessionQueries();
-  const timeline = Array.from({ length: 301 }, (_, index) => message(index));
-  expect(queries.messages(timeline, {})).toHaveLength(10);
-  const maximum = queries.messages(timeline, { after: 0, limit: 300 });
-  expect(maximum).toHaveLength(300);
-  expect(queries.messages(timeline, { after: maximum.at(-1)!.ordinal })).toEqual([message(300)]);
+  const timeline = Array.from({ length: 1001 }, (_, index) => message(index));
+  expect(queries.messages(timeline, {})).toHaveLength(100);
+  const maximum = queries.messages(timeline, { after: 0, limit: 1000 });
+  expect(maximum).toHaveLength(1000);
+  expect(queries.messages(timeline, { after: maximum.at(-1)!.ordinal })).toEqual([message(1000)]);
 });
 
 it("rejects item limits outside the integer page range", () => {
   const queries = new SessionQueries();
-  for (const limit of [0, 301, 1.5, NaN]) {
+  for (const limit of [0, 1001, 1.5, NaN]) {
     expect(() => queries.messages([], { limit }), String(limit)).toThrow(
       expect.objectContaining({ code: "invalid_query" }),
     );
