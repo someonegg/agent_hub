@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +23,8 @@ interface InteractionRegionProps {
   messagesReady?: boolean;
   hasMoreMessages?: boolean;
   dockTarget?: HTMLElement | null;
+  previewTarget?: HTMLElement | null;
+  messageScroll?: HTMLElement | null;
   recoveryActions?: ReactNode;
   operationStatus?: ReactNode;
 
@@ -52,6 +54,8 @@ export function InteractionRegion({
   messagesReady = true,
   hasMoreMessages = false,
   dockTarget,
+  previewTarget,
+  messageScroll,
   recoveryActions,
   operationStatus,
   interaction,
@@ -74,15 +78,7 @@ export function InteractionRegion({
   onTogglePreview,
 }: InteractionRegionProps) {
   useTranslation();
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const interactionAvailable = interaction?.supported === true && interaction.state === "connected";
-  const flow = useRef<HTMLDivElement | null>(null);
   const preference = useSessionComposerPreference(sessionId);
   const { message, attachments } = useSessionDraft(sessionId);
   const hasDraft = message.length > 0 || attachments.length > 0;
@@ -97,7 +93,7 @@ export function InteractionRegion({
   }, [preference.expanded]);
   useLayoutEffect(() => {
     if (composerExpanded !== null || !messagesReady || !interactionAvailable) return;
-    const scroll = flow.current?.closest<HTMLElement>(".message-scroll");
+    const scroll = messageScroll;
     const timeline = scroll?.querySelector<HTMLElement>(".timeline");
     const longConversation =
       hasMoreMessages ||
@@ -115,31 +111,17 @@ export function InteractionRegion({
     hasMoreMessages,
     hasDraft,
     preference.expanded,
+    messageScroll,
   ]);
   const scrollToEnd = () => {
-    const scroll = flow.current?.closest<HTMLElement>(".message-scroll");
-    scroll?.scrollTo({ top: scroll.scrollHeight, behavior: "instant" });
+    messageScroll?.scrollTo({ top: messageScroll.scrollHeight, behavior: "instant" });
   };
   const scrollToBottomOnBlankClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!isBlankRegionClick(event)) return;
-    scrollToEdge(flow.current?.closest<HTMLElement>(".message-scroll"), "bottom");
+    scrollToEdge(messageScroll, "bottom");
   };
-  const wasPreviewExpanded = useRef(false);
-  const hadPreviewContent = useRef(false);
   const previewContentId = useId();
   const previewToggle = useRef<HTMLButtonElement | null>(null);
-  const previewHasContent = (preview?.content.length ?? 0) > 0;
-  useLayoutEffect(() => {
-    const expanded = previewExpanded && interactionAvailable;
-    const firstContent = expanded && previewHasContent && !hadPreviewContent.current;
-    if (expanded && (!wasPreviewExpanded.current || firstContent)) {
-      requestAnimationFrame(() => {
-        if (mounted.current) scrollToEnd();
-      });
-    }
-    wasPreviewExpanded.current = expanded;
-    hadPreviewContent.current = expanded && (hadPreviewContent.current || previewHasContent);
-  }, [previewExpanded, interactionAvailable, previewHasContent]);
   const status = interactionStatus(interaction?.supported ? interaction.state : "unavailable");
   const statusLabel = (
     <span className={`interaction-status interaction-status-${status.kind}`}>{status.label}</span>
@@ -153,29 +135,28 @@ export function InteractionRegion({
     ) : (
       statusLabel
     );
+  const previewElement = interactionAvailable ? (
+    <TerminalPreview
+      preview={preview}
+      previewBusy={previewBusy}
+      previewStopped={previewStopped}
+      previewError={previewError}
+      previewErrorDetail={previewErrorDetail}
+      previewExpanded={previewExpanded}
+      contentId={previewContentId}
+      actionsDisabled={actionsDisabled}
+      interactionSending={interactionSending}
+      onSendKeys={onSendKeys}
+      onRetry={onRetryPreview}
+      onToggle={() => {
+        onTogglePreview();
+        previewToggle.current?.focus({ preventScroll: true });
+      }}
+    />
+  ) : null;
   return (
     <>
-      <div ref={flow} className="interaction-flow">
-        {interactionAvailable ? (
-          <TerminalPreview
-            preview={preview}
-            previewBusy={previewBusy}
-            previewStopped={previewStopped}
-            previewError={previewError}
-            previewErrorDetail={previewErrorDetail}
-            previewExpanded={previewExpanded}
-            contentId={previewContentId}
-            actionsDisabled={actionsDisabled}
-            interactionSending={interactionSending}
-            onSendKeys={onSendKeys}
-            onRetry={onRetryPreview}
-            onToggle={() => {
-              onTogglePreview();
-              previewToggle.current?.focus({ preventScroll: true });
-            }}
-          />
-        ) : null}
-      </div>
+      {previewTarget ? createPortal(previewElement, previewTarget) : previewElement}
       {dockTarget ? createPortal(renderDock(), dockTarget) : renderDock()}
     </>
   );

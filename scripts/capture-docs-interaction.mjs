@@ -156,17 +156,25 @@ async function capture(
       ) > 1
     )
       throw new Error("New messages moved the reading position");
+    await setPreviewState("false");
+    const messageScroll = demo.locator(".message-scroll");
+    const beforeOpening = await messageScroll.evaluate((element) => element.scrollTop);
+    await setPreviewState("true");
+    await settle();
+    const afterOpening = await messageScroll.evaluate((element) => element.scrollTop);
+    if (Math.abs(afterOpening - beforeOpening) > 1)
+      throw new Error("Opening the terminal preview moved the reading position");
+    const previewAboveDock = await demo.evaluate(
+      () =>
+        document.querySelector(".terminal-preview").getBoundingClientRect().bottom <=
+        document.querySelector(".interaction-region").getBoundingClientRect().top,
+    );
+    if (!previewAboveDock) throw new Error("Dock covers the terminal preview");
     await clickBlankSpot(".interaction-toolbar");
     await demo.waitForFunction(() => {
       const scroll = document.querySelector(".message-scroll");
       return scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2;
     });
-    const uncovered = await demo.evaluate(
-      () =>
-        document.querySelector(".terminal-preview").getBoundingClientRect().bottom <=
-        document.querySelector(".interaction-region").getBoundingClientRect().top,
-    );
-    if (!uncovered) throw new Error("Dock covers the terminal at End");
     await clickBlankSpot(".hub-topbar");
     await demo.waitForFunction(() => document.querySelector(".message-scroll").scrollTop < 2);
     await demo.evaluate(() => document.querySelector("#scroll-verification").remove());
@@ -740,6 +748,7 @@ async function capture(
   }
 
   async function verifyUploadHistory() {
+    await setPreviewState("false");
     const composer = demo.getByRole("textbox", { name: label("Message to agent") });
     await composer.fill("Keep this draft while browsing uploads");
     await stageAttachment();
@@ -751,6 +760,13 @@ async function capture(
       throw new Error("Session information horizontal overflow");
     const messageScroll = demo.locator(".message-scroll");
     const historyLink = info.getByRole("link", { name: label("Upload history"), exact: true });
+    await messageScroll.evaluate((element) => {
+      const spacer = document.createElement("div");
+      spacer.id = "upload-position-verification";
+      spacer.style.height = `${element.clientHeight}px`;
+      element.querySelector(".reader").append(spacer);
+    });
+    await settle();
     await messageScroll.evaluate((element) => element.scrollTo({ top: 120, behavior: "instant" }));
     // Activate the focused link without Playwright scrolling it into view.
     await historyLink.evaluate((link) => link.focus({ preventScroll: true }));
@@ -808,6 +824,7 @@ async function capture(
       throw new Error(
         `Upload history moved the session messages from ${messagePosition} to ${restoredPosition}`,
       );
+    await demo.evaluate(() => document.querySelector("#upload-position-verification").remove());
     if ((await composer.inputValue()) !== "Keep this draft while browsing uploads")
       throw new Error("Upload history changed the draft text");
     const stagedAttachment = demo.getByRole("button", {
@@ -816,6 +833,7 @@ async function capture(
     });
     await stagedAttachment.waitFor();
     await stagedAttachment.click();
+    await info.locator("summary").click();
     historyDeleted = false;
     await prepareDesktopPreview();
   }
@@ -864,6 +882,10 @@ async function capture(
       if (!bounds || bounds.y < 0 || bounds.y + bounds.height > 1500)
         throw new Error(`${selector} is clipped`);
     }
+    const card = await demo.locator(".user-input-card").boundingBox();
+    const terminal = await demo.locator(".terminal-preview").boundingBox();
+    if (!terminal || card.y + card.height > terminal.y)
+      throw new Error("Terminal preview covers the User input card in the screenshot");
   }
 
   async function verifyComposerPersistence() {
@@ -1087,6 +1109,7 @@ async function capture(
     await demo.reload();
     const plans = demo.locator(".plan-toggle");
     await plans.nth(1).waitFor();
+    await setPreviewState("false");
     if (
       (await plans.nth(0).getAttribute("aria-expanded")) !== "false" ||
       (await plans.nth(1).getAttribute("aria-expanded")) !== "true"

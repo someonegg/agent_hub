@@ -54,6 +54,7 @@ export function SessionReader({
 }: SessionReaderProps) {
   useTranslation();
   const [dockTarget, setDockTarget] = useState<HTMLElement | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<HTMLElement | null>(null);
   const reader = useRef<HTMLDivElement | null>(null);
   const [messageScroll, setMessageScroll] = useState<HTMLDivElement | null>(null);
   const restoredSession = useRef<string | null>(null);
@@ -320,22 +321,6 @@ export function SessionReader({
                 </li>
               </ol>
             ) : null}
-            {context.session.status !== "archived" && dockTarget ? (
-              <SessionInteraction
-                key={context.session.id}
-                dockTarget={dockTarget}
-                recoveryActions={recoveryActions}
-                operationStatus={operationStatus}
-                managementBusy={managementBusy}
-                interaction={interaction}
-                onNavigate={onNavigate}
-                sessionId={context.session.id}
-                messagesReady={!readerLoading}
-                hasMoreMessages={hasMore}
-                onMessagePreview={showMessagePreview}
-                previewAutoExpandKey={previewAutoExpandKey}
-              />
-            ) : null}
             {error ? (
               <ErrorState
                 title={t("couldNotLoadSession")}
@@ -345,8 +330,27 @@ export function SessionReader({
             ) : null}
           </div>
         </div>
+        <div ref={setPreviewTarget} className="terminal-preview-layer" />
       </div>
       <div ref={setDockTarget} className="interaction-dock" />
+      {context.session.status !== "archived" && dockTarget && previewTarget ? (
+        <SessionInteraction
+          key={context.session.id}
+          dockTarget={dockTarget}
+          previewTarget={previewTarget}
+          messageScroll={messageScroll}
+          recoveryActions={recoveryActions}
+          operationStatus={operationStatus}
+          managementBusy={managementBusy}
+          interaction={interaction}
+          onNavigate={onNavigate}
+          sessionId={context.session.id}
+          messagesReady={!readerLoading}
+          hasMoreMessages={hasMore}
+          onMessagePreview={showMessagePreview}
+          previewAutoExpandKey={previewAutoExpandKey}
+        />
+      ) : null}
     </section>
   );
 }

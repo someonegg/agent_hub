@@ -1,9 +1,13 @@
 .terminal-preview {
   position: relative;
+  width: 100%;
+  max-width: var(--interaction-max-width);
   border: 1px solid var(--terminal-border);
   background: var(--terminal-surface);
   overflow: hidden;
   border-radius: var(--radius-panel);
+  box-shadow: 0 0.75rem 2rem rgb(24 38 45 / 22%);
+  pointer-events: auto;
 }
 .terminal-preview[hidden] {
   display: none;
