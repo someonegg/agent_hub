@@ -56,13 +56,13 @@ describe("applyResponsePolicy", () => {
 
   it("applies static-asset policy without CSP for immutable and revalidated assets", () => {
     const immutable = createResponse();
-    applyResponsePolicy(immutable, { kind: "static-asset", immutable: true });
+    applyResponsePolicy(immutable, { kind: "static-asset", cache: "immutableAsset" });
     expect(immutable.getHeader("content-security-policy")).toBeUndefined();
     expect(immutable.getHeader("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(immutable.getHeader("x-content-type-options")).toBe("nosniff");
 
     const mutable = createResponse();
-    applyResponsePolicy(mutable, { kind: "static-asset", immutable: false });
+    applyResponsePolicy(mutable, { kind: "static-asset", cache: "noCache" });
     expect(mutable.getHeader("content-security-policy")).toBeUndefined();
     expect(mutable.getHeader("cache-control")).toBe("no-cache");
     expect(mutable.getHeader("x-frame-options")).toBe("DENY");
