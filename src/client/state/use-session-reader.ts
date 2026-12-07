@@ -74,7 +74,7 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
               sessionId,
               {
                 after: page?.items.at(-1)?.ordinal ?? 0,
-                limit: 300,
+                limit: 500,
                 wait: operation === "poll" && !recovered && !retrying,
                 stateRevision: page?.stateRevision,
               },

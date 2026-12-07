@@ -112,7 +112,7 @@ it("rejects invalid arguments without I/O", () => {
       category: "pagination",
       cases: [
         ["inspect", "id", "--after", "-1"],
-        ["inspect", "id", "--limit", "301"],
+        ["inspect", "id", "--limit", "1001"],
       ],
     },
     {
@@ -179,7 +179,7 @@ it("defaults to the main listener and preserves URL override precedence", () => 
 
 it("parses valid session options and help without I/O", () => {
   const parsed = parseSessionArguments(
-    ["inspect", "opaque-native-id", "--limit", "300", "--after", "0"],
+    ["inspect", "opaque-native-id", "--limit", "1000", "--after", "0"],
     "http://localhost:4173",
   );
   expect(parsed).toMatchObject({
@@ -187,7 +187,7 @@ it("parses valid session options and help without I/O", () => {
     command: "inspect",
     id: "opaque-native-id",
     seconds: 15,
-    values: { limit: "300", after: "0" },
+    values: { limit: "1000", after: "0" },
   });
   expect(parsed.help ? undefined : parsed.base.origin).toBe("http://localhost:4173");
   expect(parseSessionArguments(["--help", "unknown"]).help).toBe(true);
@@ -547,7 +547,7 @@ it("uses child IDs directly without catalog requests", async () => {
     } else reply(res, { status: "succeeded", sessionId: "child" });
   });
   for (const { args, requests } of [
-    { args: ["inspect", "child"], requests: ["GET /api/v1/sessions/child/messages"] },
+    { args: ["inspect", "child"], requests: ["GET /api/v1/sessions/child/messages?limit=10"] },
     { args: ["exit", "child"], requests: ["POST /api/v1/sessions/child/exit"] },
     { args: ["archive", "child"], requests: ["POST /api/v1/sessions/child/archive"] },
     { args: ["delete", "child"], requests: ["DELETE /api/v1/sessions/child"] },
@@ -782,9 +782,9 @@ it("follows input hints, answers and idle changes in JSON and text modes", async
     ]);
     expect(result.code).toBe(0);
     expect(paths).toEqual([
-      "/api/v1/sessions/id/messages",
-      "/api/v1/sessions/id/messages?stateRevision=state&after=1",
-      "/api/v1/sessions/id/messages?stateRevision=state&after=2&wait=true",
+      "/api/v1/sessions/id/messages?limit=10",
+      "/api/v1/sessions/id/messages?limit=10&stateRevision=state&after=1",
+      "/api/v1/sessions/id/messages?limit=10&stateRevision=state&after=2&wait=true",
     ]);
     expect(result.stdout).toContain("session terminal id");
     expect(result.stdout).toContain("Selected");
@@ -856,15 +856,15 @@ it("recovers an out-of-range --after or --before cursor once", async () => {
       });
   });
   for (const [cursor, recoveryQuery] of [
-    ["after", "?after=0"],
+    ["after", "&after=0"],
     ["before", ""],
   ] as const) {
     paths.length = 0;
     const result = await cli(["inspect", "id", `--${cursor}`, "99", "--url", base, "--json"]);
     expect(result.code, cursor).toBe(0);
     expect(paths, cursor).toEqual([
-      `/api/v1/sessions/id/messages?${cursor}=99`,
-      `/api/v1/sessions/id/messages${recoveryQuery}`,
+      `/api/v1/sessions/id/messages?limit=10&${cursor}=99`,
+      `/api/v1/sessions/id/messages?limit=10${recoveryQuery}`,
     ]);
   }
 });

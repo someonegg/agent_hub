@@ -12,7 +12,7 @@ Sorting uses best-effort `updatedAt`, retaining newer catalog/reader timestamps
 in memory. Projects follow their latest visible session; IDs break ties and
 invalid times sort last.
 
-The reader starts at `after=0`, loading up to 300 items per page. History and
+The reader starts at `after=0`, loading up to 500 items per page. History and
 tail waiting share one request slot; unarchived sessions tail at EOF. Session
 changes, hiding, or unmount cancel reads. Successful resume, exit, or archive
 refreshes the catalog and fetches messages from the current cursor, preserving

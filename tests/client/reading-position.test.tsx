@@ -238,7 +238,7 @@ describe("reading position helpers", () => {
     const saved = captureReadingPosition(atEnd.container, false);
     expect(saved).toEqual({ mode: "bottom" });
 
-    // Uncached reload with >300 items (hasMore=true): do not auto-scroll.
+    // Uncached reload with more pages (hasMore=true): do not auto-scroll.
     const truncated = makeScrollContainer({
       scrollHeight: 1500,
       clientHeight: 500,
