@@ -20,6 +20,7 @@ const CACHE_CONTROL = {
 
 const TRANSIENT_CONTENT_HEADERS = [
   "Content-Disposition",
+  "Content-Encoding",
   "Accept-Ranges",
   "Content-Range",
 ] as const;

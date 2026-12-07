@@ -4,6 +4,7 @@ import { join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream";
 
 import { parseFileViewPath } from "../../shared/workspace-path.js";
+import { sendCompressedFile } from "../http/compression.js";
 import { mimeTypeForPath } from "../http/mime-types.js";
 import { isSameOrigin } from "../http/origin.js";
 import {
@@ -242,14 +243,9 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         return true;
       }
       applyResponsePolicy(response, { kind: "hosted-page" });
-      response.setHeader("Content-Type", mimeTypeForPath(file));
-      response.setHeader("Content-Length", info.size);
-      if (head) response.end();
-      else if (!response.destroyed)
-        pipeline(createReadStream(file), response, (error) => {
-          if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
-            reportRequestError(request, response, error, options);
-        });
+      sendCompressedFile(response, file, info.size, mimeTypeForPath(file), head, (error) =>
+        reportRequestError(request, response, error, options),
+      );
     } catch (error) {
       if (!isMissingFile(error)) throw error;
       missing();
