@@ -657,7 +657,7 @@ it("restores a node's catalog and messages while syncing from their saved cursor
   });
 });
 
-it("scrolls the message region to top only when clicking blank space in .hub-topbar", async () => {
+it("scrolls the message region to top when clicking the adaptive button in .hub-topbar", async () => {
   window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
   const { container } = render(<App />);
   await flush();
@@ -668,8 +668,11 @@ it("scrolls the message region to top only when clicking blank space in .hub-top
   scroll.scrollTo = scrollTo;
 
   fireEvent.click(topbar.querySelector("strong")!);
+  fireEvent.click(topbar);
   expect(scrollTo).not.toHaveBeenCalled();
 
-  fireEvent.click(topbar);
+  const scrollButton = within(topbar).getByRole("button", { name: "Scroll to top" });
+  expect(scrollButton).toHaveAttribute("title", "Scroll to top");
+  fireEvent.click(scrollButton);
   expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: "smooth" });
 });

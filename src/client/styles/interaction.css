@@ -50,16 +50,10 @@
 }
 .interaction-connection-status {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.6rem;
   min-width: 0;
-  /* Let blank filler clicks pass through to the recovery bar's scroll handler. */
-  pointer-events: none;
-}
-.interaction-connection-status > * {
-  pointer-events: auto;
 }
 .resume-reason {
   max-width: 40ch;
@@ -75,7 +69,6 @@
   min-height: var(--control-height);
 }
 .interaction-toolbar .terminal-preview-toggle {
-  margin-left: auto;
   color: var(--ink-soft);
   flex: 0 0 auto;
   flex-wrap: nowrap;

@@ -9,7 +9,8 @@ import { FilePreviewPage } from "./components/FilePreviewPage";
 import { CreateSession } from "./components/HubManagement";
 import { HubSidebar } from "./components/HubSidebar";
 import { NodeTabs } from "./components/NodeTabs";
-import { isBlankRegionClick, scrollToEdge } from "./components/scroll-position";
+import { scrollToEdge } from "./components/scroll-position";
+import { ScrollEdgeButton } from "./components/ScrollEdgeButton";
 import { SidebarToggle } from "./components/SidebarToggle";
 import { UploadsPage } from "./components/UploadsPage";
 import { t } from "./i18n";
@@ -139,52 +140,52 @@ function SessionHub({ cache }: { cache: SessionCache }) {
         }}
       />
       <div className="hub-content">
-        <div
-          className="hub-topbar"
-          onClick={(event) => {
-            if (!isBlankRegionClick(event)) return;
-            scrollToEdge(messageScroll.current, "top");
-          }}
-        >
-          {sidebarCollapsed ? <SidebarToggle collapsed onToggle={toggleSidebar} /> : null}
-          {sessionId ? (
-            <>
-              <button
-                className="hub-back"
-                type="button"
-                aria-label={t("backToList")}
-                onClick={() => navigate(null)}
-              >
-                <svg
-                  aria-hidden="true"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+        <div className="hub-topbar">
+          <div className="hub-topbar-inner">
+            {sidebarCollapsed ? <SidebarToggle collapsed onToggle={toggleSidebar} /> : null}
+            {sessionId ? (
+              <>
+                <button
+                  className="hub-back"
+                  type="button"
+                  aria-label={t("backToList")}
+                  onClick={() => navigate(null)}
                 >
-                  <path d="M21 12H3m7-7-7 7 7 7" />
-                </svg>
-              </button>
-              <strong>
-                {catalog.list?.projects
-                  .find((project) => project.directory === selectedProject)
-                  ?.directory.split(/[\\/]/)
-                  .filter(Boolean)
-                  .at(-1) ?? t("unknownProject")}
-              </strong>
-              {sessionAgent ? (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span>{sessionAgent}</span>
-                </>
-              ) : null}
-              <div className="hub-topbar-actions" ref={setTopbarActionsTarget} />
-            </>
-          ) : null}
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M21 12H3m7-7-7 7 7 7" />
+                  </svg>
+                </button>
+                <strong>
+                  {catalog.list?.projects
+                    .find((project) => project.directory === selectedProject)
+                    ?.directory.split(/[\\/]/)
+                    .filter(Boolean)
+                    .at(-1) ?? t("unknownProject")}
+                </strong>
+                {sessionAgent ? (
+                  <>
+                    <span aria-hidden="true">/</span>
+                    <span>{sessionAgent}</span>
+                  </>
+                ) : null}
+                <ScrollEdgeButton
+                  edge="top"
+                  onClick={() => scrollToEdge(messageScroll.current, "top")}
+                />
+                <div className="hub-topbar-actions" ref={setTopbarActionsTarget} />
+              </>
+            ) : null}
+          </div>
         </div>
         {sessionId ? <div className="hub-topbar-status" ref={setTopbarStatusTarget} /> : null}
         {sessionId ? (
