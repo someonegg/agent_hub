@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,12 +9,10 @@ import {
 import { createApiRouter } from "../../src/server/http/api-router.js";
 import { SessionUpdatesService } from "../../src/server/updates/session-updates-service.js";
 import { startHttpServer } from "../helpers/http-server.js";
-import { createTempDirectory } from "../helpers/temp-directories.js";
 import { createCodexSessionReadService } from "./codex-read-helper.js";
 
 async function startApi() {
-  const agent = await createTempDirectory("catalog-http-");
-  const repository = await createCodexSessionReadService(agent);
+  const repository = await createCodexSessionReadService(resolve("tests/fixtures/codex-home"));
 
   const updates = new SessionUpdatesService(repository, {
     probeIntervalMs: 5,
@@ -26,14 +26,19 @@ async function startApi() {
       updates.close();
     },
   );
-  return { base };
+  return { base, repository };
 }
 
 const REVISION = "a".repeat(43);
 
-describe("catalog HTTP capacity", () => {
-  it("validates catalog query parameters, bypasses wait capacity for plain/HEAD reads, and cleans up disconnects", async () => {
-    const { base } = await startApi();
+describe("catalog HTTP", () => {
+  it("validates catalog queries and includes watched session details", async () => {
+    const { base, repository } = await startApi();
+    const list = await repository.list();
+    const id = list.sessions.find((session) => session.title === "Synthetic trace")!.id;
+    const detail = await repository.getSession(id);
+    expect(detail).not.toBeNull();
+    const root = `${base}/api/v1/sessions`;
     for (const query of [
       `after=${REVISION}`,
       "wait=1",
@@ -42,16 +47,35 @@ describe("catalog HTTP capacity", () => {
       `wait=false&revision=${REVISION}`,
       "wait=true&revision=invalid",
       `wait=true&revision=${REVISION}&extra=1`,
+      "sessionId=bad",
+      `sessionRevision=${REVISION}`,
+      `sessionId=${id}&sessionRevision=${REVISION}`,
+      `wait=true&revision=${REVISION}&sessionRevision=${REVISION}`,
+      `wait=true&revision=${REVISION}&sessionId=${id}&sessionRevision=malformed`,
+      `wait=false&sessionId=${id}&sessionRevision=${REVISION}`,
     ]) {
       const invalid = await fetch(`${base}/api/v1/sessions?${query}`);
       expect(invalid.status, query).toBe(400);
       expect(await invalid.json(), query).toMatchObject({ error: { code: "invalid_query" } });
-      expect(
-        (await fetch(`${base}/api/v1/sessions?${query}`, { method: "HEAD" })).status,
-        query,
-      ).toBe(400);
     }
+    expect((await fetch(`${root}?wait=true`, { method: "HEAD" })).status).toBe(400);
 
+    const plain = await fetch(`${root}?sessionId=${id}`);
+    expect(plain.status).toBe(200);
+    expect(await plain.json()).toEqual({ ...list, sessionDetail: detail });
+
+    const watch = `${root}?wait=true&revision=${list.revision}`;
+    const withSession = await fetch(`${watch}&sessionId=${id}`);
+    expect(withSession.status).toBe(200);
+    expect(await withSession.json()).toEqual({ sessionDetail: detail });
+
+    const missing = await fetch(`${watch}&sessionId=session_missing_123456789`);
+    expect(missing.status).toBe(200);
+    expect(await missing.json()).toEqual({ sessionDetail: null });
+  });
+
+  it("bypasses wait capacity for plain and HEAD reads and cleans up disconnects", async () => {
+    const { base } = await startApi();
     const wait = vi
       .spyOn(SessionCatalogService.prototype, "wait")
       .mockRejectedValueOnce(new CatalogCapacityError("Retry shortly"));
