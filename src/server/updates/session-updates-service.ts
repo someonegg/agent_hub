@@ -1,4 +1,7 @@
-import type { SessionMessagesQuery, SessionMessagesResponse } from "../../shared/api-contract.js";
+import type {
+  SessionMessagesResponse,
+  SessionMessagesWaitQuery,
+} from "../../shared/api-contract.js";
 import type { SessionReader } from "../application/session-reader.js";
 
 const UPDATES_PROBE_INTERVAL_MS = 1_500;
@@ -24,11 +27,11 @@ export interface SessionUpdatesServiceOptions {
 }
 
 interface Waiter {
-  readonly query: SessionMessagesQuery;
+  readonly query: SessionMessagesWaitQuery;
   readonly finish: (value: SessionMessagesResponse | null) => void;
   readonly fail: (error: unknown) => void;
 }
-type UpdatesProbe = (query: SessionMessagesQuery) => SessionMessagesResponse;
+type UpdatesProbe = (query: SessionMessagesWaitQuery) => SessionMessagesResponse;
 
 interface ProbeGroup {
   readonly waiters: Set<Waiter>;
@@ -62,7 +65,7 @@ export class SessionUpdatesService {
 
   async wait(
     sessionId: string,
-    query: SessionMessagesQuery,
+    query: SessionMessagesWaitQuery,
     signal?: AbortSignal,
   ): Promise<SessionMessagesResponse | null> {
     if (this.#closed || signal?.aborted) throw abortError();
@@ -127,11 +130,7 @@ export class SessionUpdatesService {
   #evaluate(waiter: Waiter, read: UpdatesProbe) {
     try {
       const result = read(waiter.query);
-      if (
-        waiter.query.stateRevision === undefined ||
-        result.stateRevision !== waiter.query.stateRevision ||
-        result.items.length > 0
-      )
+      if (result.revision !== waiter.query.revision || result.items.length > 0)
         waiter.finish(result);
     } catch (error) {
       waiter.fail(error);

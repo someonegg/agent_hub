@@ -106,7 +106,8 @@ describe("request-scoped session responses", () => {
           kind === "updates"
             ? await f.updates.wait(f.session.id, {
                 after: f.initialPage.items.at(-1)!.ordinal,
-                stateRevision: "different" as never,
+                wait: true,
+                revision: "different" as never,
               })
             : kind === "metadata"
               ? await f.reader.getSession(f.session.id)
@@ -115,7 +116,7 @@ describe("request-scoped session responses", () => {
         expect(response).toMatchObject({
           session: { status: "live", resume: { allowed: false } },
           interaction: { supported: true, activity: "unknown", state: "connected" },
-          stateRevision: expect.any(String),
+          revision: expect.any(String),
         });
         expect(response).not.toHaveProperty("interactionSession");
         expect(JSON.stringify(response)).not.toContain('"observation"');

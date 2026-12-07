@@ -500,7 +500,7 @@ it("discards a late creation succeeded or rejected result after switching Nodes"
       vi.mocked(api.sessions)
         .mockReset()
         .mockImplementation(async (query) =>
-          query?.after ? new Promise(() => {}) : multiAgentCatalog(),
+          query?.wait ? new Promise(() => {}) : multiAgentCatalog(),
         );
       let resolve!: (operation: HubOperation) => void;
       let reject!: (error: Error) => void;
@@ -607,7 +607,7 @@ it("restores a node's catalog and messages while syncing from their saved cursor
     .mocked(api.sessions)
     .mockReset()
     .mockImplementation(async (query) => {
-      if (query.after) return new Promise(() => {});
+      if (query?.wait) return new Promise(() => {});
       return isLocal() ? listBody : remoteList;
     });
   const messageRequests = vi
@@ -642,18 +642,17 @@ it("restores a node's catalog and messages while syncing from their saved cursor
   act(() => navigateNode(`/app/nodes/Remote${suffix}`));
   await flush();
   expect(screen.getByRole("heading", { name: "Remote trace" })).toBeInTheDocument();
-  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ after: undefined });
-  expect(messageRequests.mock.calls[0]?.[1]).toMatchObject({ after: 0 });
+  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({});
+  expect(messageRequests.mock.calls[0]?.[1]).toEqual({ after: 0, limit: 500 });
 
   sessionRequests.mockClear();
   messageRequests.mockClear();
   act(() => navigateNode(`/app/nodes/local${suffix}`));
   expect(screen.getByRole("heading", { name: "Local trace" })).toBeInTheDocument();
-  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ after: listBody.revision });
-  expect(messageRequests.mock.calls[0]?.[1]).toMatchObject({
+  expect(sessionRequests.mock.calls[0]?.[0]).toEqual({ wait: true, revision: listBody.revision });
+  expect(messageRequests.mock.calls[0]?.[1]).toEqual({
     after: 7,
-    stateRevision: firstPage.stateRevision,
-    wait: false,
+    limit: 500,
   });
 });
 

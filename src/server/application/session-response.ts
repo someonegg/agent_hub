@@ -16,6 +16,7 @@ export async function assembleSessionResponse<
   T extends {
     readonly session: SessionDetail;
     readonly interactionSession: InteractionSessionSnapshot;
+    readonly total: number;
   },
 >(input: T, interaction: SessionInteractionDescriber | undefined, revision: UpdateRevisionFactory) {
   const { interactionSession, ...response } = input;

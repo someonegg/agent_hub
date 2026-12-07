@@ -8,7 +8,7 @@ import {
 
 export class CatalogCapacityError extends Error {}
 interface Waiter {
-  after?: string;
+  revision: string;
   finish: (value: SessionListResponse | null) => void;
   fail: (reason: unknown) => void;
 }
@@ -22,7 +22,11 @@ export class SessionCatalogService {
   #probing = false;
   constructor(private readonly sessions: Pick<SessionReader, "refresh" | "list">) {}
 
-  async wait(after?: string, signal?: AbortSignal): Promise<SessionListResponse | null> {
+  read(): Promise<SessionListResponse> {
+    return this.#read();
+  }
+
+  async wait(revision: string, signal?: AbortSignal): Promise<SessionListResponse | null> {
     this.#assertOpen(signal);
     if (this.#waiters.size >= MAX_CATALOG_WAITERS)
       throw new CatalogCapacityError("Too many catalog requests are waiting; retry shortly");
@@ -39,7 +43,7 @@ export class SessionCatalogService {
         }
       };
       const waiter: Waiter = {
-        after,
+        revision,
         finish: (result) => {
           if (!settled) {
             cleanup();
@@ -59,7 +63,7 @@ export class SessionCatalogService {
       signal?.addEventListener("abort", abort, { once: true });
       void this.#read().then((initial) => {
         if (settled) return;
-        if (initial.revision !== after) waiter.finish(initial);
+        if (initial.revision !== revision) waiter.finish(initial);
         else this.#schedule();
       }, waiter.fail);
     });
@@ -94,7 +98,7 @@ export class SessionCatalogService {
       try {
         const snapshot = await this.#read(true);
         for (const waiter of this.#waiters)
-          if (waiter.after !== snapshot.revision) waiter.finish(snapshot);
+          if (waiter.revision !== snapshot.revision) waiter.finish(snapshot);
       } catch (reason) {
         for (const waiter of this.#waiters) waiter.fail(reason);
       } finally {

@@ -25,10 +25,10 @@ it("serializes forward pagination and tail waiting, appending each message once"
   expect(mock).toHaveBeenCalledTimes(1);
   await act(() => hook.result.current.loadMore());
   await waitFor(() => expect(mock).toHaveBeenCalledTimes(3));
-  expect(mock.mock.calls.map((call) => call[1])).toMatchObject([
-    { after: 0 },
-    { after: 7, wait: false },
-    { after: 10, wait: true },
+  expect(mock.mock.calls.map((call) => call[1])).toEqual([
+    { after: 0, limit: 500 },
+    { after: 7, limit: 500 },
+    { after: 10, limit: 500, wait: true, revision: seven.revision },
   ]);
   expect(hook.result.current.context?.items).toEqual(messages(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
   hook.unmount();
@@ -74,9 +74,14 @@ it("retries a failed tail poll without waiting before resuming long polling", as
 
   await act(() => vi.advanceTimersByTimeAsync(1_200));
   const poll = request.mock.calls[1]![1];
-  expect(poll).toMatchObject({ after: 7, wait: true });
+  expect(poll).toEqual({
+    after: 7,
+    limit: 500,
+    wait: true,
+    revision: seven.revision,
+  });
   expect(request.mock.calls.slice(2).map((call) => call[1])).toEqual([
-    { ...poll, wait: false },
+    { after: 7, limit: 500 },
     poll,
   ]);
   expect(hook.result.current.context?.items).toEqual(seven.items);
@@ -107,8 +112,12 @@ it("reloads once from zero when refresh or poll finds an out-of-range ordinal", 
       }
       await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(1));
       expect(mock).toHaveBeenCalledTimes(4);
-      expect(mock.mock.calls[1]![1]).toMatchObject({ after: 9, wait: operation === "poll" });
-      expect(mock.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
+      expect(mock.mock.calls[1]![1]).toEqual(
+        operation === "poll"
+          ? { after: 9, limit: 500, wait: true, revision: firstPage.revision }
+          : { after: 9, limit: 500 },
+      );
+      expect(mock.mock.calls[2]![1]).toEqual({ after: 0, limit: 500 });
       expect(hook.result.current.context?.items).toBe(firstPage.items);
     } finally {
       cleanup();
@@ -145,7 +154,7 @@ it("refreshes during history pagination and appends even when the cache rejects 
   });
   await act(() => hook.result.current.refreshLatest());
   expect(request.mock.calls[1]![2]!.aborted).toBe(true);
-  expect(request.mock.calls[2]![1]).toMatchObject({ after: 1, wait: false });
+  expect(request.mock.calls[2]![1]).toEqual({ after: 1, limit: 500 });
   expect(cache.messages(SESSION_ID)).toBeNull();
   await act(async () => {
     finishOldPage({ ...first, items: [second] });
@@ -153,7 +162,7 @@ it("refreshes during history pagination and appends even when the cache rejects 
   expect(hook.result.current.context?.items).toEqual([...first.items, second]);
 
   await act(() => hook.result.current.loadMore());
-  expect(request.mock.calls[3]![1]).toMatchObject({ after: 2, wait: false });
+  expect(request.mock.calls[3]![1]).toEqual({ after: 2, limit: 500 });
   expect(cache.messages(SESSION_ID)).toBeNull();
   expect(hook.result.current.context?.items).toEqual([...first.items, second, third]);
 });
@@ -251,7 +260,7 @@ it("resumes an interrupted history page without retriggering its sentinel", asyn
   setHidden(false);
   await waitFor(() => expect(hook.result.current.context?.items.at(-1)?.ordinal).toBe(9));
   expect(request).toHaveBeenCalledTimes(3);
-  expect(request.mock.calls[2]![1]).toMatchObject({ after: 7, wait: false });
+  expect(request.mock.calls[2]![1]).toEqual({ after: 7, limit: 500 });
   await act(async () => {
     finishOldPage({ ...seven, items: messages(8), total: 10 });
   });
@@ -288,5 +297,5 @@ it("discards suspended pagination when switching sessions while hidden", async (
   setHidden(false);
   await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
   expect(request.mock.calls[2]![0]).toBe("another-session");
-  expect(request.mock.calls[2]![1]).toMatchObject({ after: 0, wait: false });
+  expect(request.mock.calls[2]![1]).toEqual({ after: 0, limit: 500 });
 });

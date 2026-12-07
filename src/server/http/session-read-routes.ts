@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { SessionListQuery, UpdateRevision } from "../../shared/api-contract.js";
+import type { UpdateRevision } from "../../shared/api-contract.js";
 import type { SessionReader } from "../application/session-reader.js";
 import {
   CatalogCapacityError,
@@ -16,7 +16,7 @@ import { invalid, only, optional } from "./query-params.js";
 import { sendEmpty, sendJson } from "./router.js";
 import { isOpaqueId, readPathname, SESSION_ROOT, sessionPath } from "./session-path.js";
 
-/** Shape produced by the update-revision HMAC factory (base64url SHA-256). */
+/** Base64url-encoded SHA-256 revisions. */
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export function createSessionReadRoutes(dependencies: {
@@ -32,9 +32,15 @@ export function createSessionReadRoutes(dependencies: {
       const readMethod = request.method === "GET" || headOnly;
       if (!readMethod) return false;
       if (pathname === SESSION_ROOT) {
-        const query = parseListQuery(url.searchParams);
-        return sendWaitResponse(request, response, headOnly, (signal) =>
-          dependencies.catalog.wait(headOnly ? undefined : query.after, signal),
+        only(url.searchParams, ["wait", "revision"]);
+        const revision = parseWaitRevision(url.searchParams);
+        if (headOnly || revision === undefined) {
+          const result = await dependencies.catalog.read();
+          sendJson(response, 200, result, headOnly);
+          return true;
+        }
+        return sendWaitResponse(request, response, (signal) =>
+          dependencies.catalog.wait(revision, signal),
         );
       }
       if (!pathname.startsWith(`${SESSION_ROOT}/`)) {
@@ -43,34 +49,29 @@ export function createSessionReadRoutes(dependencies: {
       const { id, segments } = sessionPath(pathname);
       if (!isOpaqueId(id)) return notFound(response, headOnly);
       if (segments.length === 1 && segments[0] === "messages") {
-        only(url.searchParams, ["limit", "after", "before", "wait", "stateRevision"]);
+        only(url.searchParams, ["limit", "after", "before", "wait", "revision"]);
         const limit = optional(url.searchParams, "limit");
         const after = optional(url.searchParams, "after");
         const before = optional(url.searchParams, "before");
-        const wait = optional(url.searchParams, "wait");
-        const stateRevision = optional(url.searchParams, "stateRevision");
-        if (wait !== undefined && wait !== "true" && wait !== "false")
-          invalid("wait must be true or false");
-        if (stateRevision !== undefined && !REVISION_PATTERN.test(stateRevision))
-          invalid("stateRevision is malformed");
-        if (before !== undefined && wait === "true")
+        const revision = parseWaitRevision(url.searchParams);
+        if (before !== undefined && revision !== undefined)
           invalid("before cannot be combined with wait=true");
-        const query = {
+        const baseQuery = {
           limit: limit === undefined ? undefined : integer(limit, "limit"),
           after: after === undefined ? undefined : integer(after, "after"),
-          before: before === undefined ? undefined : integer(before, "before"),
-          wait: !headOnly && wait === "true",
-          stateRevision: stateRevision as UpdateRevision | undefined,
         };
-        if (!query.wait) {
+        if (headOnly || revision === undefined) {
           // Plain reads go straight to the reader; waiter capacity bounds only long polls.
-          const result = await dependencies.sessions.messages(id, query);
+          const result = await dependencies.sessions.messages(id, {
+            ...baseQuery,
+            before: before === undefined ? undefined : integer(before, "before"),
+          });
           if (result === null) return notFound(response, headOnly, "session_not_found");
           sendJson(response, 200, result, headOnly);
           return true;
         }
-        return sendWaitResponse(request, response, headOnly, (signal) =>
-          dependencies.updates.wait(id, query, signal),
+        return sendWaitResponse(request, response, (signal) =>
+          dependencies.updates.wait(id, { ...baseQuery, wait: true, revision }, signal),
         );
       }
       if (segments.length === 0) {
@@ -127,7 +128,6 @@ export function createSessionReadRoutes(dependencies: {
 async function sendWaitResponse(
   request: IncomingMessage,
   response: ServerResponse,
-  headOnly: boolean,
   read: (signal: AbortSignal) => Promise<object | null>,
 ): Promise<true> {
   const abort = new AbortController();
@@ -140,7 +140,7 @@ async function sendWaitResponse(
     const result = await read(abort.signal);
     if (abort.signal.aborted || response.destroyed) return true;
     if (result === null) sendEmpty(response, 204);
-    else sendJson(response, 200, result, headOnly);
+    else sendJson(response, 200, result);
     return true;
   } finally {
     request.removeListener("aborted", disconnect);
@@ -148,11 +148,17 @@ async function sendWaitResponse(
   }
 }
 
-function parseListQuery(params: URLSearchParams): SessionListQuery {
-  only(params, ["after"]);
-  const after = optional(params, "after");
-  if (after !== undefined && !REVISION_PATTERN.test(after)) invalid("after is malformed");
-  return after === undefined ? {} : { after };
+function parseWaitRevision(params: URLSearchParams): UpdateRevision | undefined {
+  const wait = optional(params, "wait");
+  const revision = optional(params, "revision");
+  if (wait !== undefined && wait !== "true" && wait !== "false")
+    invalid("wait must be true or false");
+  if (revision !== undefined && !REVISION_PATTERN.test(revision)) invalid("revision is malformed");
+  if (wait === "true") {
+    if (revision === undefined) invalid("wait=true requires revision");
+    return revision as UpdateRevision;
+  }
+  if (revision !== undefined) invalid("revision requires wait=true");
 }
 
 function integer(value: string, name: string): number {

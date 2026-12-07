@@ -30,7 +30,7 @@ it("serves messages from the reader snapshot, with validated pagination and miss
   expect(first.session.status).toBe("normal");
   expect(first.interaction).toEqual({ supported: false, attachCommand: null });
   expect(first).not.toHaveProperty("interactionSession");
-  expect(first.stateRevision).toMatch(/^[\w-]{43}$/);
+  expect(first.revision).toMatch(/^[\w-]{43}$/);
   const tail = await (await fetch(`${root}?after=${first.items.at(-1)!.ordinal}`)).json();
   expect(
     tail.items.every((item: { ordinal: number }) => item.ordinal > first.items.at(-1)!.ordinal),
@@ -53,12 +53,17 @@ it("serves messages from the reader snapshot, with validated pagination and miss
     "after=0&after=1",
     "before=9007199254740992",
     "after=0&before=1",
-    "before=1&wait=true",
+    "wait=1",
+    "wait=true",
+    `revision=${first.revision}`,
+    `wait=false&revision=${first.revision}`,
+    "wait=true&revision=invalid",
+    `before=1&wait=true&revision=${first.revision}`,
   ]) {
     const invalid = await fetch(`${root}?${query}`);
-    expect(invalid.status).toBe(400);
-    expect(await invalid.json()).toMatchObject({ error: { code: "invalid_query" } });
-    expect((await fetch(`${root}?${query}`, { method: "HEAD" })).status).toBe(400);
+    expect(invalid.status, query).toBe(400);
+    expect(await invalid.json(), query).toMatchObject({ error: { code: "invalid_query" } });
+    expect((await fetch(`${root}?${query}`, { method: "HEAD" })).status, query).toBe(400);
   }
   expect((await fetch(`${base}/api/v1/sessions/${"a".repeat(43)}/messages`)).status).toBe(404);
 });
@@ -78,16 +83,10 @@ it("long-polls messages with baseline, timeout and disconnect cleanup", async ()
   const id = (await sessions.list()).sessions[0]!.id;
   const root = `${base}/api/v1/sessions/${id}/messages`;
   const page = await (await fetch(`${root}?after=0&limit=300`)).json();
-  const query = `after=${page.total}&wait=true`;
-  const baseline = await (await fetch(`${root}?${query}`)).json();
-  expect(baseline.items).toEqual([]);
-  expect((await fetch(`${root}?${query}&stateRevision=${baseline.stateRevision}`)).status).toBe(
-    204,
-  );
-  expect((await fetch(`${root}?wait=1`)).status).toBe(400);
-  expect((await fetch(`${root}?stateRevision=invalid`)).status).toBe(400);
+  const waitQuery = `after=${page.total}&wait=true&revision=${page.revision}`;
+  expect((await fetch(`${root}?${waitQuery}`)).status).toBe(204);
   const abort = new AbortController();
-  const pending = fetch(`${root}?${query}&stateRevision=${baseline.stateRevision}`, {
+  const pending = fetch(`${root}?${waitQuery}`, {
     signal: abort.signal,
   });
   abort.abort();
@@ -111,7 +110,7 @@ it("serves plain and HEAD message reads even when long-poll capacity is full", a
       {
         after: page.total,
         wait: true,
-        stateRevision: page.stateRevision,
+        revision: page.revision,
       },
       abort.signal,
     )
@@ -119,11 +118,12 @@ it("serves plain and HEAD message reads even when long-poll capacity is full", a
   const root = `${base}/api/v1/sessions/${id}/messages`;
   try {
     const read = vi.spyOn(sessions, "messages");
-    expect((await fetch(`${root}?wait=true`)).status).toBe(429);
+    const waitQuery = `?wait=true&revision=${page.revision}`;
+    expect((await fetch(`${root}${waitQuery}`)).status).toBe(429);
     for (const query of ["", "?wait=false", "?after=0&limit=1"]) {
       expect((await fetch(`${root}${query}`)).status).toBe(200);
     }
-    expect((await fetch(`${root}?wait=true`, { method: "HEAD" })).status).toBe(200);
+    expect((await fetch(`${root}${waitQuery}`, { method: "HEAD" })).status).toBe(200);
     expect(read).toHaveBeenCalledTimes(4);
   } finally {
     abort.abort();

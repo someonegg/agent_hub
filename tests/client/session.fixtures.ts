@@ -41,7 +41,7 @@ export const firstPage: SessionMessagesResponse = {
   session: baseSession,
   total: 1,
   interaction: { supported: false, attachCommand: null },
-  stateRevision: UPDATE_REVISION,
+  revision: UPDATE_REVISION,
   items: [
     {
       kind: "message",

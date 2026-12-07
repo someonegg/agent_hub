@@ -81,7 +81,7 @@ async function fixture(timeoutMs = 5000) {
         response.writeHead(403).flushHeaders();
         return;
       }
-      if (request.url?.includes("?after=")) {
+      if (request.url?.includes("?wait=true&revision=")) {
         await delay(20);
         response.writeHead(204, { "Retry-After": "2" }).end();
       } else if (request.url?.startsWith("/web/")) {
@@ -373,7 +373,9 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     });
     expect(body).toBe("streamed delete");
     expect(upstreams[0]!.requests).toHaveLength(0);
-    const catalog = await fetch(url + "/api/nodes/local/v1/sessions?after=revision");
+    const catalog = await fetch(
+      url + `/api/nodes/local/v1/sessions?wait=true&revision=${"a".repeat(43)}`,
+    );
     expect(catalog.status).toBe(204);
     expect(catalog.headers.get("retry-after")).toBe("2");
     expect(catalog.headers.get("content-security-policy")).toBeNull();
