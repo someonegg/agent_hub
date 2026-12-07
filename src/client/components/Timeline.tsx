@@ -1,14 +1,15 @@
 import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TimelineItem } from "../../shared/domain";
-import type { UserInputItem as UserInputTimelineItem } from "../../shared/domain";
+import type { MessageItem as MessageTimelineItem, TimelineItem } from "../../shared/domain";
 
 import { t } from "../i18n";
 import { EventMark } from "./EventMark";
 import { InfiniteScrollSentinel } from "./InfiniteScrollSentinel";
 import { isPlan, MessageItem } from "./MessageItem";
 import { type UserInputCardEntry, UserInputItem } from "./UserInputItem";
+
+const USER_INPUT_MARK = { kind: "user_input" as const };
 
 interface TimelineProps {
   items: TimelineItem[];
@@ -59,22 +60,26 @@ export const Timeline = memo(function Timeline({
   return (
     <>
       <ol className="timeline" aria-label={t("sessionTimeline")}>
-        {entries.map((item) => (
-          <li
-            className={`trace-event ${classFor(item)}`}
-            key={`${sessionId}:${item.id}`}
-            data-item-id={item.id}
-            data-item-ordinal={item.ordinal}
-          >
-            <EventMark item={item} />
-            <TimelineContent
+        {entries.map((item) =>
+          item.kind === "message" ? (
+            <MessageRow
+              key={`${sessionId}:${item.id}`}
               item={item}
               sessionId={sessionId}
-              planOpen={plans.openIds.has(item.id)}
+              planOpen={isPlan(item) ? plans.openIds.has(item.id) : false}
               onTogglePlan={togglePlan}
             />
-          </li>
-        ))}
+          ) : (
+            <UserInputRow
+              key={`${sessionId}:${item.id}`}
+              id={item.id}
+              ordinal={item.ordinal}
+              timestamp={item.timestamp}
+              request={item.request}
+              response={item.response}
+            />
+          ),
+        )}
       </ol>
       {hasMore ? (
         <InfiniteScrollSentinel
@@ -89,78 +94,83 @@ export const Timeline = memo(function Timeline({
   );
 });
 
-function TimelineContent({
+const MessageRow = memo(function MessageRow({
   item,
   sessionId,
   planOpen,
   onTogglePlan,
 }: {
-  item: TimelineEntry;
+  item: MessageTimelineItem;
   sessionId: string;
   planOpen: boolean;
   onTogglePlan: (id: string) => void;
 }) {
-  useTranslation();
-  switch (item.kind) {
-    case "message":
-      return (
-        <MessageItem
-          item={item}
-          sessionId={sessionId}
-          planOpen={planOpen}
-          onTogglePlan={onTogglePlan}
-        />
-      );
-    case "user_input":
-      return <UserInputItem entry={item} />;
-  }
+  return (
+    <li
+      className={`trace-event ${messageClass(item)}`}
+      data-item-id={item.id}
+      data-item-ordinal={item.ordinal}
+    >
+      <EventMark item={item} />
+      <MessageItem
+        item={item}
+        sessionId={sessionId}
+        planOpen={planOpen}
+        onTogglePlan={onTogglePlan}
+      />
+    </li>
+  );
+});
+
+const UserInputRow = memo(function UserInputRow({
+  id,
+  ordinal,
+  timestamp,
+  request,
+  response,
+}: Omit<UserInputCardEntry, "kind">) {
+  return (
+    <li className="trace-event user_input" data-item-id={id} data-item-ordinal={ordinal}>
+      <EventMark item={USER_INPUT_MARK} />
+      <UserInputItem timestamp={timestamp} request={request} response={response} />
+    </li>
+  );
+});
+
+function messageClass(item: MessageTimelineItem): string {
+  if (item.role === "user") return "human";
+  if (item.phase === "response") return "response";
+  return "assistant";
 }
 
-function classFor(item: TimelineEntry): string {
-  if (item.kind === "message") {
-    if (item.role === "user") return "human";
-    if (item.phase === "response") return "response";
-    return "assistant";
-  }
-  return item.kind;
-}
-
-type TimelineEntry = Exclude<TimelineItem, UserInputTimelineItem> | UserInputCardEntry;
+type TimelineEntry = MessageTimelineItem | UserInputCardEntry;
 
 function projectUserInputCards(items: readonly TimelineItem[]): TimelineEntry[] {
   const entries: TimelineEntry[] = [];
-  const latestRequests = new Map<string, number>();
+  const latestRequests = new Map<string, UserInputCardEntry>();
   for (const item of items) {
     if (item.kind !== "user_input") {
       entries.push(item);
       continue;
     }
-    if (item.stage === "request") {
-      latestRequests.set(item.callId, entries.length);
-      entries.push({
-        kind: "user_input",
-        id: item.id,
-        ordinal: item.ordinal,
-        timestamp: item.timestamp,
-        request: item,
-        response: null,
-      });
-      continue;
+    const isRequest = item.stage === "request";
+    if (!isRequest) {
+      const card = latestRequests.get(item.callId);
+      if (card) {
+        card.response = item;
+        continue;
+      }
     }
-    const requestIndex = latestRequests.get(item.callId);
-    const request = requestIndex === undefined ? undefined : entries[requestIndex];
-    if (requestIndex !== undefined && request?.kind === "user_input") {
-      entries[requestIndex] = { ...request, response: item };
-    } else {
-      entries.push({
-        kind: "user_input",
-        id: item.id,
-        ordinal: item.ordinal,
-        timestamp: item.timestamp,
-        request: null,
-        response: item,
-      });
-    }
+    const card: UserInputCardEntry = {
+      kind: "user_input",
+      id: item.id,
+      ordinal: item.ordinal,
+      timestamp: item.timestamp,
+      request: isRequest ? item : null,
+      response: isRequest ? null : item,
+    };
+    if (isRequest) latestRequests.set(item.callId, card);
+    entries.push(card);
   }
   return entries;
 }

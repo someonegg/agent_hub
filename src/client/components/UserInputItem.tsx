@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -11,22 +12,29 @@ import { EventTime } from "./EventTime";
 
 type UserInputResponseItem = Exclude<UserInputTimelineItem, { stage: "request" }>;
 
-export interface UserInputCardEntry {
+export interface UserInputCardEntry extends UserInputItemProps {
   kind: "user_input";
   id: string;
   ordinal: number;
+}
+
+interface UserInputItemProps {
   timestamp: string | null;
   request: UserInputRequestItem | null;
   response: UserInputResponseItem | null;
 }
 
-export function UserInputItem({ entry }: { entry: UserInputCardEntry }) {
+export const UserInputItem = memo(function UserInputItem({
+  timestamp,
+  request,
+  response,
+}: UserInputItemProps) {
   useTranslation();
   const answers =
-    entry.response?.outcome === "answered"
-      ? new Map(entry.response.answers.map((answer) => [answer.questionId, answer]))
+    response?.outcome === "answered"
+      ? new Map(response.answers.map((answer) => [answer.questionId, answer]))
       : new Map<string, UserInputAnswer>();
-  const knownQuestionIds = new Set(entry.request?.questions.map((question) => question.id) ?? []);
+  const knownQuestionIds = new Set(request?.questions.map((question) => question.id) ?? []);
   const unmatchedAnswers = [...answers.values()].filter(
     (answer) => !knownQuestionIds.has(answer.questionId),
   );
@@ -36,34 +44,34 @@ export function UserInputItem({ entry }: { entry: UserInputCardEntry }) {
       <div className="user-input-heading">
         <p className="event-label">
           {t("userInput")}
-          <EventTime timestamp={entry.timestamp} />
+          <EventTime timestamp={timestamp} />
         </p>
-        <span className={`user-input-status ${statusClass(entry.response)}`}>
-          {statusLabel(entry.response)}
+        <span className={`user-input-status ${statusClass(response)}`}>
+          {statusLabel(response)}
         </span>
       </div>
-      {entry.request === null || entry.request.questions.length === 0 ? (
+      {request === null || request.questions.length === 0 ? (
         <p className="user-input-unavailable">{t("requestDetailsUnavailable")}</p>
       ) : (
-        entry.request.questions.map((question) => (
+        request.questions.map((question) => (
           <section className="user-input-question" key={question.id}>
             <p className="user-input-header">{question.header}</p>
             <h3>{question.question}</h3>
             <OptionList
               options={question.options}
               answer={answers.get(question.id) ?? null}
-              answered={entry.response?.outcome === "answered"}
+              answered={response?.outcome === "answered"}
             />
           </section>
         ))
       )}
       {unmatchedAnswers.length > 0 ? <RecordedAnswers answers={unmatchedAnswers} /> : null}
-      {entry.response?.outcome === "unavailable" ? (
-        <p className="user-input-unavailable">{entry.response.summary}</p>
+      {response?.outcome === "unavailable" ? (
+        <p className="user-input-unavailable">{response.summary}</p>
       ) : null}
     </article>
   );
-}
+});
 
 function OptionList({
   options,
