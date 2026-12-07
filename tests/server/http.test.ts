@@ -384,11 +384,21 @@ describe("secure HTTP foundation", () => {
 
   it("applies explicit cache policies to SPA pages, hashed assets, unhashed static files, redirects, and 404s", async () => {
     const clientDirectory = await createTempDirectory("codex-reader-cache-");
-    await mkdir(join(clientDirectory, "assets"));
+    const cacheableImages = [
+      "favicon.svg",
+      "favicon.ico",
+      "apple-touch-icon.png",
+      "icons/icon-192.png",
+      "startup/750x1334.png",
+    ];
+    await Promise.all(
+      ["assets", "icons", "startup"].map((dir) => mkdir(join(clientDirectory, dir))),
+    );
     await Promise.all([
       writeFile(join(clientDirectory, "index.html"), "<h1>hub</h1>"),
-      writeFile(join(clientDirectory, "favicon.svg"), "<svg/>"),
+      writeFile(join(clientDirectory, "manifest.webmanifest"), "{}"),
       writeFile(join(clientDirectory, "assets", "app-abc123.js"), "console.log(1);"),
+      ...cacheableImages.map((path) => writeFile(join(clientDirectory, path), path)),
     ]);
     const server = createServer({
       host: LOOPBACK_HOST,
@@ -418,15 +428,37 @@ describe("secure HTTP foundation", () => {
     expect(asset.headers.get("content-security-policy")).toBeNull();
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
 
-    const icon = await fetch(`${base}/favicon.svg`);
-    expect(icon.status).toBe(200);
-    expect(icon.headers.get("content-security-policy")).toBeNull();
-    expect(icon.headers.get("cache-control")).toBe("no-cache");
+    for (const path of cacheableImages) {
+      const url = `${base}/${path}`;
+      const image = await fetch(url);
+      expect(image.status).toBe(200);
+      expect(image.headers.get("content-security-policy")).toBeNull();
+      expect(image.headers.get("cache-control")).toBe("public, max-age=86400");
+      const tag = image.headers.get("etag") ?? "";
+      expect(tag).toMatch(/^W\//);
+      expect(await image.text()).toBe(path);
 
-    const escapedAsset = await fetch(`${base}/assets/%2e%2e/favicon.svg`);
+      const unchanged = await fetch(url, { headers: { "If-None-Match": tag } });
+      expect(unchanged.status).toBe(304);
+      expect(unchanged.headers.get("etag")).toBe(tag);
+      expect(unchanged.headers.get("cache-control")).toBe("public, max-age=86400");
+      expect(await unchanged.text()).toBe("");
+    }
+
+    const original = await fetch(`${base}/favicon.svg`, { method: "HEAD" });
+    await writeFile(join(clientDirectory, "favicon.svg"), "<svg>updated</svg>");
+    const updated = await fetch(`${base}/favicon.svg`, {
+      headers: { "If-None-Match": original.headers.get("etag") ?? "" },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.headers.get("etag")).not.toBe(original.headers.get("etag"));
+    expect(await updated.text()).toBe("<svg>updated</svg>");
+
+    const escapedAsset = await fetch(`${base}/assets/%2e%2e/manifest.webmanifest`);
     expect(escapedAsset.status).toBe(200);
     expect(escapedAsset.headers.get("content-security-policy")).toBeNull();
     expect(escapedAsset.headers.get("cache-control")).toBe("no-cache");
+    expect(escapedAsset.headers.get("etag")).toBeNull();
 
     const missingAsset = await fetch(`${base}/assets/missing.js`);
     expect(missingAsset.status).toBe(404);

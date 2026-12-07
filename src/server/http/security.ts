@@ -15,6 +15,7 @@ const CACHE_CONTROL = {
   noStore: "private, no-store",
   noCache: "no-cache",
   immutableAsset: "public, max-age=31536000, immutable",
+  publicImage: "public, max-age=86400",
   privatePreview: "private, max-age=86400",
 } as const;
 
@@ -27,7 +28,10 @@ const TRANSIENT_CONTENT_HEADERS = [
 
 export type ResponsePolicy =
   | { readonly kind: "app-document"; readonly request: IncomingMessage }
-  | { readonly kind: "static-asset"; readonly immutable: boolean }
+  | {
+      readonly kind: "static-asset";
+      readonly cache: "immutableAsset" | "publicImage" | "noCache";
+    }
   | { readonly kind: "api" }
   | { readonly kind: "binary"; readonly preview: boolean; readonly sandbox?: boolean }
   | { readonly kind: "hosted-page" };
@@ -57,10 +61,7 @@ export function applyResponsePolicy(response: ServerResponse, policy: ResponsePo
       return;
     case "static-asset":
       response.removeHeader("Content-Security-Policy");
-      response.setHeader(
-        "Cache-Control",
-        policy.immutable ? CACHE_CONTROL.immutableAsset : CACHE_CONTROL.noCache,
-      );
+      response.setHeader("Cache-Control", CACHE_CONTROL[policy.cache]);
       return;
     case "binary":
       if (policy.sandbox ?? true) {

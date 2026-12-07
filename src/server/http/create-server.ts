@@ -39,6 +39,9 @@ import { applyResponsePolicy, type ResponsePolicy } from "./security.js";
 import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 import { createUploadContentRoutes } from "./upload-routes.js";
 
+const CACHEABLE_APP_IMAGE =
+  /^(?:favicon\.(?:ico|svg)|apple-touch-icon\.png|(?:icons|startup)\/[^/]+\.png)$/;
+
 const NODE_PAGE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/.*)?$`);
 
 type ServerOptions = ApiRouterOptions & {
@@ -71,19 +74,33 @@ async function serveFile(
   response: ServerResponse,
   filePath: string,
   headOnly: boolean,
-  status = 200,
-  onStreamError: (error: unknown) => void = () => {},
+  status: number,
+  policy: ResponsePolicy,
+  onStreamError: (error: unknown) => void,
 ): Promise<boolean> {
   try {
     const info = await stat(filePath);
     if (!info.isFile()) return false;
     response.statusCode = status;
+    applyResponsePolicy(response, policy);
+    if (status === 200 && policy.kind === "static-asset" && policy.cache === "publicImage") {
+      // Use a weak validator shared by the compressed and uncompressed representations.
+      const tag = `"${info.size}-${info.mtimeMs}-${info.ctimeMs}"`;
+      response.setHeader("ETag", `W/${tag}`);
+      const condition = response.req.headers["if-none-match"];
+      if (
+        condition?.trim() === "*" ||
+        condition?.split(",").some((value) => value.trim().replace(/^W\//, "") === tag)
+      ) {
+        response.statusCode = 304;
+      }
+    }
     sendCompressedFile(
       response,
       filePath,
       info.size,
       mimeTypeForPath(filePath),
-      headOnly,
+      headOnly || response.statusCode === 304,
       onStreamError,
     );
     return true;
@@ -208,18 +225,20 @@ export function createServer(
           ? 404
           : 200;
       if (canonicalPath.startsWith(clientRootPrefix)) {
-        applyResponsePolicy(
-          response,
-          appPage
-            ? { kind: "app-document", request }
-            : {
-                kind: "static-asset",
-                immutable: canonicalPath.startsWith(`${clientRootPrefix}assets${sep}`),
-              },
-        );
+        const assetPath = canonicalPath.slice(clientRootPrefix.length).split(sep).join("/");
+        const cache = assetPath.startsWith("assets/")
+          ? "immutableAsset"
+          : CACHEABLE_APP_IMAGE.test(assetPath)
+            ? "publicImage"
+            : "noCache";
         if (
-          await serveFile(response, canonicalPath, headOnly, pageStatus, (error) =>
-            reportRequestError(request, response, error, options),
+          await serveFile(
+            response,
+            canonicalPath,
+            headOnly,
+            pageStatus,
+            appPage ? { kind: "app-document", request } : { kind: "static-asset", cache },
+            (error) => reportRequestError(request, response, error, options),
           )
         ) {
           return;
