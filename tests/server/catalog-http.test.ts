@@ -29,16 +29,44 @@ async function startApi() {
   return { base };
 }
 
+const REVISION = "a".repeat(43);
+
 describe("catalog HTTP capacity", () => {
-  it("reports directory capacity with a retry hint and connects disconnect cleanup", async () => {
+  it("validates catalog query parameters, bypasses wait capacity for plain/HEAD reads, and cleans up disconnects", async () => {
     const { base } = await startApi();
+    for (const query of [
+      `after=${REVISION}`,
+      "wait=1",
+      "wait=true",
+      `revision=${REVISION}`,
+      `wait=false&revision=${REVISION}`,
+      "wait=true&revision=invalid",
+      `wait=true&revision=${REVISION}&extra=1`,
+    ]) {
+      const invalid = await fetch(`${base}/api/v1/sessions?${query}`);
+      expect(invalid.status, query).toBe(400);
+      expect(await invalid.json(), query).toMatchObject({ error: { code: "invalid_query" } });
+      expect(
+        (await fetch(`${base}/api/v1/sessions?${query}`, { method: "HEAD" })).status,
+        query,
+      ).toBe(400);
+    }
+
     const wait = vi
       .spyOn(SessionCatalogService.prototype, "wait")
       .mockRejectedValueOnce(new CatalogCapacityError("Retry shortly"));
-    const full = await fetch(`${base}/api/v1/sessions`);
+    const waitUrl = `${base}/api/v1/sessions?wait=true&revision=${REVISION}`;
+    const full = await fetch(waitUrl);
     expect(full.status).toBe(429);
     expect(full.headers.get("retry-after")).toBe("2");
     expect(await full.json()).toMatchObject({ error: { code: "catalog_capacity_exceeded" } });
+
+    for (const query of ["", "?wait=false"]) {
+      expect((await fetch(`${base}/api/v1/sessions${query}`)).status, query).toBe(200);
+    }
+    expect((await fetch(waitUrl, { method: "HEAD" })).status).toBe(200);
+    expect(wait).toHaveBeenCalledTimes(1);
+
     let connected!: () => void;
     const connection = new Promise<void>((resolve) => {
       connected = resolve;
@@ -48,7 +76,7 @@ describe("catalog HTTP capacity", () => {
       disconnected = resolve;
     });
     wait.mockImplementationOnce(
-      async (_after, signal) =>
+      async (_revision, signal) =>
         new Promise((_resolve, reject) => {
           signal!.addEventListener(
             "abort",
@@ -62,7 +90,7 @@ describe("catalog HTTP capacity", () => {
         }),
     );
     const controller = new AbortController();
-    const pending = fetch(`${base}/api/v1/sessions`, { signal: controller.signal });
+    const pending = fetch(waitUrl, { signal: controller.signal });
     const aborted = expect(pending).rejects.toMatchObject({ name: "AbortError" });
     await connection;
     controller.abort();

@@ -17,7 +17,7 @@ import { followInspect } from "../../src/server/cli/session-follow.js";
 const page = (total: number, extra = {}) => ({
   session: { id: "id", status: "live", origin: {}, resume: {}, updatedAt: null },
   interaction: { supported: true, state: "connected", activity: "idle" },
-  stateRevision: "a".repeat(43),
+  revision: "a".repeat(43),
   items: [],
   total,
   ...extra,

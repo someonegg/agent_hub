@@ -300,7 +300,7 @@ try {
         session: docsSession,
         interaction: { supported: false },
         total: 1,
-        stateRevision: "demo",
+        revision: "demo",
       };
       return route.fulfill({
         json: path.endsWith("/messages")

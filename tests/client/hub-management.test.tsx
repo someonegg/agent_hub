@@ -121,14 +121,18 @@ it("refreshes the catalog and reads from the current cursor when resume, exit, o
 
       expect(onCatalogChanged).toHaveBeenCalledOnce();
       expect(messages.mock.calls[1]![2]!.aborted).toBe(true);
-      expect(messages.mock.calls[2]![1]).toMatchObject({
+      expect(messages.mock.calls[2]![1]).toEqual({
         after: 1,
-        wait: false,
-        stateRevision: UPDATE_REVISION,
+        limit: 500,
       });
       expect(messages).toHaveBeenCalledTimes(operation === "archive" ? 3 : 4);
       if (operation !== "archive") {
-        expect(messages.mock.calls[3]![1]).toMatchObject({ after: 1, wait: true });
+        expect(messages.mock.calls[3]![1]).toEqual({
+          after: 1,
+          limit: 500,
+          wait: true,
+          revision: UPDATE_REVISION,
+        });
       }
       expect(cache.messages(SESSION_ID)?.items).toBe(page.items);
       expect(cache.messages(SESSION_ID)?.interaction).toBe(interaction);

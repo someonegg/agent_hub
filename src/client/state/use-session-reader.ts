@@ -70,16 +70,12 @@ export function useSessionReader(sessionId: string, cache?: SessionCache) {
       try {
         for (;;) {
           try {
-            const result = await api.messages(
-              sessionId,
-              {
-                after: page?.items.at(-1)?.ordinal ?? 0,
-                limit: 500,
-                wait: operation === "poll" && !recovered && !retrying,
-                stateRevision: page?.stateRevision,
-              },
-              controller.signal,
-            );
+            const baseQuery = { after: page?.items.at(-1)?.ordinal ?? 0, limit: 500 };
+            const query =
+              operation === "poll" && !recovered && !retrying && page !== null
+                ? { ...baseQuery, wait: true as const, revision: page.revision }
+                : baseQuery;
+            const result = await api.messages(sessionId, query, controller.signal);
             if (controller.signal.aborted) return false;
             let nextPage: SessionMessagesResponse | null = null;
             if (result) {

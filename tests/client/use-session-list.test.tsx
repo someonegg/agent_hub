@@ -40,8 +40,8 @@ describe("session catalog", () => {
     const view = renderHook(useSessionList);
     await flush();
     expect(sessions).toHaveBeenCalledTimes(3);
-    expect(sessions.mock.calls[0]?.[0]).toEqual({ after: undefined });
-    expect(sessions.mock.calls[2]?.[0]).toEqual({ after: listBody.revision });
+    expect(sessions.mock.calls[0]?.[0]).toEqual({});
+    expect(sessions.mock.calls[2]?.[0]).toEqual({ wait: true, revision: listBody.revision });
     next.resolve({ ...listBody, revision: "b".repeat(43), sessions: [] });
     await flush();
     expect(view.result.current.list?.sessions).toEqual([]);
@@ -63,7 +63,7 @@ describe("session catalog", () => {
     visibility("visible");
     await flush();
     expect(sessions).toHaveBeenCalledTimes(3);
-    expect(sessions.mock.calls.at(-1)?.[0]).toEqual({ after: listBody.revision });
+    expect(sessions.mock.calls.at(-1)?.[0]).toEqual({ wait: true, revision: listBody.revision });
     view.unmount();
   });
   it("preserves data, retries without a revision, and resumes long polling after recovery", async () => {
@@ -80,9 +80,9 @@ describe("session catalog", () => {
     expect(view.result.current.listRetrying).toBe(true);
     await act(async () => vi.advanceTimersByTimeAsync(INITIAL_RETRY_MS));
     expect(sessions).toHaveBeenCalledTimes(4);
-    expect(sessions.mock.calls[1]?.[0]).toEqual({ after: listBody.revision });
-    expect(sessions.mock.calls[2]?.[0]).toEqual({ after: undefined });
-    expect(sessions.mock.calls[3]?.[0]).toEqual({ after: listBody.revision });
+    expect(sessions.mock.calls[1]?.[0]).toEqual({ wait: true, revision: listBody.revision });
+    expect(sessions.mock.calls[2]?.[0]).toEqual({});
+    expect(sessions.mock.calls[3]?.[0]).toEqual({ wait: true, revision: listBody.revision });
     expect(view.result.current.listError).toBeNull();
     expect(view.result.current.listRetrying).toBe(false);
     view.unmount();
@@ -105,7 +105,7 @@ describe("session catalog", () => {
     expect(sessions).toHaveBeenCalledTimes(3);
     view.unmount();
   });
-  it("retains terminal errors and manually refreshes without an after token", async () => {
+  it("retains terminal errors and manually refreshes without wait parameters", async () => {
     const sessions = vi
       .spyOn(api, "sessions")
       .mockResolvedValueOnce(listBody)
@@ -119,7 +119,7 @@ describe("session catalog", () => {
     expect(sessions).toHaveBeenCalledTimes(2);
     act(() => view.result.current.refresh());
     await flush();
-    expect(sessions.mock.calls.at(-1)?.[0]).toEqual({ after: undefined });
+    expect(sessions.mock.calls.at(-1)?.[0]).toEqual({});
     view.unmount();
   });
   it("keeps newer local updatedAt values through list replacement without requests", async () => {

@@ -369,7 +369,7 @@ async function capture(
     session,
     interaction,
     total: items.length,
-    stateRevision: "demo-revision",
+    revision: "demo-revision",
   });
   const sentMessages = [];
   let rejectNextMessage = false;
@@ -458,10 +458,7 @@ async function capture(
       return route.fulfill({ status: 204 });
     }
     if (route.request().method() !== "GET") return route.abort();
-    if (
-      url.searchParams.get("wait") === "true" ||
-      (path === "/api/v1/sessions" && url.searchParams.has("after"))
-    ) {
+    if (url.searchParams.get("wait") === "true") {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       return route.fulfill({ status: 204 });
     }

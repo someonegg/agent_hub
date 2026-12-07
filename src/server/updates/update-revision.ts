@@ -10,6 +10,7 @@ import type { SessionDetail } from "../../shared/domain.js";
 export type UpdateRevisionFactory = (
   session: UpdateRevisionSession,
   interaction: InteractionResponse,
+  total: number,
 ) => UpdateRevision;
 
 export type UpdateRevisionSession = SessionDetail;
@@ -17,23 +18,22 @@ export type UpdateRevisionSession = SessionDetail;
 export const createUpdateRevision: UpdateRevisionFactory = (
   { updatedAt, ...session },
   interaction,
+  total,
 ) =>
   createHash("sha256")
-    .update(canonicalJson({ session, interaction }))
+    .update(canonicalJson({ session, interaction, total }))
     .digest("base64url") as UpdateRevision;
 
 export function withUpdateRevision<
   T extends {
     readonly session: SessionDetail;
     readonly interaction: InteractionResponse;
+    readonly total: number;
   },
->(
-  value: T,
-  createRevision: UpdateRevisionFactory,
-): T & Pick<SessionMessagesResponse, "stateRevision"> {
+>(value: T, createRevision: UpdateRevisionFactory): T & Pick<SessionMessagesResponse, "revision"> {
   return {
     ...value,
-    stateRevision: createRevision(value.session, value.interaction),
+    revision: createRevision(value.session, value.interaction, value.total),
   };
 }
 

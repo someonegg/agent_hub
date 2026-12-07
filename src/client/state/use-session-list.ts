@@ -42,7 +42,10 @@ export function useSessionList(cache?: SessionCache) {
         let retryMs = INITIAL_RETRY_MS;
         while (!controller.signal.aborted) {
           try {
-            const data = await api.sessions({ after: revision.current }, controller.signal);
+            const data = await api.sessions(
+              revision.current ? { wait: true, revision: revision.current } : {},
+              controller.signal,
+            );
             if (!request.isCurrent()) return;
             if (data) {
               revision.current = data.revision;

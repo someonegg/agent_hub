@@ -111,11 +111,13 @@ locally. Catalog reads resolve titles from the owning agent’s valid
 `thread_name` (falling back to the original title); missing directories yield
 `projectDirectory: null`.
 
-Only `after` (43-character base64url revision) is accepted; invalid/extra queries return `400`.
+Catalog and message reads accept `wait` (`true` or `false`, default `false`).
+Send `revision` (43-character base64url) exactly when `wait=true`.
+Invalid or extra queries return `400`. Plain reads and `HEAD` skip the wait.
 
-| Condition                                   | Result                   |
+| Catalog long poll                           | Result                   |
 | ------------------------------------------- | ------------------------ |
-| No `after`, or different revision           | Immediate `200` snapshot |
+| Revision differs                            | Immediate `200` snapshot |
 | Matching revision changes within 25 seconds | `200` snapshot           |
 | Unchanged after 25 seconds                  | Bodyless `204`           |
 | Over 100 waiters                            | `429`, `Retry-After: 2`  |
@@ -131,10 +133,9 @@ concurrent observations and bound socket concurrency; errors revoke Live and res
 ## Conversation reads
 
 `GET /api/v1/sessions/:id/messages` is the single conversation read endpoint.
-Queries accept `after` or `before` (exclusive, nonnegative safe integers),
-`limit` (1–1000, default 100), `wait` (default false), and `stateRevision`
-(43-character base64url). `before` cannot be combined with `wait=true`.
-`GET /api/v1/sessions/:id` returns `{ session, interaction, stateRevision, total }`
+Queries also accept `after` or `before` (exclusive, nonnegative safe integers)
+and `limit` (1–1000, default 100). `before` cannot be combined with `wait=true`.
+`GET /api/v1/sessions/:id` returns `{ session, interaction, revision, total }`
 and accepts no query parameters. Message reads add `items` in ascending order.
 
 With no cursor, reads return the latest messages. To continue forward from a
@@ -143,19 +144,18 @@ earlier messages, use the first ordinal as `before` until it equals 1.
 The 4 MiB item budget fills forward for `after` and backward for tail and
 `before` reads. A nonempty range always yields at least one item.
 
-With `wait=true`, backlog returns immediately. At the end, a missing revision
-returns a baseline snapshot; a changed public session/interaction state also
-returns immediately. Matching state and no messages wait up to 25 seconds before
-bodyless `204`. Probes run every 1.5 seconds with capacity 100/process and
+With `wait=true`, backlog or a changed `revision` returns immediately. A
+matching `revision` with no new messages waits up to 25 seconds before bodyless
+`204`. Probes run every 1.5 seconds with capacity 100/process and
 10/session; overflow returns `429` and `Retry-After: 2`. Disconnect, timeout, and
 shutdown release capacity. Concurrent same-session probes share immutable source
 and runtime observations; pagination remains request-specific. Each response
 uses one runtime observation for status and interaction; interaction effects
 revalidate observations before acting.
 
-`stateRevision` covers `session` except `updatedAt`, plus all of `interaction`;
-it does not validate history. `after > total` and `before > total + 1` return
-`400 ordinal_out_of_range`.
+`revision` covers `session` except `updatedAt`, plus `interaction` and `total`;
+it does not validate history content. `after > total` and `before > total + 1`
+return `400 ordinal_out_of_range`.
 Terminal Preview has an independent revision protocol.
 
 Resume availability is `session.resume: { allowed, reason }`.

@@ -3,8 +3,8 @@ import type { PermissionMode } from "./permission-mode.js";
 
 export * from "./interaction.js";
 
-declare const stateRevisionBrand: unique symbol;
-export type UpdateRevision = string & { readonly [stateRevisionBrand]: true };
+declare const revisionBrand: unique symbol;
+export type UpdateRevision = string & { readonly [revisionBrand]: true };
 
 export interface ApiError {
   error: {
@@ -14,9 +14,9 @@ export interface ApiError {
   };
 }
 
-export interface SessionListQuery {
-  after?: string;
-}
+export type SessionListQuery =
+  | { wait?: false; revision?: never }
+  | { wait: true; revision: string };
 
 export interface SessionProject {
   directory: string;
@@ -38,17 +38,24 @@ export interface SessionListResponse {
 export interface SessionDetailResponse {
   session: SessionDetail;
   interaction: InteractionResponse;
-  stateRevision: UpdateRevision;
+  revision: UpdateRevision;
   total: number;
 }
 
-export interface SessionMessagesQuery {
+interface SessionMessagesBaseQuery {
   limit?: number;
   after?: number;
-  before?: number;
-  wait?: boolean;
-  stateRevision?: UpdateRevision;
 }
+
+export type SessionMessagesWaitQuery = SessionMessagesBaseQuery & {
+  before?: never;
+  wait: true;
+  revision: UpdateRevision;
+};
+
+export type SessionMessagesQuery =
+  | (SessionMessagesBaseQuery & { before?: number; wait?: false; revision?: never })
+  | SessionMessagesWaitQuery;
 
 export interface SessionMessagesResponse extends SessionDetailResponse {
   items: TimelineItem[];

@@ -149,13 +149,15 @@ it("keeps automatic updates reads isolated and resolves tmux takeover across age
     await hub.sessions.refresh();
     const updates = await hub.updates.wait(personal!.id, {
       after: personalPage.items.at(-1)!.ordinal,
-      stateRevision: "unseen" as UpdateRevision,
+      wait: true,
+      revision: "unseen" as UpdateRevision,
     });
     expect(updates!.items).toHaveLength(1);
     expect(updates!.session.origin.agent).toBe(personal!.agent);
     const other = await hub.updates.wait(work!.id, {
       after: workPage.items.at(-1)!.ordinal,
-      stateRevision: "unseen" as UpdateRevision,
+      wait: true,
+      revision: "unseen" as UpdateRevision,
     });
     expect(other!.total).toBe(workPage.total);
   } finally {

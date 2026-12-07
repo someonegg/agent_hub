@@ -32,9 +32,8 @@ function setup() {
 }
 const flush = () => vi.advanceTimersByTimeAsync(0);
 describe("session catalog long polling", () => {
-  it("returns the first or different revision immediately, without an idle timer", async () => {
+  it("returns a different revision immediately, without an idle timer", async () => {
     const { service } = setup();
-    expect(await service.wait()).toEqual(initial);
     expect(await service.wait("different")).toEqual(initial);
     expect(vi.getTimerCount()).toBe(0);
     service.close();
@@ -75,7 +74,7 @@ describe("session catalog long polling", () => {
     };
     const sessions = { refresh: vi.fn(async () => {}), list: async () => snapshot };
     const service = new SessionCatalogService(sessions);
-    const first = (await service.wait())!;
+    const first = await sessions.list();
     const completed = vi.fn();
     const pending = service.wait(first.revision).then(completed);
     await flush();
@@ -92,7 +91,7 @@ describe("session catalog long polling", () => {
     await pending;
     expect(completed).toHaveBeenCalledWith(null);
     expect(vi.getTimerCount()).toBe(0);
-    expect((await service.wait())?.sessions[0]?.updatedAt).toBe("2030-01-01T00:00:00Z");
+    expect((await service.wait("different"))?.sessions[0]?.updatedAt).toBe("2030-01-01T00:00:00Z");
     service.close();
   });
   it("enforces capacity, frees disconnected slots, and releases every waiter on close", async () => {
@@ -113,7 +112,7 @@ describe("session catalog long polling", () => {
     expect(await replacement).toBeNull();
     expect(await Promise.all(waits)).toEqual(Array(MAX_CATALOG_WAITERS - 1).fill(null));
     expect(vi.getTimerCount()).toBe(0);
-    await expect(service.wait()).rejects.toMatchObject({ name: "AbortError" });
+    await expect(service.wait(initial.revision)).rejects.toMatchObject({ name: "AbortError" });
   });
   it("fails waiting requests cleanly when a shared probe fails", async () => {
     const { service, sessions } = setup();
@@ -142,18 +141,22 @@ it("counts unresolved initial reads and releases slots on cancellation and close
   };
   const service = new SessionCatalogService(sessions);
   const abort = new AbortController();
-  const first = service.wait(undefined, abort.signal);
+  const first = service.wait(initial.revision, abort.signal);
   const canceled = expect(first).rejects.toMatchObject({ name: "AbortError" });
-  const others = Array.from({ length: MAX_CATALOG_WAITERS - 1 }, () => service.wait());
-  await expect(service.wait()).rejects.toBeInstanceOf(CatalogCapacityError);
+  const others = Array.from({ length: MAX_CATALOG_WAITERS - 1 }, () =>
+    service.wait(initial.revision),
+  );
+  await expect(service.wait(initial.revision)).rejects.toBeInstanceOf(CatalogCapacityError);
+  const reads = [service.read(), service.read()];
   expect(sessions.list).toHaveBeenCalledTimes(1);
   abort.abort();
   await canceled;
-  const replacement = service.wait();
+  const replacement = service.wait(initial.revision);
   service.close();
   expect(await replacement).toBeNull();
   expect(await Promise.all(others)).toEqual(Array(MAX_CATALOG_WAITERS - 1).fill(null));
   resolve(initial);
+  expect(await Promise.all(reads)).toEqual([initial, initial]);
   await vi.advanceTimersByTimeAsync(0);
   expect(vi.getTimerCount()).toBe(0);
 });

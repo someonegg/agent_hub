@@ -46,7 +46,7 @@ describe("SessionReadService", () => {
       baseline.items,
     );
     const page = (await restarted.messages(session.id, { after: baseline.total }))!;
-    expect(page.stateRevision).toBe(baseline.stateRevision);
+    expect(page.revision).toBe(baseline.revision);
     expect(page.items).toEqual([]);
     const updates = closeAfterEach(
       new SessionUpdatesService(restarted, { waitTimeoutMs: 30, probeIntervalMs: 5 }),
@@ -54,7 +54,7 @@ describe("SessionReadService", () => {
     await expect(
       updates.wait(session.id, {
         after: baseline.total,
-        stateRevision: baseline.stateRevision,
+        revision: baseline.revision,
         wait: true,
       }),
     ).resolves.toBeNull();
@@ -338,17 +338,40 @@ describe("catalog structure and updatedAt isolation", () => {
     );
     const page = (await repository.messages(baseline.session.id, { after: 0 }))!;
     expect(page.session.updatedAt).toBe("2030-01-01T00:00:00Z");
-    expect(page.stateRevision).toBe(baseline.stateRevision);
+    expect(page.revision).toBe(baseline.revision);
     const updates = closeAfterEach(
       new SessionUpdatesService(repository, { waitTimeoutMs: 30, probeIntervalMs: 5 }),
     );
     await expect(
       updates.wait(baseline.session.id, {
         after: baseline.total,
-        stateRevision: baseline.stateRevision,
+        revision: baseline.revision,
         wait: true,
       }),
     ).resolves.toBeNull();
+    entries = entries.map((entry) => ({
+      ...entry,
+      normalized: {
+        ...entry.normalized,
+        timeline: [
+          ...entry.normalized.timeline,
+          {
+            kind: "message" as const,
+            id: "extra",
+            ordinal: entry.normalized.timeline.length + 1,
+            timestamp: null,
+            role: "assistant" as const,
+            phase: null,
+            itemType: null,
+            markdown: "more",
+          },
+        ],
+      },
+    }));
+    generation++;
+    await repository.refresh();
+    const withMoreMessages = (await repository.getSession(baseline.session.id))!;
+    expect(withMoreMessages.revision).not.toBe(baseline.revision);
     entries = entries.map((entry) => ({
       ...entry,
       normalized: { ...entry.normalized, session: { ...entry.normalized.session, archived: true } },
@@ -356,8 +379,8 @@ describe("catalog structure and updatedAt isolation", () => {
     generation++;
     await repository.refresh();
     expect((await repository.list()).revision).not.toBe(first.revision);
-    expect((await repository.getSession(baseline.session.id))!.stateRevision).not.toBe(
-      baseline.stateRevision,
+    expect((await repository.getSession(baseline.session.id))!.revision).not.toBe(
+      withMoreMessages.revision,
     );
   });
 });
@@ -418,13 +441,14 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
     expect(page.session.status).toBe("live");
     const baseline = (await updates.wait(initial.id, {
       after: page.total,
-      stateRevision: "different" as never,
+      wait: true,
+      revision: "different" as never,
     }))!;
     const changedCatalog = catalog.wait(live.revision);
     const changedDetail = updates.wait(initial.id, {
       after: page.total,
       wait: true,
-      stateRevision: baseline.stateRevision,
+      revision: baseline.revision,
     });
     resolveTarget.mockResolvedValue(null);
     const normal = (await changedDetail)!;
@@ -438,7 +462,7 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
     const failed = (await updates.wait(initial.id, {
       after: page.total,
       wait: true,
-      stateRevision: normal.stateRevision,
+      revision: normal.revision,
     }))!;
     expect(failed.interaction).toMatchObject({ state: "unknown" });
     expect(failed.session).toMatchObject({ status: "normal", resume: { allowed: false } });

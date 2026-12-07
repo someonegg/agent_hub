@@ -60,7 +60,7 @@ export function recoverMessageQuery(error: unknown, query: URLSearchParams): boo
   if (!(error instanceof CommandError) || error.code !== "ordinal_out_of_range") return false;
   if (query.has("after")) query.set("after", "0");
   query.delete("before");
-  query.delete("stateRevision");
+  query.delete("revision");
   query.delete("wait");
   return true;
 }

@@ -539,7 +539,7 @@ it("uses child IDs directly without catalog requests", async () => {
           attachCommand: "private",
         },
         items: [],
-        stateRevision: "state",
+        revision: "state",
         total: 0,
       });
     else if (req.url === "/api/v1/sessions") {
@@ -710,7 +710,7 @@ it("prints a follow error as a separate NDJSON line without retry", async () => 
         session: { id: "id", origin: {}, resume: {} },
         interaction: { supported: false },
         items: [],
-        stateRevision: "state",
+        revision: "state",
         total: 0,
       });
     else reply(res, { error: { message: "Backend unavailable" } }, 503);
@@ -764,7 +764,7 @@ it("follows input hints, answers and idle changes in JSON and text modes", async
         activity: page === 1 ? "working" : "idle",
       },
       items: event ? [{ ...record, ...event }] : [],
-      stateRevision: "state",
+      revision: "state",
       total: 2,
     });
   });
@@ -784,8 +784,8 @@ it("follows input hints, answers and idle changes in JSON and text modes", async
     expect(result.code).toBe(0);
     expect(paths).toEqual([
       "/api/v1/sessions/id/messages?limit=10",
-      "/api/v1/sessions/id/messages?limit=10&stateRevision=state&after=1",
-      "/api/v1/sessions/id/messages?limit=10&stateRevision=state&after=2&wait=true",
+      "/api/v1/sessions/id/messages?limit=10&after=1",
+      "/api/v1/sessions/id/messages?limit=10&after=2&wait=true&revision=state",
     ]);
     expect(result.stdout).toContain("session terminal id");
     expect(result.stdout).toContain("Selected");
@@ -853,7 +853,7 @@ it("recovers an out-of-range --after or --before cursor once", async () => {
         interaction: { supported: false },
         items: [],
         total: 0,
-        stateRevision: "state",
+        revision: "state",
       });
   });
   for (const [cursor, recoveryQuery] of [

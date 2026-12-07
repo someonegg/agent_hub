@@ -172,7 +172,8 @@ it("does not wake automatic updates when session or source diagnostics change", 
     const page = await reader.messages(id, {});
     const initial = await updates.wait(id, {
       after: page!.total,
-      stateRevision: "a".repeat(43) as never,
+      wait: true,
+      revision: "a".repeat(43) as never,
     });
     snapshot = { signature: "2", sessions: [entry([warning])], diagnostics: [warning] };
     await reader.refresh();
@@ -180,7 +181,7 @@ it("does not wake automatic updates when session or source diagnostics change", 
       await updates.wait(id, {
         after: page!.total,
         wait: true,
-        stateRevision: initial!.stateRevision,
+        revision: initial!.revision,
       }),
     ).toBeNull();
   } finally {

@@ -42,7 +42,6 @@ export async function followInspect(options: {
         signal.removeEventListener("abort", stop);
       }
       if (!observed) break;
-      query.set("stateRevision", observed.stateRevision);
       const result = mapInspect(observed);
       const { updatedAt, ...sessionState } = result.session;
       const state = JSON.stringify([sessionState, result.interaction]);
@@ -59,9 +58,11 @@ export async function followInspect(options: {
       query.set("after", String(lastOrdinal));
       if (lastOrdinal >= observed.total) {
         query.set("wait", "true");
+        query.set("revision", observed.revision);
         break;
       }
       query.delete("wait");
+      query.delete("revision");
     }
   }
 }

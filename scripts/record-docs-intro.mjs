@@ -125,7 +125,7 @@ async function record(
     session: session(),
     interaction: resumable ? { ...interaction, state: "disconnected" } : interaction,
     total: items().length,
-    stateRevision: String(stage),
+    revision: String(stage),
   });
   const newSessionMessages = `/sessions/${newSessionId}/messages`;
   await context.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
@@ -144,7 +144,7 @@ async function record(
           sessions: [linuxSession],
         });
       if (path === `/sessions/${linuxSession.id}/messages`) {
-        if (url.searchParams.get("stateRevision") === "1") {
+        if (url.searchParams.get("wait") === "true" && url.searchParams.get("revision") === "1") {
           await new Promise((resolve) => setTimeout(resolve, 200));
           return route.fulfill({ status: 204 });
         }
@@ -157,7 +157,7 @@ async function record(
             attachCommand: null,
           },
           total: 1,
-          stateRevision: "1",
+          revision: "1",
           items: [
             {
               id: "relay-reply",
@@ -208,10 +208,11 @@ async function record(
       });
     }
     if (path === newSessionMessages && method === "GET") {
-      if (url.searchParams.get("wait") === "true")
+      if (url.searchParams.get("wait") === "true") {
         await new Promise((resolve) => setTimeout(resolve, 200));
-      if (url.searchParams.get("stateRevision") === String(stage))
-        return route.fulfill({ status: 204 });
+        if (url.searchParams.get("revision") === String(stage))
+          return route.fulfill({ status: 204 });
+      }
       return json({
         ...snapshot(),
         items: items().filter((item) => item.ordinal > Number(url.searchParams.get("after") ?? 0)),

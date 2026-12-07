@@ -131,9 +131,9 @@ export const api = {
     }),
   operation: (id: string, signal?: AbortSignal) =>
     request<HubOperation>(`/api/v1/operations/${encodeURIComponent(id)}`, signal),
-  sessions: (query: SessionListQuery, signal?: AbortSignal) =>
+  sessions: (query: SessionListQuery = {}, signal?: AbortSignal) =>
     request<SessionListResponse | null>(
-      `/api/v1/sessions${queryString({ after: query.after })}`,
+      `/api/v1/sessions${queryString(query.wait ? { wait: true, revision: query.revision } : {})}`,
       signal,
     ).then((value) => value ?? null),
   messages: (id: string, query: SessionMessagesQuery, signal?: AbortSignal) =>
