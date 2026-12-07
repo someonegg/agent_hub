@@ -69,19 +69,19 @@ for the input workflow.
 
 ## Continuous inspection
 
-`inspect` reads the latest page by default. Use `--after` to read newer messages
-or `--before` to read earlier ones. `--before` is exclusive with `--after` and
-`--follow`. Follow drains forward pages, then long-polls.
+`inspect` reads the latest 10 items by default (`--limit` 1–1000). Use `--after`
+to read newer messages or `--before` to read earlier ones. `--before` is exclusive
+with `--after` and `--follow`. Follow drains forward pages, then long-polls.
 `--count` requires follow and counts rounds, including empty/`204` rounds; the last
 round drains all pages. Otherwise it runs until canceled, including idle or
 disconnected periods. `--timeout` is per request (default 30 seconds), with no
 overall deadline; stopping observation does not stop the session.
 
 The first result prints unconditionally; later results require new visible items
-or changed session/interaction state excluding `updatedAt`. Position-only advances
-are silent. JSON is NDJSON using the inspect shape with each page's incremental
-items. Nonadvancing pagination, API/network errors, or request timeouts exit `1`
-without retry; Ctrl+C cancels reads/timers and exits normally.
+or changed session/interaction state excluding `updatedAt`. JSON is NDJSON using
+the inspect shape with each page's incremental items. Nonadvancing pagination,
+API/network errors, or request timeouts exit `1` without retry; Ctrl+C cancels
+reads/timers and exits normally.
 
 ## Input policy
 

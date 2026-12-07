@@ -291,14 +291,13 @@ try {
     // Read a hosted-page Markdown link through the actual session reader.
     await context.route("**/api/v1/sessions**", async (route) => {
       const { pathname: path, searchParams } = new URL(route.request().url());
-      const session = { ...docsSession, messageCount: 1 };
       if (path === "/api/v1/sessions")
         return route.fulfill({
           json: { revision: "demo", agents: [], projects: [], sessions: [] },
         });
       if (searchParams.get("wait") === "true") return route.fulfill({ status: 204 });
       const snapshot = {
-        session,
+        session: docsSession,
         interaction: { supported: false },
         total: 1,
         stateRevision: "demo",

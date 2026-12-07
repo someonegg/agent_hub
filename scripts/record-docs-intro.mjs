@@ -83,7 +83,6 @@ async function record(
     title: linuxTitle,
     workingDirectory: linuxProject,
     projectDirectory: linuxProject,
-    messageCount: 1,
   };
   let sentMessages = 0;
   let created = false;
@@ -94,7 +93,6 @@ async function record(
     id: newSessionId,
     sourceId: "00000000-0000-4000-8000-000000000003",
     title: label("Improve the project dashboard"),
-    messageCount: stage,
     ...(resumable ? { status: "normal", resume: { allowed: true, reason: null } } : {}),
   });
   const interaction = connectedInteraction;

@@ -61,17 +61,17 @@ it("continues after final replies without printing timestamp-only changes", asyn
   expect(log).toHaveBeenCalledTimes(1);
 });
 
-it.each([{ items: [] }, { items: [{ ordinal: 5 }] }])(
-  "rejects pagination without progress ($items)",
-  async ({ items }) => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    request.mockResolvedValue(page(10, { items }));
+it("rejects pagination without progress", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  for (const items of [[], [{ ordinal: 5 }]]) {
+    request.mockReset().mockResolvedValue(page(10, { items }));
     await expect(
       followInspect(options({ query: new URLSearchParams({ after: "5" }) })),
+      JSON.stringify(items),
     ).rejects.toMatchObject({ code: "pagination_stalled", exitCode: 1 });
-    expect(request).toHaveBeenCalledTimes(1);
-  },
-);
+    expect(request, JSON.stringify(items)).toHaveBeenCalledTimes(1);
+  }
+});
 
 it("times out an individual read without retrying", async () => {
   vi.useFakeTimers();
