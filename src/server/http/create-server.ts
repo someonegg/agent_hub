@@ -26,6 +26,7 @@ import { FileStore } from "../hosting/file-store.js";
 import { hostingRoutes } from "../hosting/routes.js";
 import { UploadStore } from "../uploads/store.js";
 import { sendCompressedBuffer, sendCompressedFile } from "./compression.js";
+import { setFileETagAndCheckMatch } from "./file-etag.js";
 import { mimeTypeForPath } from "./mime-types.js";
 import {
   decodePath,
@@ -83,17 +84,13 @@ async function serveFile(
     if (!info.isFile()) return false;
     response.statusCode = status;
     applyResponsePolicy(response, policy);
-    if (status === 200 && policy.kind === "static-asset" && policy.cache === "publicImage") {
-      // Use a weak validator shared by the compressed and uncompressed representations.
-      const tag = `"${info.size}-${info.mtimeMs}-${info.ctimeMs}"`;
-      response.setHeader("ETag", `W/${tag}`);
-      const condition = response.req.headers["if-none-match"];
-      if (
-        condition?.trim() === "*" ||
-        condition?.split(",").some((value) => value.trim().replace(/^W\//, "") === tag)
-      ) {
-        response.statusCode = 304;
-      }
+    if (
+      status === 200 &&
+      policy.kind === "static-asset" &&
+      policy.cache === "publicImage" &&
+      setFileETagAndCheckMatch(response, info)
+    ) {
+      response.statusCode = 304;
     }
     sendCompressedFile(
       response,
