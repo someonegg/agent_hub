@@ -686,9 +686,23 @@ it("generates small thumbnails after upload and serves cached WebP without chang
   expect(contentHead.status).toBe(200);
   expect(await contentHead.text()).toBe("");
   expect(await readFile(thumbnailPath)).toEqual(bytes);
+  const previews = [
+    { href: url + "/thumbnail", etag: thumbnail.headers.get("etag")! },
+    { href: url + "?inline=1", etag: content.headers.get("etag")! },
+  ];
+  expect(previews[0].etag).not.toBe(previews[1].etag);
+  for (const { href, etag } of previews) {
+    expect(etag).toMatch(/^W\//);
+    const conditional = await fetch(href, { headers: { "If-None-Match": etag } });
+    expect(conditional.status).toBe(304);
+    expect(conditional.headers.get("etag")).toBe(etag);
+    expect(conditional.headers.get("cache-control")).toBe("private, max-age=86400");
+    expect(await conditional.text()).toBe("");
+  }
   await store.delete(attachment.sessionId, attachment.id);
   expect(await readdir(join(attachment.path, ".."))).toEqual([]);
-  expect((await fetch(url + "/thumbnail")).status).toBe(404);
+  for (const { href, etag } of previews)
+    expect((await fetch(href, { headers: { "If-None-Match": etag } })).status).toBe(404);
 });
 
 it("backfills legacy thumbnails once for concurrent requests and reuses them after restart", async () => {
@@ -711,15 +725,16 @@ it("backfills legacy thumbnails once for concurrent requests and reuses them aft
   const results = await Promise.all(
     Array.from({ length: 8 }, () => store.thumbnail(attachment.sessionId, attachment.id)),
   );
-  expect(results.every((result) => result?.equals(results[0]!))).toBe(true);
-  expect(await sharp(results[0]!).metadata()).toMatchObject({ width: 40, height: 20 });
+  const thumbnailPath = join(attachment.path, "..", attachment.id + ".thumb.webp");
+  expect(results).toEqual(Array(8).fill(thumbnailPath));
+  expect(await sharp(thumbnailPath).metadata()).toMatchObject({ width: 40, height: 20 });
   expect(
     write.mock.calls.filter(([path]) => String(path).endsWith(".thumb.webp.pending")),
   ).toHaveLength(1);
   write.mockClear();
   const restarted = new UploadStore(directory);
   await restarted.initialize();
-  expect(await restarted.thumbnail(attachment.sessionId, attachment.id)).toEqual(results[0]);
+  expect(await restarted.thumbnail(attachment.sessionId, attachment.id)).toBe(thumbnailPath);
   expect(write).not.toHaveBeenCalled();
 });
 

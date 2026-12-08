@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { type FileHandle, mkdir, open, realpath } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import type { SessionReader } from "../application/session-reader.js";
 import { resolveHomeDirectory } from "../config.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
+import { setFileETagAndCheckMatch } from "./file-etag.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
 import { isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
@@ -50,7 +52,7 @@ function decodeSessionId(encoded: string): string | null {
 
 async function openAttachmentFile(
   filePath: string,
-): Promise<{ handle: FileHandle; size: number } | null> {
+): Promise<{ handle: FileHandle; info: Stats } | null> {
   let handle: FileHandle;
   try {
     handle = await open(filePath, "r");
@@ -64,7 +66,7 @@ async function openAttachmentFile(
       await handle.close();
       return null;
     }
-    return { handle, size: info.size };
+    return { handle, info };
   } catch (error) {
     await handle.close().catch(() => {});
     throw error;
@@ -148,34 +150,43 @@ export function createUploadContentRoutes(
     if (!id) return fail(400, "invalid_session", "Invalid sessionId");
     if (!validAttachmentId(attachmentId))
       return fail(400, "invalid_attachment", "Invalid attachment ID");
-    if (thumbnailPath) {
-      const data = await store.thumbnail(id, attachmentId);
-      if (!data) return fail(404, "not_found", "Thumbnail unavailable");
-      response.setHeader("Content-Type", "image/webp");
-      applyResponsePolicy(response, { kind: "binary", preview: true });
-      response.setHeader("Content-Length", data.byteLength);
-      response.end(head ? undefined : data);
+    const attachment = thumbnailPath ? null : await store.get(id, attachmentId);
+    const path = thumbnailPath ? await store.thumbnail(id, attachmentId) : attachment?.path;
+    const opened = path ? await openAttachmentFile(path) : null;
+    if (!opened)
+      return fail(
+        404,
+        "not_found",
+        thumbnailPath ? "Thumbnail unavailable" : "Attachment not found",
+      );
+
+    const inline =
+      attachment !== null &&
+      url.searchParams.get("inline") === "1" &&
+      isPreviewableUploadType(attachment.type);
+    const previewType = thumbnailPath ? "image/webp" : inline ? attachment.type : null;
+    applyResponsePolicy(response, { kind: "binary", preview: previewType !== null });
+    const { handle, info } = opened;
+    const variant = thumbnailPath ? "thumbnail" : "inline";
+    if (previewType && setFileETagAndCheckMatch(response, info, `${attachmentId}-${variant}-`)) {
+      response.statusCode = 304;
+      await handle.close();
+      response.end();
       return true;
     }
-    const attachment = await store.get(id, attachmentId);
-    const opened = attachment ? await openAttachmentFile(attachment.path) : null;
-    if (!attachment || !opened) return fail(404, "not_found", "Attachment not found");
-    const preview =
-      url.searchParams.get("inline") === "1" && isPreviewableUploadType(attachment.type);
-    applyResponsePolicy(response, { kind: "binary", preview });
-    response.setHeader("Content-Type", preview ? attachment.type : "application/octet-stream");
-    response.setHeader(
-      "Content-Disposition",
-      contentDisposition(preview ? "inline" : "attachment", attachment.filename),
-    );
-    response.setHeader("Content-Length", opened.size);
-    if (head) {
-      await opened.handle.close();
-      response.end();
-    } else if (response.destroyed) {
-      await opened.handle.close();
+
+    response.setHeader("Content-Type", previewType ?? "application/octet-stream");
+    if (attachment)
+      response.setHeader(
+        "Content-Disposition",
+        contentDisposition(inline ? "inline" : "attachment", attachment.filename),
+      );
+    response.setHeader("Content-Length", info.size);
+    if (head || response.destroyed) {
+      await handle.close();
+      if (head) response.end();
     } else {
-      pipeline(opened.handle.createReadStream(), response, (error) => {
+      pipeline(handle.createReadStream(), response, (error) => {
         if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
           reportRequestError(request, response, error, options);
       });

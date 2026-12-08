@@ -29,22 +29,18 @@ export interface UploadCleanup {
 
 export class UploadStore implements UploadCleanup {
   constructor(readonly directory: string) {}
-  private readonly thumbnails = new Map<string, Promise<Buffer | null>>();
+  private readonly thumbnails = new Map<string, Promise<string | null>>();
   private thumbnailQueue: Promise<unknown> = Promise.resolve();
 
-  async thumbnail(id: string, attachmentId: string): Promise<Buffer | null> {
+  async thumbnail(id: string, attachmentId: string): Promise<string | null> {
     const attachment = await this.get(id, attachmentId);
     if (!attachment || !supportsUploadThumbnail(attachment.type)) return null;
-    const path = join(this.folder(id), attachmentId + ".thumb.webp");
+    const folder = this.folder(id);
+    const path = join(folder, attachmentId + ".thumb.webp");
     const existing = this.thumbnails.get(path);
     if (existing) return existing;
     const task = (async () => {
-      await this.safeFile(path, this.folder(id));
-      try {
-        return await readFile(path);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      }
+      if (await this.safeFile(path, folder)) return path;
       const generation = this.thumbnailQueue.then(async () => {
         // Revalidate after waiting in the queue: deletion must not resurrect files.
         const current = await this.get(id, attachmentId);
@@ -66,7 +62,7 @@ export class UploadStore implements UploadCleanup {
         } finally {
           await rm(temporary, { force: true });
         }
-        return data;
+        return path;
       });
       this.thumbnailQueue = generation.catch(() => undefined);
       return generation;
@@ -258,8 +254,10 @@ export class UploadStore implements UploadCleanup {
         dirname(await realpath(path)) !== (await realpath(folder))
       )
         throw new Error("Unsafe upload file");
+      return true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return false;
     }
   }
   private async metadata(

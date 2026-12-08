@@ -16,7 +16,9 @@ failure `500`. Mutations reject cross-origin requests. Content/deletion are
 session-scoped; non-preview types (including HTML/SVG) download even with
 `?inline=1`. Originals and thumbnails use `nosniff` and sandbox CSP. Inline
 image previews and thumbnails use `private, max-age=86400`; downloads use
-`private, no-store`.
+`private, no-store`. Each preview variant has its own weak `ETag`. If the
+preview still exists and `If-None-Match` matches, the server returns `304`
+without a response body.
 
 Thumbnails for PNG, JPEG, GIF, WebP, and AVIF are static, auto-oriented WebP
 images up to 360 × 280 without enlargement, with a 40-million-pixel input limit.
