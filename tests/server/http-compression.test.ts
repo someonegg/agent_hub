@@ -151,6 +151,11 @@ describe("HTTP response compression", () => {
         interactionEnabled: false,
       },
       (req, res) => {
+        if (req.url === "/api/v1/not-modified") {
+          res.setHeader("ETag", 'W/"json"');
+          sendJson(res, 304, largeJsonPayload);
+          return true;
+        }
         if (req.url === "/api/v1/large") {
           sendJson(res, 200, largeJsonPayload, req.method === "HEAD");
           return true;
@@ -165,6 +170,14 @@ describe("HTTP response compression", () => {
     servers.push(server);
     await listenServer(server, 0, LOOPBACK_HOST);
     const base = `http://${LOOPBACK_HOST}:${(server.address() as AddressInfo).port}`;
+
+    const unchanged = await rawRequest(base, "/api/v1/not-modified", { acceptEncoding: "gzip" });
+    expect(unchanged.status).toBe(304);
+    expect(unchanged.headers.etag).toBe('W/"json"');
+    expect(unchanged.headers.vary).toBe("Accept-Encoding");
+    for (const header of ["content-type", "content-encoding", "content-length"])
+      expect(unchanged.headers[header]).toBeUndefined();
+    expect(unchanged.body.byteLength).toBe(0);
 
     // No Accept-Encoding (CLI behavior): always plain, with Vary on eligible responses.
     const plainJson = await rawRequest(base, "/api/v1/large");

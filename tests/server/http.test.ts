@@ -384,13 +384,13 @@ describe("secure HTTP foundation", () => {
 
   it("applies explicit cache policies to SPA pages, hashed assets, unhashed static files, redirects, and 404s", async () => {
     const clientDirectory = await createTempDirectory("codex-reader-cache-");
-    const cacheableImages = [
-      "favicon.svg",
-      "favicon.ico",
-      "apple-touch-icon.png",
-      "icons/icon-192.png",
-      "startup/750x1334.png",
-    ];
+    const cacheableImages = {
+      "favicon.svg": `<svg><!--${" ".repeat(1024)}--></svg>`,
+      "favicon.ico": "favicon.ico",
+      "apple-touch-icon.png": "apple-touch-icon.png",
+      "icons/icon-192.png": "icons/icon-192.png",
+      "startup/750x1334.png": "startup/750x1334.png",
+    };
     await Promise.all(
       ["assets", "icons", "startup"].map((dir) => mkdir(join(clientDirectory, dir))),
     );
@@ -398,7 +398,9 @@ describe("secure HTTP foundation", () => {
       writeFile(join(clientDirectory, "index.html"), "<h1>hub</h1>"),
       writeFile(join(clientDirectory, "manifest.webmanifest"), "{}"),
       writeFile(join(clientDirectory, "assets", "app-abc123.js"), "console.log(1);"),
-      ...cacheableImages.map((path) => writeFile(join(clientDirectory, path), path)),
+      ...Object.entries(cacheableImages).map(([path, body]) =>
+        writeFile(join(clientDirectory, path), body),
+      ),
     ]);
     const server = createServer({
       host: LOOPBACK_HOST,
@@ -428,21 +430,29 @@ describe("secure HTTP foundation", () => {
     expect(asset.headers.get("content-security-policy")).toBeNull();
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
 
-    for (const path of cacheableImages) {
+    for (const [path, body] of Object.entries(cacheableImages)) {
       const url = `${base}/${path}`;
+      const compressible = path === "favicon.svg";
       const image = await fetch(url);
       expect(image.status).toBe(200);
       expect(image.headers.get("content-security-policy")).toBeNull();
       expect(image.headers.get("cache-control")).toBe("public, max-age=86400");
       const tag = image.headers.get("etag") ?? "";
       expect(tag).toMatch(/^W\//);
-      expect(await image.text()).toBe(path);
+      expect(await image.text()).toBe(body);
 
-      const unchanged = await fetch(url, { headers: { "If-None-Match": tag } });
-      expect(unchanged.status).toBe(304);
-      expect(unchanged.headers.get("etag")).toBe(tag);
-      expect(unchanged.headers.get("cache-control")).toBe("public, max-age=86400");
-      expect(await unchanged.text()).toBe("");
+      for (const encoding of compressible ? ["identity", "gzip"] : ["identity"]) {
+        const unchanged = await fetch(url, {
+          headers: { "If-None-Match": tag, "Accept-Encoding": encoding },
+        });
+        expect(unchanged.status).toBe(304);
+        expect(unchanged.headers.get("etag")).toBe(tag);
+        expect(unchanged.headers.get("cache-control")).toBe("public, max-age=86400");
+        expect(unchanged.headers.get("vary")).toBe(compressible ? "Accept-Encoding" : null);
+        for (const header of ["content-type", "content-encoding", "content-length"])
+          expect(unchanged.headers.get(header)).toBeNull();
+        expect(await unchanged.text()).toBe("");
+      }
     }
 
     const original = await fetch(`${base}/favicon.svg`, { method: "HEAD" });

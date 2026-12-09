@@ -97,7 +97,7 @@ async function serveFile(
       filePath,
       info.size,
       mimeTypeForPath(filePath),
-      headOnly || response.statusCode === 304,
+      headOnly,
       onStreamError,
     );
     return true;

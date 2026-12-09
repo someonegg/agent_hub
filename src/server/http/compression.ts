@@ -91,6 +91,17 @@ function isResponseClosed(response: ServerResponse): boolean {
   return response.destroyed || response.writableEnded || response.headersSent;
 }
 
+function canCompress(contentType: string, size: number): boolean {
+  return size >= MIN_COMPRESS_BYTES && isCompressibleContentType(contentType);
+}
+
+function endNotModified(response: ServerResponse, contentType: string, size: number): boolean {
+  if (response.statusCode !== 304) return false;
+  if (canCompress(contentType, size)) appendVaryAcceptEncoding(response);
+  response.end();
+  return true;
+}
+
 function prepareCompression(
   response: ServerResponse,
   contentType: string,
@@ -98,7 +109,7 @@ function prepareCompression(
 ): SupportedEncoding | null {
   response.removeHeader("Content-Encoding");
   response.setHeader("Content-Type", contentType);
-  if (size < MIN_COMPRESS_BYTES || !isCompressibleContentType(contentType)) return null;
+  if (!canCompress(contentType, size)) return null;
   appendVaryAcceptEncoding(response);
   return negotiateEncoding(response.req?.headers["accept-encoding"]);
 }
@@ -112,6 +123,8 @@ export function sendCompressedBuffer(
   if (isResponseClosed(response)) return;
 
   const raw = Buffer.isBuffer(body) ? body : Buffer.from(body, "utf8");
+  if (endNotModified(response, contentType, raw.byteLength)) return;
+
   const encoding = prepareCompression(response, contentType, raw.byteLength);
   if (!encoding) {
     response.setHeader("Content-Length", raw.byteLength);
@@ -151,6 +164,8 @@ export function sendCompressedFile(
   onStreamError: (error: unknown) => void = () => {},
 ): void {
   if (isResponseClosed(response)) return;
+
+  if (endNotModified(response, contentType, size)) return;
 
   const encoding = prepareCompression(response, contentType, size);
 
