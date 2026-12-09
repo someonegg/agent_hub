@@ -36,6 +36,8 @@ export class CodexSessionManager implements SessionManager {
     resumeNativeId,
     projectDirectory,
     taskName,
+    model,
+    effort,
   }: SessionLaunchOptions) {
     if (resumeNativeId !== undefined && !this.isValidNativeId(resumeNativeId))
       throw new Error("Invalid resume identity");
@@ -53,6 +55,8 @@ export class CodexSessionManager implements SessionManager {
         : permissionMode === "yolo"
           ? ["--yolo"]
           : []),
+      ...(model === undefined ? [] : [`--model=${model}`]),
+      ...(effort === undefined ? [] : ["-c", `model_reasoning_effort="${effort}"`]),
       codexBindingCommand(operationId, projectDirectory, taskName ?? null),
     ];
     return readLaunchEnvironment(this.configDirectory).then((environment) =>

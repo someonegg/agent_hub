@@ -12,6 +12,7 @@ import {
   type TmuxTarget,
 } from "../../shared/api-contract.js";
 import { isPermissionMode } from "../../shared/permission-mode.js";
+import { parseLaunchOverrides, SESSION_EFFORTS } from "../../shared/session-launch-overrides.js";
 import { MAX_SESSION_MESSAGES_LIMIT } from "../../shared/session-messages.js";
 import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
 import { resolvePathOption } from "../config.js";
@@ -29,10 +30,13 @@ import {
 } from "./session-output.js";
 import { waitForLaunch, waitForOperation } from "./session-wait.js";
 
+const launchFlags = ["yolo", "permission-mode", "model", "effort"];
+const launchHelp = `[--permission-mode <default|auto|yolo> | --yolo] [--model <name>] [--effort <${SESSION_EFFORTS.join("|")}>]`;
+
 const sessionHelp = `Usage: ahub-cli session <command> [options]
   list [--project <directory>] [--task <name>] [--all]
-  create --project <directory> [--task <name>] [--cwd <directory>] [--agent <nickname>] [--worktree] [--permission-mode <default|auto|yolo> | --yolo]
-  resume <id> [--permission-mode <default|auto|yolo> | --yolo]
+  create --project <directory> [--task <name>] [--cwd <directory>] [--agent <nickname>] [--worktree] ${launchHelp}
+  resume <id> ${launchHelp}
   send <id> (--message <text> | --stdin) [--force]
   inspect <id> [--limit 1-${MAX_SESSION_MESSAGES_LIMIT}] [--after <number> | --before <number>] [--follow [--count <N>]]
   terminal <id>
@@ -68,6 +72,8 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
         worktree: { type: "boolean" },
         yolo: { type: "boolean" },
         "permission-mode": { type: "string" },
+        model: { type: "string" },
+        effort: { type: "string" },
         message: { type: "string" },
         stdin: { type: "boolean" },
         force: { type: "boolean" },
@@ -86,8 +92,8 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
   const [command, id, ...keys] = positionals;
   const allowed: Record<string, string[]> = {
     list: ["project", "task", "all"],
-    create: ["task", "cwd", "project", "agent", "worktree", "yolo", "permission-mode"],
-    resume: ["yolo", "permission-mode"],
+    create: ["task", "cwd", "project", "agent", "worktree", ...launchFlags],
+    resume: launchFlags,
     send: ["message", "stdin", "force"],
     inspect: ["limit", "after", "before", "follow", "count"],
     terminal: [],
@@ -104,6 +110,7 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
     if (!["url", "json", "timeout", "help", ...allowed[command]!].includes(key))
       throw new CommandError("invalid_arguments", `--${key} is not supported by ${command}`);
   }
+  const overrides = validateArguments(() => parseLaunchOverrides(values.model, values.effort));
   const requestedPermissionMode = values["permission-mode"];
   if (
     requestedPermissionMode !== undefined &&
@@ -205,6 +212,7 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
     seconds,
     base,
     permissionMode,
+    overrides,
     help: false as const,
   };
 }
@@ -294,6 +302,7 @@ export async function runSessionCommand(args: string[]): Promise<void> {
           ...(values.cwd === undefined ? {} : { workingDirectory: values.cwd }),
           worktree: values.worktree ?? false,
           permissionMode,
+          ...parsed.overrides,
           ...(values.agent === undefined ? {} : { agent: values.agent }),
           requestId: randomUUID(),
         };
@@ -302,6 +311,7 @@ export async function runSessionCommand(args: string[]): Promise<void> {
         body = {
           resumeSessionId: id,
           permissionMode,
+          ...parsed.overrides,
           requestId: randomUUID(),
         };
       }

@@ -40,6 +40,8 @@ export class SessionLaunchExecutor {
         workingDirectory: working.directory,
         worktree: input.worktree,
         permissionMode: input.permissionMode ?? "default",
+        ...(input.model === undefined ? {} : { model: input.model }),
+        ...(input.effort === undefined ? {} : { effort: input.effort }),
         projectDirectory: project.directory,
         ...(input.taskName?.trim() ? { taskName: input.taskName.trim() } : {}),
       });
@@ -90,6 +92,8 @@ export class SessionLaunchExecutor {
         workingDirectory: directory,
         worktree: false,
         permissionMode: input.permissionMode ?? "default",
+        ...(input.model === undefined ? {} : { model: input.model }),
+        ...(input.effort === undefined ? {} : { effort: input.effort }),
         resumeNativeId: session.sourceId,
         projectDirectory: session.projectDirectory,
         ...(session.taskName ? { taskName: session.taskName } : {}),

@@ -17,6 +17,24 @@ import {
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "./tls-fixtures.js";
 
+it("parses optional model and effort independently for create and resume", () => {
+  for (const args of [
+    ["create", "--project", "/tmp"],
+    ["resume", "session"],
+  ]) {
+    for (const [flags, overrides] of [
+      [[], {}],
+      [["--model", " custom-model "], { model: "custom-model" }],
+      [["--effort", "high"], { effort: "high" }],
+      [["--model", "custom-model", "--effort", "max"], { model: "custom-model", effort: "max" }],
+    ] as const) {
+      expect(parseSessionArguments([...args, ...flags])).toMatchObject({ overrides });
+    }
+    expect(() => parseSessionArguments([...args, "--effort", "none"])).toThrow(/effort must/);
+    expect(() => parseSessionArguments([...args, "--model", " "])).toThrow(/model must/);
+  }
+});
+
 const servers: ReturnType<typeof createServer>[] = [];
 afterEach(async () => {
   await Promise.all(

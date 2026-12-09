@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { CreateSessionRequest, HubOperation } from "../../shared/api-contract.js";
 import { isPermissionMode } from "../../shared/permission-mode.js";
+import { parseLaunchOverrides } from "../../shared/session-launch-overrides.js";
 import type { SessionInteractionService } from "../interaction/interaction-service.js";
 import { PaneBindingManager } from "../interaction/pane-binding-manager.js";
 import type { RuntimeEvaluator } from "../interaction/runtime-capabilities.js";
@@ -118,45 +119,64 @@ export class OperationService {
   create(input: CreateSessionRequest): HubOperation {
     if (input.permissionMode !== undefined && !isPermissionMode(input.permissionMode))
       throw new ManagementError(400, "permissionMode must be default, auto or yolo");
-    if (input.resumeSessionId !== undefined) return this.#resume(input);
+    let overrides;
+    try {
+      overrides = parseLaunchOverrides(input.model, input.effort);
+    } catch (error) {
+      throw new ManagementError(400, (error as Error).message);
+    }
+    const normalized = { ...input, ...overrides };
+    if (normalized.resumeSessionId !== undefined) return this.#resume(normalized);
     let agent: string;
     try {
-      agent = this.managers.resolveCreateAgent(input.agent);
+      agent = this.managers.resolveCreateAgent(normalized.agent);
     } catch (error) {
       throw new ManagementError(400, (error as Error).message);
     }
     const fingerprint = JSON.stringify([
       agent,
       "create",
-      input.projectDirectory,
-      input.taskName?.trim() || null,
-      input.workingDirectory ?? input.projectDirectory,
-      input.worktree,
-      input.permissionMode ?? "default",
+      normalized.projectDirectory,
+      normalized.taskName?.trim() || null,
+      normalized.workingDirectory ?? normalized.projectDirectory,
+      normalized.worktree,
+      normalized.permissionMode ?? "default",
+      normalized.model ?? null,
+      normalized.effort ?? null,
     ]);
-    const duplicate = this.#duplicate(input.requestId, fingerprint);
+    const duplicate = this.#duplicate(normalized.requestId, fingerprint);
     if (duplicate) return { ...duplicate };
     const entry = this.#new("create", null);
     entry.metadata.mode = "new";
     entry.agent = agent;
-    this.#requests.set(input.requestId, { fingerprint, operationId: entry.metadata.operationId });
-    void this.#launch.create(entry, input);
+    this.#requests.set(normalized.requestId, {
+      fingerprint,
+      operationId: entry.metadata.operationId,
+    });
+    void this.#launch.create(entry, normalized);
     return this.#project(entry);
   }
 
   #resume(input: Extract<CreateSessionRequest, { resumeSessionId: string }>): HubOperation {
     if (
       Object.keys(input).some(
-        (key) => !["resumeSessionId", "permissionMode", "requestId"].includes(key),
+        (key) =>
+          !["resumeSessionId", "permissionMode", "requestId", "model", "effort"].includes(key),
       ) ||
       !input.resumeSessionId.trim()
     )
       throw new ManagementError(
         400,
-        "Resume accepts only resumeSessionId, permissionMode and requestId",
+        "Resume accepts only resumeSessionId, permissionMode, model, effort and requestId",
       );
     const sessionId = input.resumeSessionId;
-    const fingerprint = JSON.stringify(["resume", sessionId, input.permissionMode ?? "default"]);
+    const fingerprint = JSON.stringify([
+      "resume",
+      sessionId,
+      input.permissionMode ?? "default",
+      input.model ?? null,
+      input.effort ?? null,
+    ]);
     const duplicate = this.#duplicate(input.requestId, fingerprint);
     if (duplicate) return { ...duplicate };
     if (this.#active.has(sessionId))

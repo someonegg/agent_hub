@@ -41,6 +41,9 @@ export const messages: Record<keyof typeof english, string> = {
   closeLinkAddress: "关闭链接地址",
   closeImagePreview: "关闭图片预览",
   closeNewSession: "关闭新建会话",
+  launchModel: "模型",
+  launchEffort: "推理强度",
+  nativeLaunchDefault: "沿用原生默认值",
   closeResumeSession: "关闭恢复会话",
 
   confirmDelete: "确认删除",
@@ -84,7 +87,6 @@ export const messages: Record<keyof typeof english, string> = {
   download: "下载",
   dropFilesToUpload: "拖放文件以上传",
   permissionMode: "权限模式",
-  permissionModeDefault: "默认（沿用原生配置）",
   enableWorktree: "启用 worktree",
   ensureTheOriginalSessionHasExited: "请确认原会话进程已经退出。",
   error: "错误",
@@ -288,6 +290,7 @@ export const settings: Record<keyof typeof englishSettings, string> = {
   agent: "默认智能体",
   auto: "自动",
   unavailable: "不可用的智能体",
+  showModelOptions: "显示模型选项",
   worktree: "默认启用 worktree",
   enter: "按 Enter 发送（Shift+Enter 换行）",
 };

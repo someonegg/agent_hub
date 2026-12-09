@@ -41,6 +41,9 @@ export const messages: Record<keyof typeof english, string> = {
   closeLinkAddress: "關閉連結位址",
   closeImagePreview: "關閉圖片預覽",
   closeNewSession: "關閉新增工作階段",
+  launchModel: "模型",
+  launchEffort: "推理強度",
+  nativeLaunchDefault: "沿用原生預設值",
   closeResumeSession: "關閉恢復工作階段",
 
   confirmDelete: "確認刪除",
@@ -84,7 +87,6 @@ export const messages: Record<keyof typeof english, string> = {
   download: "下載",
   dropFilesToUpload: "拖放檔案以上傳",
   permissionMode: "權限模式",
-  permissionModeDefault: "預設（沿用原生設定）",
   enableWorktree: "啟用 worktree",
   ensureTheOriginalSessionHasExited: "請確認原工作階段程序已經退出。",
   error: "錯誤",
@@ -288,6 +290,7 @@ export const settings: Record<keyof typeof englishSettings, string> = {
   agent: "預設智慧體",
   auto: "自動",
   unavailable: "不可用的智慧體",
+  showModelOptions: "顯示模型選項",
   worktree: "預設啟用 worktree",
   enter: "按 Enter 傳送（Shift+Enter 換行）",
 };

@@ -19,7 +19,7 @@ export function PermissionModeSelect({
         disabled={disabled}
         onChange={(event) => onChange(event.target.value as PermissionMode)}
       >
-        <option value="default">{t("permissionModeDefault")}</option>
+        <option value="default">{t("nativeLaunchDefault")}</option>
         <option value="auto">Auto</option>
         <option value="yolo">YOLO</option>
       </select>

@@ -2,7 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | 繁體中文
 
-Agent Hub 是用於管理 Codex、Claude Code 和 Antigravity CLI（`agy`）工作階段的網頁控制台，支援單機和多節點。
+Agent Hub 是用於管理 Codex、Claude Code 和 Antigravity CLI（`agy`）工作階段的網頁控制台，
+支援單機和多節點。
 按專案瀏覽工作階段、跟進最新回覆，並從電腦或手機繼續工作。
 
 ![切換節點並操作 Agent Hub 工作階段](docs/images/zh-TW/ahub-intro.gif)
@@ -54,25 +55,34 @@ agent-hub
 
 ## 功能
 
-- **多智慧體統一檢視** — 在電腦或手機上按專案瀏覽單機或多節點的 Codex、Claude Code 和 `agy` 工作階段。
-- **即時可讀的對話體驗** — 瀏覽歷史記錄的同時跟進最新回覆，完整呈現 Markdown、程式碼、表格、數學公式、計畫和互動提示。
-- **完整工作階段生命週期** — 建立工作階段（支援可選 git worktree）、恢復已退出工作階段、隨時中斷執行，以及封存或刪除記錄。
+- **多智慧體統一檢視** — 在電腦或手機上按專案
+  瀏覽單機或多節點的 Codex、Claude Code 和 `agy` 工作階段。
+- **即時可讀的對話體驗** — 瀏覽歷史記錄的同時跟進最新回覆，
+  完整呈現 Markdown、程式碼、表格、數學公式、計畫和互動提示。
+- **完整工作階段生命週期** — 建立工作階段（支援可選 git worktree）、
+  恢復已退出工作階段、隨時中斷執行，以及封存或刪除記錄。
 - **即時互動與檔案上傳** — 直接在工作階段頁面傳送提示、回覆提問，並上傳圖片或檔案。
 
 ## 內建技能
 
 Agent Hub 內建了三個基於 `ahub-cli` 的技能：
 
-- **[`ahub-link`](skills/ahub-link)** — 將智慧體產出的頁面、檔案和 diff 發布為連結，手機上直接檢視（[託管設定](docs/usage.zh-TW.md#發布網頁檔案與差異)）。
+- **[`ahub-link`](skills/ahub-link)** — 將智慧體產出的頁面、檔案和 diff 發布為連結，
+  手機上直接檢視
+  （[託管設定](docs/usage.zh-TW.md#發布網頁檔案與差異)）。
 - **[`ahub-ctrl`](skills/ahub-ctrl)** — 讓智慧體相互發現、檢視和操作彼此的工作階段。
 - **[`ahub-task`](skills/ahub-task)** — 跨多個工作階段編排任務，讓智慧體像小團隊一樣協作。
 
-執行 `ahub-cli skill path <name>` 檢視技能目錄，也可在指令碼中直接使用 `ahub-cli session`（支援 `--json` 結構化輸出）。詳見[工作階段 CLI 使用說明](docs/usage.zh-TW.md#工作階段命令)。
+執行 `ahub-cli skill path <name>` 檢視技能目錄，
+也可在指令碼中直接使用 `ahub-cli session`（支援 `--json` 結構化輸出）。
+詳見[工作階段 CLI 使用說明](docs/usage.zh-TW.md#工作階段命令)。
 
 ## 工作階段互動
 
 在工作階段頁面傳送提示、回覆提問並控制執行狀態，也可拍照、貼上圖片或拖放檔案，預覽後傳送。
-上傳儲存、清理和限制見[檔案上傳](docs/usage.zh-TW.md#檔案上傳)；快捷鍵、螢幕控制、中斷與工作階段移交詳見[與工作階段互動](docs/usage.zh-TW.md#傳送提示與檔案)。
+上傳儲存、清理和限制見[檔案上傳](docs/usage.zh-TW.md#檔案上傳)；
+快捷鍵、螢幕控制、中斷與工作階段移交
+詳見[與工作階段互動](docs/usage.zh-TW.md#傳送提示與檔案)。
 
 <details>
 <summary>檢視工作階段互動截圖</summary>

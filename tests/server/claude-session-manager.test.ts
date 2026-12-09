@@ -48,6 +48,7 @@ it.each([
         expect(cwd).toBe("/launch-directory");
         expect(argv).toEqual([
           "/custom bin/claude",
+          ...(permissionMode === "auto" ? ["--model=custom model", "--effort", "high"] : []),
           ...(resume ? ["--resume", nativeId] : []),
           ...(worktree ? ["--worktree"] : []),
           ...(permissionMode === "auto"
@@ -71,6 +72,7 @@ it.each([
         ...launchOptions,
         worktree,
         permissionMode,
+        ...(permissionMode === "auto" ? { model: "custom model", effort: "high" } : {}),
         ...(resume ? { resumeNativeId: nativeId } : {}),
       }),
     ).resolves.toEqual(target);

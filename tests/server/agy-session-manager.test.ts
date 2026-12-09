@@ -60,6 +60,7 @@ it("builds create/resume arguments across permission modes", async () => {
         expect(env, label).toEqual({ HTTPS_PROXY: "http://proxy.local:8080" });
         expect(argv.slice(0, -1), label).toEqual([
           "/custom bin/agy",
+          ...(permissionMode === "auto" ? ["--model=custom model", "--effort", "high"] : []),
           ...(resume ? ["--resume", nativeId] : []),
           ...(permissionMode === "auto" ? ["--mode", "auto"] : []),
           ...(permissionMode === "yolo" ? ["--dangerously-skip-permissions"] : []),
@@ -72,6 +73,7 @@ it("builds create/resume arguments across permission modes", async () => {
     await manager.launch({
       ...launchOptions,
       permissionMode,
+      ...(permissionMode === "auto" ? { model: "custom model", effort: "high" } : {}),
       ...(resume ? { resumeNativeId: nativeId } : {}),
     });
     expect(launch, label).toHaveBeenCalledOnce();

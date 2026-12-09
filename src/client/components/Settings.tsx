@@ -88,6 +88,16 @@ export function Settings({ agents }: { agents?: readonly SessionAgent[] }) {
               <label className="check-row">
                 <input
                   type="checkbox"
+                  checked={preferences.showModelOptions}
+                  onChange={(event) =>
+                    updatePreferences({ showModelOptions: event.target.checked })
+                  }
+                />
+                {t("showModelOptions")}
+              </label>
+              <label className="check-row">
+                <input
+                  type="checkbox"
                   checked={preferences.worktree}
                   onChange={(event) => updatePreferences({ worktree: event.target.checked })}
                 />

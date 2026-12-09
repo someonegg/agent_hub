@@ -175,14 +175,24 @@ it("quotes a lone executable for tmux's single-command shell behavior", async ()
   expect(execute.mock.calls[0]![1].at(-1)).toBe("exec '/tools/custom agent'");
 });
 
-it("escapes trailing semicolons in env arguments and keeps values out of launch errors", async () => {
+it("escapes trailing semicolons in launch arguments and keeps values out of launch errors", async () => {
   execute.mockImplementationOnce(fails(new Error("Command failed: tmux -e TEST=secret")));
   await expect(
-    new TmuxLauncher().launch("00000000-0000-0000-0000-000000000007", "/project", ["codex"], {
-      TEST: "secret;",
-    }),
+    new TmuxLauncher().launch(
+      "00000000-0000-0000-0000-000000000007",
+      "/project;",
+      ["codex", "--model=vendor;model\\;", "binding"],
+      { TEST: "secret;" },
+    ),
   ).rejects.toThrow(/^tmux new-session failed$/);
   expect(execute.mock.calls[0]![1]).toContain("TEST=secret\\;");
+  expect(execute.mock.calls[0]![1].slice(-5)).toEqual([
+    "-c",
+    "/project\\;",
+    "codex",
+    "--model=vendor;model\\\\;",
+    "binding",
+  ]);
 });
 
 it.each([undefined, "/configured/socket path"])(
@@ -195,11 +205,11 @@ it.each([undefined, "/configured/socket path"])(
         sessionName: "ahub-00000000-0000-0000-0000-000000000007",
       });
       expect(execute).toHaveBeenCalledTimes(1);
-      return ["claude", "prompt"];
+      return ["claude", "--model=custom;", "prompt"];
     });
     const binding = await tmux.launchWithTarget(
       "00000000-0000-0000-0000-000000000007",
-      "/project",
+      "/project;",
       prepare,
       {
         CLAUDE_CONFIG_DIR: "/agent;",
@@ -214,7 +224,7 @@ it.each([undefined, "/configured/socket path"])(
     const first = execute.mock.calls[0]![1] as string[];
     expect(first.slice(0, socket ? 2 : 1)).toEqual(socket ? ["-S", socket] : ["new-session"]);
     expect(first).not.toContain("-e");
-    expect(first.slice(-2)).toEqual(["sleep", "60"]);
+    expect(first.slice(-4)).toEqual(["-c", "/project\\;", "sleep", "60"]);
     expect(execute.mock.calls[1]![1]).toEqual([
       "-S",
       "/actual/tmux.sock",
@@ -229,8 +239,9 @@ it.each([undefined, "/configured/socket path"])(
       "-e",
       "AHUB_TMUX_SESSION_NAME=ahub-00000000-0000-0000-0000-000000000007",
       "-c",
-      "/project",
+      "/project\\;",
       "claude",
+      "--model=custom\\;",
       "prompt",
     ]);
     expect(execute.mock.calls[2]![1]).toEqual([

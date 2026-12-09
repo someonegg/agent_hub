@@ -265,19 +265,40 @@ describe("hub management", () => {
       .spyOn(api, "createSession")
       .mockResolvedValueOnce({ ...pending, status: "failed" })
       .mockRejectedValueOnce(new Error("network failure"))
+      .mockRejectedValueOnce(new Error("network failure"))
       .mockResolvedValueOnce({ ...pending, status: "unknown" })
       .mockResolvedValueOnce(pending);
     render(
       <CreateSession onClose={vi.fn()} project="/project" projects={[]} onCreated={vi.fn()} />,
     );
-    for (let i = 0; i < 4; i++) {
-      fireEvent.click(screen.getByRole("button", { name: "Create session" }));
-      await flush();
+    expect(screen.queryByRole("textbox", { name: "Model" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Reasoning effort" })).not.toBeInTheDocument();
+    try {
+      for (let i = 0; i < 5; i++) {
+        if (i === 3) {
+          act(() => updatePreferences({ showModelOptions: true }));
+          fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
+            target: { value: "auto" },
+          });
+          fireEvent.change(screen.getByRole("textbox", { name: "Model" }), {
+            target: { value: "retry-model" },
+          });
+          fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+            target: { value: "high" },
+          });
+        }
+        fireEvent.click(screen.getByRole("button", { name: "Create session" }));
+        await flush();
+      }
+      const ids = create.mock.calls.map(([input]) => input.requestId);
+      expect(ids[1]).not.toBe(ids[0]);
+      expect(ids[2]).toBe(ids[1]);
+      expect(ids[3]).not.toBe(ids[1]);
+      expect(ids[4]).not.toBe(ids[3]);
+      expect(create.mock.calls[3]![0]).toMatchObject({ model: "retry-model", effort: "high" });
+    } finally {
+      act(() => updatePreferences({ showModelOptions: false }));
     }
-    const ids = create.mock.calls.map(([input]) => input.requestId);
-    expect(ids[1]).not.toBe(ids[0]);
-    expect(ids[2]).toBe(ids[1]);
-    expect(ids[3]).not.toBe(ids[1]);
   });
   it("shows a separate creation placeholder, disables duplicate submits, and navigates only after observation", async () => {
     vi.useFakeTimers();
@@ -890,6 +911,8 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
     try {
       const create = vi
         .spyOn(api, "createSession")
+        .mockRejectedValueOnce(new Error("network failure"))
+        .mockRejectedValueOnce(new Error("network failure"))
         .mockResolvedValue({ ...pending, mode: "resume", sessionId: SESSION_ID });
       const session = { ...baseSession, resume: { allowed: true, reason: null } };
       function Harness() {
@@ -902,38 +925,76 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
           </>
         );
       }
+      const setLaunchOptions = (permissionMode: string, model: string, effort: string) => {
+        fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
+          target: { value: permissionMode },
+        });
+        fireEvent.change(screen.getByRole("textbox", { name: "Model" }), {
+          target: { value: model },
+        });
+        fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+          target: { value: effort },
+        });
+      };
       render(<Harness />);
       fireEvent.click(screen.getByRole("button", { name: "Resume" }));
       expect(screen.getByRole("dialog", { name: "Resume session" })).toBeVisible();
       expect(screen.getByRole("heading", { name: "Resume session" })).toHaveFocus();
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Model" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Reasoning effort" })).not.toBeInTheDocument();
+      act(() => updatePreferences({ showModelOptions: true }));
       expect(screen.queryByRole("checkbox", { name: "Enable worktree" })).not.toBeInTheDocument();
-      fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
-        target: { value: mode },
-      });
+      setLaunchOptions(mode, "discarded-model", "xhigh");
       act(() => updatePreferences({ permissionMode: mode }));
       act(() => updatePreferences({ permissionMode: "default" }));
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue(mode);
       fireEvent.click(screen.getByRole("button", { name: "Close resume session" }));
       fireEvent.click(screen.getByRole("button", { name: "Resume" }));
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
-      fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
-        target: { value: mode },
-      });
+      expect(screen.getByRole("textbox", { name: "Model" })).toHaveValue("");
+      expect(screen.getByRole("combobox", { name: "Reasoning effort" })).toHaveValue("");
+      setLaunchOptions(mode, " custom-model ", "high");
       fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
       await flush();
       expect(create).toHaveBeenCalledWith({
         resumeSessionId: session.id,
         permissionMode: mode,
+        model: "custom-model",
+        effort: "high",
         requestId: expect.any(String),
       });
+      const requestId = create.mock.calls[0]![0].requestId;
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
+      expect(screen.getByRole("textbox", { name: "Model" })).toHaveValue("");
+      expect(screen.getByRole("combobox", { name: "Reasoning effort" })).toHaveValue("");
+      setLaunchOptions(mode, "custom-model", "high");
+      fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
+      await flush();
+      expect(create).toHaveBeenLastCalledWith({
+        resumeSessionId: session.id,
+        permissionMode: mode,
+        model: "custom-model",
+        effort: "high",
+        requestId,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
+      await flush();
+      expect(create).toHaveBeenLastCalledWith({
+        resumeSessionId: session.id,
+        permissionMode: "default",
+        requestId: expect.any(String),
+      });
+      expect(create.mock.calls[2]![0].requestId).not.toBe(requestId);
       expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
       fireEvent.click(screen.getByRole("button", { name: "Session management" }));
       expect(screen.getByRole("button", { name: "Archive session" })).toBeDisabled();
       expect(screen.getByText("resume · pending")).toBeInTheDocument();
     } finally {
       cleanup();
+      updatePreferences({ showModelOptions: false });
       sessionStorage.clear();
       vi.restoreAllMocks();
     }

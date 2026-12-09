@@ -82,6 +82,10 @@ it("accepts asynchronous writes, deduplicates, keeps reads routed, and retrieves
     { permissionMode: "invalid" },
     { permissionMode: null },
     { permissionMode: false },
+    { model: " " },
+    { model: "bad\0model" },
+    { effort: "none" },
+    { effort: null },
   ]) {
     expect((await post("/sessions", { ...body, ...extra })).status).toBe(400);
   }
@@ -158,6 +162,8 @@ it("accepts asynchronous writes, deduplicates, keeps reads routed, and retrieves
     resumeSessionId: "abcdefghijklmnopqrstuvwxyz",
     requestId: "resume-http-request",
     permissionMode: "default",
+    model: " custom-model ",
+    effort: "high",
   };
   for (const extra of [
     { projectDirectory: agent },
@@ -167,6 +173,8 @@ it("accepts asynchronous writes, deduplicates, keeps reads routed, and retrieves
     { permissionMode: "invalid" },
     { permissionMode: null },
     { permissionMode: false },
+    { model: " " },
+    { effort: "none" },
     { resumeSessionId: "" },
   ]) {
     expect((await post("/sessions", { ...resumeBody, ...extra })).status).toBe(400);
@@ -229,12 +237,19 @@ it("accepts asynchronous writes, deduplicates, keeps reads routed, and retrieves
   const split = await post("/sessions", {
     ...body,
     workingDirectory: "/other",
+    model: " custom-model ",
+    effort: "high",
     requestId: "http-split-directory",
   });
   expect(split.status).toBe(202);
   await vi.waitFor(() =>
     expect(manager.launch).toHaveBeenLastCalledWith(
-      expect.objectContaining({ projectDirectory: agent, workingDirectory: "/other" }),
+      expect.objectContaining({
+        projectDirectory: agent,
+        workingDirectory: "/other",
+        model: "custom-model",
+        effort: "high",
+      }),
     ),
   );
   const id = "abcdefghijklmnopqrstuvwxyzABCDEFGH123456789";

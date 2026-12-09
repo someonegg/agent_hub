@@ -57,25 +57,38 @@ configuration.
 
 ## Features
 
-- **Unified multi-agent view** — Browse Codex, Claude Code, and `agy` sessions by project across one or more machines, on desktop or mobile.
-- **Readable live conversations** — Follow streaming updates alongside history, with Markdown, code, tables, math, plans, and interactive prompts.
-- **Full session lifecycle** — Start new sessions (with optional git worktrees), resume exited ones, interrupt runs, and archive or delete history.
-- **Live interaction & uploads** — Send prompts, respond to questions, and attach images or files directly from the session page.
+- **Unified multi-agent view** — Browse Codex, Claude Code, and `agy` sessions by project
+  across one or more machines, on desktop or mobile.
+- **Readable live conversations** — Follow streaming updates alongside history,
+  with Markdown, code, tables, math, plans, and interactive prompts.
+- **Full session lifecycle** — Start new sessions (with optional git worktrees),
+  resume exited ones, interrupt runs, and archive or delete history.
+- **Live interaction & uploads** — Send prompts, respond to questions,
+  and attach images or files directly from the session page.
 
 ## Built-in skills
 
 Agent Hub bundles three skills powered by `ahub-cli`:
 
-- **[`ahub-link`](skills/ahub-link)** — Turn agent-generated pages, files, and diffs into shareable links you can open straight on your phone ([hosting setup](docs/usage.md#publish-pages-files-and-diffs)).
-- **[`ahub-ctrl`](skills/ahub-ctrl)** — Let agents discover, inspect, and interact with each other's sessions.
-- **[`ahub-task`](skills/ahub-task)** — Orchestrate a task across multiple sessions so agents work together like a small team.
+- **[`ahub-link`](skills/ahub-link)** — Turn agent-generated pages, files, and diffs into shareable
+  links you can open straight on your phone
+  ([hosting setup](docs/usage.md#publish-pages-files-and-diffs)).
+- **[`ahub-ctrl`](skills/ahub-ctrl)** — Let agents discover, inspect, and
+  interact with each other's sessions.
+- **[`ahub-task`](skills/ahub-task)** — Orchestrate a task across multiple sessions
+  so agents work together like a small team.
 
-Run `ahub-cli skill path <name>` to locate a bundled skill, or use `ahub-cli session` directly in scripts (`--json` for structured output). See [session CLI usage](docs/usage.md#session-commands).
+Run `ahub-cli skill path <name>` to locate a bundled skill, or use `ahub-cli session`
+directly in scripts (`--json` for structured output).
+See [session CLI usage](docs/usage.md#session-commands).
 
 ## Session interaction
 
-Send prompts, answer questions, and control active runs from the session page, or attach media by taking photos, pasting images, or dropping files to preview and send.
-See [file uploads](docs/usage.md#file-uploads) for storage, cleanup, and file limits, and [session interaction](docs/usage.md#send-prompts-and-files) for keyboard shortcuts, on-screen controls, interruption, and session handoff.
+Send prompts, answer questions, and control active runs from the session page,
+or attach media by taking photos, pasting images, or dropping files to preview and send.
+See [file uploads](docs/usage.md#file-uploads) for storage, cleanup, and file limits,
+and [session interaction](docs/usage.md#send-prompts-and-files)
+for keyboard shortcuts, on-screen controls, interruption, and session handoff.
 
 <details>
 <summary>Show session interaction screenshot</summary>

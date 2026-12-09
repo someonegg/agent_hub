@@ -2,7 +2,8 @@
 
 [English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md)
 
-Agent Hub 是用于管理 Codex、Claude Code 和 Antigravity CLI（`agy`）会话的网页控制台，支持单机和多节点。
+Agent Hub 是用于管理 Codex、Claude Code 和 Antigravity CLI（`agy`）会话的网页控制台，
+支持单机和多节点。
 按项目浏览会话、跟进最新回复，并从电脑或手机继续工作。
 
 ![切换节点并操作 Agent Hub 会话](docs/images/zh-CN/ahub-intro.gif)
@@ -54,25 +55,34 @@ agent-hub
 
 ## 功能
 
-- **多智能体统一视图** — 在电脑或手机上按项目浏览单机或多节点的 Codex、Claude Code 和 `agy` 会话。
-- **实时可读的对话体验** — 浏览历史记录的同时跟进最新回复，完整渲染 Markdown、代码、表格、数学公式、计划和交互提示。
-- **完整会话生命周期** — 创建会话（支持可选 git worktree）、恢复已退出会话、随时中断运行，以及归档或删除记录。
+- **多智能体统一视图** — 在电脑或手机上按项目
+  浏览单机或多节点的 Codex、Claude Code 和 `agy` 会话。
+- **实时可读的对话体验** — 浏览历史记录的同时跟进最新回复，
+  完整渲染 Markdown、代码、表格、数学公式、计划和交互提示。
+- **完整会话生命周期** — 创建会话（支持可选 git worktree）、
+  恢复已退出会话、随时中断运行，以及归档或删除记录。
 - **实时交互与文件上传** — 直接在会话页面发送提示、回复提问，并上传图片或文件。
 
 ## 内置技能
 
 Agent Hub 内置了三个基于 `ahub-cli` 的技能：
 
-- **[`ahub-link`](skills/ahub-link)** — 将智能体产出的页面、文件和 diff 发布为链接，手机上直接查看（[托管配置](docs/usage.zh-CN.md#发布网页文件与差异)）。
+- **[`ahub-link`](skills/ahub-link)** — 将智能体产出的页面、文件和 diff 发布为链接，
+  手机上直接查看
+  （[托管配置](docs/usage.zh-CN.md#发布网页文件与差异)）。
 - **[`ahub-ctrl`](skills/ahub-ctrl)** — 让智能体相互发现、查看和操作彼此的会话。
 - **[`ahub-task`](skills/ahub-task)** — 跨多个会话编排任务，让智能体像小团队一样协作。
 
-运行 `ahub-cli skill path <name>` 查看技能目录，也可在脚本中直接使用 `ahub-cli session`（支持 `--json` 结构化输出）。详见[会话 CLI 使用说明](docs/usage.zh-CN.md#会话命令)。
+运行 `ahub-cli skill path <name>` 查看技能目录，
+也可在脚本中直接使用 `ahub-cli session`（支持 `--json` 结构化输出）。
+详见[会话 CLI 使用说明](docs/usage.zh-CN.md#会话命令)。
 
 ## 会话交互
 
 在会话页面发送提示、回复提问并控制运行状态，也可拍照、粘贴图片或拖放文件，预览后发送。
-上传存储、清理和限制见[文件上传](docs/usage.zh-CN.md#文件上传)；快捷键、屏幕控制、中断与会话移交详见[与会话交互](docs/usage.zh-CN.md#发送提示与文件)。
+上传存储、清理和限制见[文件上传](docs/usage.zh-CN.md#文件上传)；
+快捷键、屏幕控制、中断与会话移交
+详见[与会话交互](docs/usage.zh-CN.md#发送提示与文件)。
 
 <details>
 <summary>查看会话交互截图</summary>

@@ -75,6 +75,8 @@ export class AgySessionManager implements SessionManager {
             trustedWorkspaces.push(options.projectDirectory);
           command.push("--settings", JSON.stringify({ trustedWorkspaces }));
         }
+        if (options.model !== undefined) command.push(`--model=${options.model}`);
+        if (options.effort !== undefined) command.push("--effort", options.effort);
         if (options.resumeNativeId) command.push("--resume", options.resumeNativeId);
         if (options.permissionMode === "auto") command.push("--mode", "auto");
         if (options.permissionMode === "yolo") command.push("--dangerously-skip-permissions");

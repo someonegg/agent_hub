@@ -9,6 +9,7 @@ export interface Preferences {
   language: Language;
   defaultAgent: string;
   theme: "mist" | "warm";
+  showModelOptions: boolean;
   worktree: boolean;
   permissionMode: PermissionMode;
   enterToSend: boolean;
@@ -18,6 +19,7 @@ const defaults: Preferences = {
   language: "en",
   defaultAgent: "",
   theme: "mist",
+  showModelOptions: false,
   worktree: false,
   permissionMode: "default",
   enterToSend: false,
@@ -49,6 +51,7 @@ function read(): Preferences {
   return {
     language: isLanguage(value.language) ? value.language : defaults.language,
     theme: value.theme === "warm" ? "warm" : defaults.theme,
+    showModelOptions: value.showModelOptions === true,
     worktree: value.worktree === true,
     permissionMode: isPermissionMode(value.permissionMode)
       ? value.permissionMode

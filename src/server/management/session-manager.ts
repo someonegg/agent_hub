@@ -1,4 +1,5 @@
 import type { PermissionMode } from "../../shared/permission-mode.js";
+import type { SessionLaunchOverrides } from "../../shared/session-launch-overrides.js";
 import { validProjectDirectory } from "../domain/project-directory.js";
 import type { DomainSession, InteractionKeyStep } from "../domain/session-domain.js";
 import type { TmuxBinding } from "../interaction/transport.js";
@@ -21,7 +22,7 @@ export interface SessionExitCapability {
 }
 
 /** Shared launch inputs; native identities remain opaque outside their adapter. */
-export interface SessionLaunchOptions {
+export interface SessionLaunchOptions extends SessionLaunchOverrides {
   readonly operationId: string;
   /** Actual process working directory, resolved before launch. */
   readonly workingDirectory: string;
