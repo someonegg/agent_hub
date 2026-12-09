@@ -244,7 +244,6 @@ function materializeClaudeSession(
       origin,
       title:
         state.customTitle ??
-        state.aiTitle ??
         (state.firstUser ? sessionTitleFromMarkdown(state.firstUser) : null) ??
         "Untitled session",
       workingDirectory: state.cwd,

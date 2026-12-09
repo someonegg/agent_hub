@@ -390,7 +390,7 @@ it("uses bounded Unicode-safe explicit titles and Markdown user titles", async (
   );
   expect((await source.refresh()).sessions[0]!.normalized.session.title).toBe("Heading");
   await appendFile(path, JSON.stringify({ type: "ai-title", aiTitle: "AI\nsecond" }) + "\n");
-  expect((await source.refresh()).sessions[0]!.normalized.session.title).toBe("AI");
+  expect((await source.refresh()).sessions[0]!.normalized.session.title).toBe("Heading");
   await appendFile(
     path,
     JSON.stringify({ type: "custom-title", customTitle: "x".repeat(79) + "😀tail\nsecond" }) + "\n",

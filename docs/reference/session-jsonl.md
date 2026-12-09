@@ -81,10 +81,10 @@ Project association falls back to the first valid `cwd` when no binding supplies
 one; execution uses the latest valid `cwd` (see the
 [binding protocol](session-interaction.md#binding-format-and-ownership)).
 
-Titles prefer the latest nonempty `custom-title`, then `ai-title`, then first
-ordinary user text; otherwise the title is `Untitled session`, matching Codex.
-Explicit titles use the first nonempty trimmed line (up to 80 characters); user
-titles share Markdown heading extraction.
+Titles prefer the latest nonempty `custom-title`, then first ordinary user text;
+otherwise the title is `Untitled session`, matching Codex. Explicit titles use
+the first nonempty trimmed line (up to 80 characters); user titles share Markdown
+heading extraction.
 
 The timeline and first-user title fallback unwrap native `<pasted_content>`
 only when it wraps the entire user text block. Embedded wrappers stay intact.
