@@ -51,7 +51,6 @@ export function createClaudeState(nativeId: string): ClaudeState {
     project: null,
     taskName: null,
     customTitle: null,
-    aiTitle: null,
     firstUser: null,
     version: null,
     createdAt: null,
@@ -125,10 +124,8 @@ export function appendClaudeRecords(
       state.customTitle = normalizeSessionTitle(string(row.customTitle)) || state.customTitle;
       continue;
     }
-    if (row.type === "ai-title") {
-      state.aiTitle = normalizeSessionTitle(string(row.aiTitle)) || state.aiTitle;
-      continue;
-    }
+    // Native ai-title rows only contribute identity evidence; Agent Hub binding
+    // prompts would otherwise pollute the generated title.
     if (row.isMeta === true || row.isCompactSummary === true || row.subtype === "subagent")
       continue;
     const conversation = resolveConversationRow(row, queuedUser);

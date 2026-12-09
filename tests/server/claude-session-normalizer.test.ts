@@ -187,7 +187,6 @@ describe("Claude incremental allocation", () => {
       createdAt: "2026-01-01T00:00:00Z",
       updatedAt: "2026-01-01T00:00:00Z",
       customTitle: "Title",
-      aiTitle: "AI title",
       identityConflict: true,
     });
     expect(after.diagnostics).toHaveLength(1);

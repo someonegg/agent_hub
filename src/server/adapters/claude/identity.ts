@@ -11,7 +11,6 @@ export interface ClaudeIdentityState {
   readonly project: string | null;
   readonly taskName: string | null;
   readonly customTitle: string | null;
-  readonly aiTitle: string | null;
   readonly firstUser: string | null;
   readonly version: string | null;
   readonly createdAt: string | null;
