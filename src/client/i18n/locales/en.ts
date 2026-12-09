@@ -40,6 +40,9 @@ export const messages = {
   closeLinkAddress: "Close link address",
   closeImagePreview: "Close image preview",
   closeNewSession: "Close new session",
+  launchModel: "Model",
+  launchEffort: "Reasoning effort",
+  nativeLaunchDefault: "Use native default",
   closeResumeSession: "Close resume session",
 
   confirmDelete: "Confirm delete",
@@ -84,7 +87,6 @@ export const messages = {
   download: "Download",
   dropFilesToUpload: "Drop files to upload",
   permissionMode: "Permission mode",
-  permissionModeDefault: "Default (use native configuration)",
   enableWorktree: "Enable worktree",
   ensureTheOriginalSessionHasExited: "Ensure the original session has exited.",
   error: "Error",
@@ -289,6 +291,7 @@ export const settings = {
   agent: "Default Agent",
   auto: "Auto",
   unavailable: "Unavailable agent",
+  showModelOptions: "Show model options",
   worktree: "Enable worktree by default",
   enter: "Enter to send (Shift+Enter for newline)",
 } as const;

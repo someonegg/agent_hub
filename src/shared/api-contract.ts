@@ -1,5 +1,6 @@
 import type { SessionDetail, SessionSummary, TimelineItem } from "./domain.js";
 import type { PermissionMode } from "./permission-mode.js";
+import type { SessionEffort } from "./session-launch-overrides.js";
 
 export * from "./interaction.js";
 
@@ -152,6 +153,8 @@ export type CreateSessionRequest =
       workingDirectory?: never;
       worktree?: never;
       permissionMode?: PermissionMode;
+      model?: string;
+      effort?: SessionEffort;
       requestId: string;
     }
   | {
@@ -162,6 +165,8 @@ export type CreateSessionRequest =
       workingDirectory?: string;
       worktree: boolean;
       permissionMode?: PermissionMode;
+      model?: string;
+      effort?: SessionEffort;
       requestId: string;
     };
 

@@ -46,6 +46,8 @@ export class ClaudeSessionManager implements SessionManager {
           options.operationId,
         );
         const command = [this.command];
+        if (options.model !== undefined) command.push(`--model=${options.model}`);
+        if (options.effort !== undefined) command.push("--effort", options.effort);
         if (options.resumeNativeId) command.push("--resume", options.resumeNativeId);
         if (options.worktree) command.push("--worktree");
         if (options.permissionMode === "auto") command.push("--permission-mode", "auto");

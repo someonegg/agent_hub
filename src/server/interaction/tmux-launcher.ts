@@ -70,7 +70,7 @@ export class TmuxLauncher {
           tmuxTarget(sessionName),
           ...environmentArgs(environment, sessionName),
           "-c",
-          directory,
+          escapeTmuxArgument(directory),
           ...commandArgs(command),
         ],
         { timeout: 5_000 },
@@ -128,7 +128,7 @@ export class TmuxLauncher {
           "-y",
           "40",
           "-c",
-          directory,
+          escapeTmuxArgument(directory),
           ...commandArgs(command),
         ],
         { timeout: 5_000 },
@@ -184,19 +184,25 @@ export class TmuxLauncher {
   }
 }
 
+function escapeTmuxArgument(value: string): string {
+  // tmux treats an unescaped trailing semicolon in argv as a command separator.
+  return value.replace(/;$/, "\\;");
+}
+
 function environmentArgs(
   environment: Readonly<Record<string, string>>,
   sessionName: string,
 ): string[] {
   return Object.entries({ ...environment, AHUB_TMUX_SESSION_NAME: sessionName }).flatMap(
-    // A trailing semicolon in tmux argv separates commands unless escaped.
-    ([name, value]) => ["-e", `${name}=${value.replace(/;$/, "\\;")}`],
+    ([name, value]) => ["-e", escapeTmuxArgument(`${name}=${value}`)],
   );
 }
 
 function commandArgs(command: readonly string[]): readonly string[] {
   // tmux treats a single command as shell text; quote the executable literally.
-  return command.length === 1 ? [`exec ${shellQuote(command[0]!)}`] : command;
+  return command.length === 1
+    ? [`exec ${shellQuote(command[0]!)}`]
+    : command.map(escapeTmuxArgument);
 }
 
 function isUncertainError(error: unknown): boolean {

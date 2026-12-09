@@ -301,7 +301,9 @@ describe("unified hub", () => {
     expect(within(dialog).queryByRole("listbox")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
     fireEvent.focus(within(dialog).getByRole("combobox", { name: "Project directory" }));
-    expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("textbox", { name: "Directory path" }),
+    ).not.toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Project directory"), {
       target: { value: "custom" },
     });
@@ -313,7 +315,9 @@ describe("unified hub", () => {
     const reopened = screen.getByRole("dialog", { name: "New session" });
     expect(within(reopened).getByRole("heading", { name: "New session" })).toHaveFocus();
     expect(within(reopened).getByLabelText("Project directory")).toHaveValue("/project/reader");
-    expect(within(reopened).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(
+      within(reopened).queryByRole("textbox", { name: "Directory path" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(within(reopened).getByRole("button", { name: "Close new session" }));
     fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
     expect(screen.queryByRole("link", { name: /Reader work/ })).not.toBeInTheDocument();

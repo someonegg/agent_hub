@@ -1,4 +1,5 @@
 import { isPermissionMode } from "../../shared/permission-mode.js";
+import { parseLaunchOverrides } from "../../shared/session-launch-overrides.js";
 import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
 import { ManagementError, type OperationService } from "../management/operation-service.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
@@ -43,24 +44,34 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
       if (create) {
         if (typeof body.requestId !== "string")
           throw new RequestBodyError(400, "invalid_json", "requestId is required");
+        let overrides;
+        try {
+          overrides = parseLaunchOverrides(body.model, body.effort);
+        } catch (error) {
+          throw new RequestBodyError(400, "invalid_json", (error as Error).message);
+        }
         if (body.resumeSessionId !== undefined) {
           if (
             typeof body.resumeSessionId !== "string" ||
             !body.resumeSessionId.trim() ||
             Object.keys(body).some(
-              (key) => !["resumeSessionId", "permissionMode", "requestId"].includes(key),
+              (key) =>
+                !["resumeSessionId", "permissionMode", "requestId", "model", "effort"].includes(
+                  key,
+                ),
             ) ||
             (body.permissionMode !== undefined && !isPermissionMode(body.permissionMode))
           )
             throw new RequestBodyError(
               400,
               "invalid_json",
-              "Resume accepts only resumeSessionId, permissionMode and requestId",
+              "Resume accepts only resumeSessionId, permissionMode, model, effort and requestId",
             );
           sendJson(
             response,
             202,
             operations.create({
+              ...overrides,
               resumeSessionId: body.resumeSessionId,
               permissionMode: body.permissionMode,
               requestId: body.requestId,
@@ -79,6 +90,8 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
                 "permissionMode",
                 "requestId",
                 "agent",
+                "model",
+                "effort",
               ].includes(key),
           ) ||
           (body.agent !== undefined && typeof body.agent !== "string") ||
@@ -99,6 +112,7 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
           response,
           202,
           operations.create({
+            ...overrides,
             ...(typeof body.agent === "string" ? { agent: body.agent } : {}),
             projectDirectory: body.projectDirectory,
             ...(typeof body.taskName === "string" ? { taskName: body.taskName.trim() } : {}),

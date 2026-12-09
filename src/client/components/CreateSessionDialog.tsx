@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { HubOperation, SessionAgent } from "../../shared/api-contract";
+import type { SessionEffort } from "../../shared/session-launch-overrides";
 
 import { api } from "../api/client";
 import { t } from "../i18n";
@@ -12,6 +13,7 @@ import { useHubOperation } from "../state/use-hub-operation";
 import { newRequestId, OperationStatus } from "./OperationStatus";
 import { PermissionModeSelect } from "./PermissionModeSelect";
 import { ProjectDirectory } from "./ProjectDirectory";
+import { SessionLaunchFields } from "./SessionLaunchFields";
 
 interface CreateSessionProps {
   agents?: readonly SessionAgent[];
@@ -49,6 +51,8 @@ export function CreateSession({
   }, []);
   const [worktree, setWorktree] = useState(preferences.worktree);
   const [permissionMode, setPermissionMode] = useState(preferences.permissionMode);
+  const [model, setModel] = useState("");
+  const [effort, setEffort] = useState<SessionEffort | "">("");
   const request = useRef<{ fingerprint: string; id: string } | null>(null);
   const controller = useHubOperation(
     "create",
@@ -89,7 +93,16 @@ export function CreateSession({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const fingerprint = JSON.stringify([agent, directory, worktree, permissionMode]);
+          const trimmedModel = preferences.showModelOptions ? model.trim() : "";
+          const selectedEffort = preferences.showModelOptions ? effort : "";
+          const fingerprint = JSON.stringify([
+            agent,
+            directory,
+            worktree,
+            permissionMode,
+            trimmedModel,
+            selectedEffort,
+          ]);
           void controller.start(async () => {
             if (request.current?.fingerprint !== fingerprint) {
               request.current = { fingerprint, id: newRequestId() };
@@ -98,6 +111,8 @@ export function CreateSession({
               ...(agent ? { agent } : {}),
               projectDirectory: directory,
               worktree,
+              ...(trimmedModel ? { model: trimmedModel } : {}),
+              ...(selectedEffort ? { effort: selectedEffort } : {}),
               permissionMode,
               requestId: request.current.id,
             });
@@ -134,6 +149,15 @@ export function CreateSession({
             if (node) browserStorage.setItem(projectKey, directory, node);
           }}
         />
+        {preferences.showModelOptions && (
+          <SessionLaunchFields
+            model={model}
+            effort={effort}
+            disabled={controller.busy}
+            onModel={setModel}
+            onEffort={setEffort}
+          />
+        )}
         <PermissionModeSelect
           value={permissionMode}
           onChange={setPermissionMode}

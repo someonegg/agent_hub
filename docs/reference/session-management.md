@@ -2,13 +2,13 @@
 
 ## Asynchronous management
 
-| Endpoint                              | Body / result                                                                                                                                                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /api/v1/sessions`               | New: `{ agent?, projectDirectory, workingDirectory?, taskName?, worktree, permissionMode?, requestId }`; resume: `{ resumeSessionId, permissionMode?, requestId }` → `202` operation |
-| `POST /api/v1/sessions/:id/exit`      | `{}` → `202` operation                                                                                                                                                               |
-| `POST /api/v1/sessions/:id/archive`   | `{}` → `202` operation                                                                                                                                                               |
-| `DELETE /api/v1/sessions/:id`         | `{}` → `202` operation                                                                                                                                                               |
-| `GET /api/v1/operations/:operationId` | Current operation                                                                                                                                                                    |
+| Endpoint                              | Body / result                                                                                                                                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/sessions`               | New: `{ agent?, projectDirectory, workingDirectory?, taskName?, worktree, permissionMode?, model?, effort?, requestId }`; resume: `{ resumeSessionId, permissionMode?, model?, effort?, requestId }` → `202` operation |
+| `POST /api/v1/sessions/:id/exit`      | `{}` → `202` operation                                                                                                                                                                                                 |
+| `POST /api/v1/sessions/:id/archive`   | `{}` → `202` operation                                                                                                                                                                                                 |
+| `DELETE /api/v1/sessions/:id`         | `{}` → `202` operation                                                                                                                                                                                                 |
+| `GET /api/v1/operations/:operationId` | Current operation                                                                                                                                                                                                      |
 
 Creation requires `projectDirectory`; optional `workingDirectory` defaults to it.
 The adapter validates both as absolute existing local directories and resolves
@@ -105,11 +105,11 @@ the exit flow. See [operation-service.ts](../../src/server/management/operation-
 
 Adapters require authenticated runtime CLIs on `PATH`:
 
-| Runtime     | Create and resume                                                                      | Launch options                                                                        | History management                                                                                       |
-| ----------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Codex       | Interactive `codex` and `codex resume <UUID>`, both with `--no-daemon --no-alt-screen` | `--worktree`; Auto: `--approve-for-me`; YOLO: `--yolo`                                | `codex archive <UUID>` and `codex delete <UUID> --force`                                                 |
-| Claude Code | Interactive `claude` and `claude --resume <UUID>`                                      | `--worktree`; Auto: `--permission-mode auto`; YOLO: `--dangerously-skip-permissions`  | Local file archive and delete                                                                            |
-| Antigravity | Interactive `agy -i <binding>` and `agy --resume <UUID> -i <binding>`                  | Hub-managed Git worktree; Auto: `--mode auto`; YOLO: `--dangerously-skip-permissions` | Local archive, `agy conversations clean --yes <UUID>`, and `agy conversations list --limit 0` (fallback) |
+| Runtime     | Create and resume                                                                      | Launch options                                                                                                              | History management                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Codex       | Interactive `codex` and `codex resume <UUID>`, both with `--no-daemon --no-alt-screen` | `--worktree`; Auto: `--approve-for-me`; YOLO: `--yolo`; `--model=<name>`; `-c model_reasoning_effort="<level>"`             | `codex archive <UUID>` and `codex delete <UUID> --force`                                                 |
+| Claude Code | Interactive `claude` and `claude --resume <UUID>`                                      | `--worktree`; Auto: `--permission-mode auto`; YOLO: `--dangerously-skip-permissions`; `--model=<name>`; `--effort <level>`  | Local file archive and delete                                                                            |
+| Antigravity | Interactive `agy -i <binding>` and `agy --resume <UUID> -i <binding>`                  | Hub-managed Git worktree; Auto: `--mode auto`; YOLO: `--dangerously-skip-permissions`; `--model=<name>`; `--effort <level>` | Local archive, `agy conversations clean --yes <UUID>`, and `agy conversations list --limit 0` (fallback) |
 
 With `--trust-workspace-for-session`, local Create and Resume override native
 workspace trust for the launch, including in Default permission mode. Codex

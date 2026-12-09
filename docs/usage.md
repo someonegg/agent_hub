@@ -87,8 +87,9 @@ or [preview upload history](images/ahub-uploads.png).
 
 **Settings** stores language, theme, default Agent, Worktree, permission mode,
 and **Enter to send** preferences in the current browser. Permission mode
-defaults also apply to resume. Language settings do not translate conversation
-or terminal content.
+defaults also apply to resume. Enable **Show model options** to reveal the model
+and reasoning effort fields in both Create and Resume. Language settings do not
+translate conversation or terminal content.
 
 ## Use the CLI
 

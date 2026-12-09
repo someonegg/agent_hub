@@ -23,6 +23,7 @@ it("maps Codex launch modes across create and resume", async () => {
         projectDirectory: '/project.with dots/"quoted"\\name',
         worktree: true,
         permissionMode,
+        ...(permissionMode === "auto" ? { model: "-custom model", effort: "xhigh" } : {}),
         ...(resume ? { resumeNativeId: "00000000-0000-4000-8000-000000000001" } : {}),
       });
       const args = launch.mock.calls[0]![2];
@@ -43,6 +44,14 @@ it("maps Codex launch modes across create and resume", async () => {
         label,
       ).toEqual(permissionMode === "yolo" ? ["--yolo"] : []);
       expect(args, label).toContain("--worktree");
+      expect(
+        args.filter((arg) => arg === "-c"),
+        label,
+      ).toHaveLength(permissionMode === "auto" ? 2 : 1);
+      if (permissionMode === "auto")
+        expect(args, label).toEqual(
+          expect.arrayContaining(['model_reasoning_effort="xhigh"', "--model=-custom model"]),
+        );
     }
   }
 });

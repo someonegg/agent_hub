@@ -117,9 +117,19 @@ describe("observed management operations", () => {
   it("deduplicates requests and binds concurrent creations only by marker and launched target", async () => {
     const { service, manager, set } = setup();
     const input = { projectDirectory: "/project", worktree: false, requestId: "request-one" };
-    const a = service.create(input);
-    expect(service.create(input).operationId).toBe(a.operationId);
-    expect(() => service.create({ ...input, worktree: true })).toThrow(/different parameters/);
+    expect(() => service.create({ ...input, model: " " })).toThrow(/model must/);
+    expect(() => service.create({ ...input, effort: "none" as unknown as "high" })).toThrow(
+      /effort must/,
+    );
+    const launch = { ...input, model: "first-model", effort: "high" } as const;
+    const a = service.create(launch);
+    expect(service.create({ ...launch, model: " first-model " }).operationId).toBe(a.operationId);
+    for (const changed of [
+      { model: "other-model" },
+      { effort: "max" },
+      { worktree: true },
+    ] as const)
+      expect(() => service.create({ ...launch, ...changed })).toThrow(/different parameters/);
     const b = service.create({ ...input, requestId: "request-two" });
     await flush();
     set({ sessions: [session("second", b.operationId), session("unrelated")] });
@@ -914,9 +924,14 @@ describe("safe resume operations", () => {
 
   it("shares session occupancy, request idempotency, and observes the original session binding", async () => {
     const f = resumable("native:会话/42%");
-    const op = f.service.create(request);
+    const launch = { ...request, model: "first-model", effort: "high" } as const;
+    const op = f.service.create(launch);
     expect(op).toMatchObject({ type: "create", mode: "resume", sessionId: "original" });
-    expect(f.service.create(request).operationId).toBe(op.operationId);
+    expect(f.service.create({ ...launch, model: " first-model " }).operationId).toBe(
+      op.operationId,
+    );
+    for (const changed of [{ model: "other-model" }, { effort: "max" }] as const)
+      expect(() => f.service.create({ ...launch, ...changed })).toThrow(/different parameters/);
     expect(() => f.service.create({ ...request, requestId: "resume-request-two" })).toThrow(
       /Another management/,
     );
@@ -928,6 +943,8 @@ describe("safe resume operations", () => {
       workingDirectory: "/project",
       worktree: false,
       permissionMode: "default",
+      model: "first-model",
+      effort: "high",
       resumeNativeId: f.original.sourceId,
       projectDirectory: f.original.projectDirectory,
     });
