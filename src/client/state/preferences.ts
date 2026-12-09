@@ -18,7 +18,7 @@ const key = "ahub.preferences.v1";
 const defaults: Preferences = {
   language: "en",
   defaultAgent: "",
-  theme: "mist",
+  theme: "warm",
   showModelOptions: false,
   worktree: false,
   permissionMode: "default",
@@ -50,7 +50,7 @@ function read(): Preferences {
   const scoped = agentKey === key ? value : readStored(agentKey);
   return {
     language: isLanguage(value.language) ? value.language : defaults.language,
-    theme: value.theme === "warm" ? "warm" : defaults.theme,
+    theme: value.theme === "mist" || value.theme === "warm" ? value.theme : defaults.theme,
     showModelOptions: value.showModelOptions === true,
     worktree: value.worktree === true,
     permissionMode: isPermissionMode(value.permissionMode)
