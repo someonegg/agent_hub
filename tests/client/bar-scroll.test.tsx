@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { InteractionResponse } from "../../src/shared/api-contract";
@@ -15,8 +15,7 @@ afterEach(() => {
 
 function renderInteractionInScrollRegion(interaction: InteractionResponse) {
   const scrollTo = vi.fn();
-  const scroll = render(<div className="message-scroll" />).container
-    .firstElementChild as HTMLElement;
+  const scroll = document.createElement("div");
   const { container } = render(
     <SessionDraftProvider>
       <InteractionRegion
@@ -65,44 +64,50 @@ describe("bar scroll edge buttons", () => {
     }
   });
 
-  it("scrolls to bottom when clicking the adaptive button in .interaction-toolbar", () => {
+  it("scrolls only from the edge buttons in the connected toolbar and recovery bar", () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
-    const { container, scrollTo } = renderInteractionInScrollRegion({
-      supported: true,
-      state: "connected",
-      activity: "working",
-      attachCommand: null,
-      supersededBySessionId: null,
-    });
+    for (const { state, activity, selector, label, status } of [
+      {
+        state: "connected",
+        activity: "working",
+        selector: ".interaction-toolbar",
+        label: "Terminal",
+        status: "Working",
+      },
+      {
+        state: "unbound",
+        activity: null,
+        selector: ".interaction-recovery-bar",
+        label: "Resume",
+        status: "Unbound",
+      },
+    ] as const) {
+      try {
+        const { container, scrollTo } = renderInteractionInScrollRegion({
+          supported: true,
+          state,
+          activity,
+          attachCommand: null,
+          supersededBySessionId: null,
+        });
+        const bar = container.querySelector<HTMLElement>(selector)!;
+        const controls = within(bar);
+        fireEvent.click(controls.getByRole("button", { name: label }));
+        fireEvent.click(controls.getByText(status));
+        fireEvent.click(bar);
+        expect(scrollTo).not.toHaveBeenCalled();
 
-    const toolbar = container.querySelector<HTMLElement>(".interaction-toolbar")!;
-    fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
-    fireEvent.click(container.querySelector(".terminal-activity")!);
-    fireEvent.click(toolbar);
-    expect(scrollTo).not.toHaveBeenCalled();
-
-    fireEvent.click(within(toolbar).getByRole("button", { name: "Scroll to bottom" }));
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3_000, behavior: "smooth" });
-  });
-
-  it("scrolls to bottom when clicking the adaptive button in .interaction-recovery-bar", () => {
-    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
-    const { container, scrollTo } = renderInteractionInScrollRegion({
-      supported: true,
-      state: "unbound",
-      activity: null,
-      attachCommand: null,
-      supersededBySessionId: null,
-    });
-
-    const recoveryBar = container.querySelector<HTMLElement>(".interaction-recovery-bar")!;
-    fireEvent.click(container.querySelector(".interaction-status")!);
-    fireEvent.click(container.querySelector(".resume-reason")!);
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    fireEvent.click(recoveryBar);
-    expect(scrollTo).not.toHaveBeenCalled();
-
-    fireEvent.click(within(recoveryBar).getByRole("button", { name: "Scroll to bottom" }));
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3_000, behavior: "smooth" });
+        for (const [name, top] of [
+          ["Scroll to bottom", 3_000],
+          ["Scroll to top", 0],
+        ] as const) {
+          fireEvent.click(controls.getByRole("button", { name }));
+          expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top, behavior: "smooth" });
+          scrollTo.mockClear();
+        }
+      } finally {
+        cleanup();
+      }
+    }
   });
 });

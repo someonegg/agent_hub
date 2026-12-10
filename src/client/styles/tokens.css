@@ -35,9 +35,8 @@
   --space-medium: 1rem;
   --space-large: 1.5rem;
   --space-xl: 2rem;
-  --reader-max-width: 64rem;
-  --interaction-max-width: 60rem;
-  --content-inline-padding: clamp(1rem, 2.5vw, 2rem);
+  --reader-max-width: 60rem;
+  --content-inline-padding: clamp(1.25rem, 4.5vw, 4rem);
   --surface: #fff;
   --current-hover: #105d66;
 

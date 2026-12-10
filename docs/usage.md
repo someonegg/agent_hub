@@ -40,11 +40,11 @@ keeps the original Agent and project association, using an available original
 working or project directory. Before resuming a session started elsewhere, make
 sure its original process has exited.
 
-Use the **…** menu in the top bar to:
+Open **…** next to **Session information** for these actions.
 
 - **Archive session:** stop execution and move the session to the archived list.
 - **Delete session:** permanently remove session history after confirmation.
-- **Handoff:** transfer pane binding to the active agent session after switching sessions in the same terminal.
+- **Handoff:** after an agent switches sessions in the same terminal (for example, via `/clear`, `/resume`, or plan execution), use the old session’s menu to transfer the pane binding. Unsent drafts stay with the old session.
 - **Exit session:** stop its connected terminal and retain history.
 
 Creating and resuming use tmux. If login or permission confirmation blocks startup,
@@ -54,9 +54,9 @@ See [tmux requirements](reference/session-interaction.md#tmux-interaction) for d
 
 ## Send prompts and files
 
-A green **Live** badge indicates a connected terminal. By default, **Shift+Enter**
-sends and **Enter** inserts a newline; enable **Enter to send** in
-[Settings](#browser-settings) to reverse this.
+A green **Live** badge indicates a connected terminal. Open **Input** to write a
+prompt. By default, **Shift+Enter** sends and **Enter** inserts a newline.
+**Enter to send** in [Settings](#browser-settings) reverses these shortcuts.
 
 Expand **Terminal** to inspect the CLI or interrupt the current operation.
 **Working** and **Idle** reflect terminal output, not task completion.
@@ -64,10 +64,6 @@ Expand **Terminal** to inspect the CLI or interrupt the current operation.
 Sent prompts appear as **Pending** until conversation messages update; pure slash
 commands skip this preview. Draft text and attachment selections survive session
 navigation but reset on page refresh.
-
-If an agent switches sessions in the same terminal after `/clear`, `/resume`, or
-running a plan, use **Handoff** from the old session's **…** menu; unsent drafts
-stay on the old page.
 
 ### File uploads
 

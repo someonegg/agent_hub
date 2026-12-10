@@ -88,7 +88,6 @@ export const messages: Record<keyof typeof english, string> = {
   dropFilesToUpload: "拖放檔案以上傳",
   permissionMode: "權限模式",
   enableWorktree: "啟用 worktree",
-  ensureTheOriginalSessionHasExited: "請確認原工作階段程序已經退出。",
   error: "錯誤",
   exitSession: "退出工作階段",
 
@@ -159,7 +158,6 @@ export const messages: Record<keyof typeof english, string> = {
   recordedAnswers: "已記錄的回答",
   refresh: "重新整理",
 
-  replacementSessionUnavailable: "替代工作階段不可用",
   requestDetailsUnavailable: "請求詳情不可用。",
   resume: "恢復",
   resumeSession: "恢復工作階段",
@@ -195,7 +193,7 @@ export const messages: Record<keyof typeof english, string> = {
   startingAgent: "正在啟動智慧體",
   superseded: "已被替代",
   takePhoto: "拍照",
-  inputArea: "訊息輸入",
+  inputArea: "輸入",
   collapseTerminalPreview: "收合終端",
   terminalPreview: "終端",
   terminalPreviewConnectionClosed: "終端連線已關閉",

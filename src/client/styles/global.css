@@ -204,3 +204,36 @@ button:hover:not(:disabled, [aria-disabled="true"]) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.interaction-attachment-menu,
+.session-action-menu {
+  padding: 0.25rem;
+  background: var(--paper);
+  border: 1px solid var(--mist);
+  border-radius: var(--radius-control);
+  box-shadow: 0 4px 16px #0002;
+}
+:is(.interaction-attachment-menu, .session-action-menu) > button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--current);
+  background: transparent;
+  font-size: var(--text-control);
+  line-height: var(--leading-tight);
+  text-align: left;
+  cursor: pointer;
+}
+:is(.interaction-attachment-menu, .session-action-menu) > button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.interaction-attachment-menu, .session-action-menu) > button:hover:not(:disabled) {
+    background: var(--hover-surface);
+    border-color: var(--notice-border);
+  }
+}

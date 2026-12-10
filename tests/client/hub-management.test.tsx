@@ -570,9 +570,8 @@ describe("hub management", () => {
 
   it("portals status details into statusTarget and flips the action menu away from the right viewport edge", async () => {
     vi.spyOn(api, "handoffPaneBinding").mockRejectedValueOnce(new Error("portal handoff failed"));
-    const triggerTarget = document.createElement("div");
     const statusTarget = document.createElement("div");
-    document.body.append(triggerTarget, statusTarget);
+    document.body.append(statusTarget);
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 400 });
     const rectSpy = vi
@@ -584,21 +583,20 @@ describe("hub management", () => {
       });
     try {
       const session = { ...baseSession, sourceId: "native", status: "live" as const };
-      render(
+      const { container } = render(
         <ManageSession
           session={session}
           interaction={connectedInteraction}
-          triggerTarget={triggerTarget}
           statusTarget={statusTarget}
           onChanged={vi.fn()}
         />,
       );
-      fireEvent.click(within(triggerTarget).getByRole("button", { name: "Session management" }));
-      const popup = triggerTarget.querySelector<HTMLElement>(".session-action-menu")!;
+      fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+      const popup = container.querySelector<HTMLElement>(".session-action-menu")!;
       expect(popup.style.left).toBe("auto");
       expect(popup.style.right).toBe("0px");
 
-      fireEvent.click(within(triggerTarget).getByRole("button", { name: "Handoff" }));
+      fireEvent.click(screen.getByRole("button", { name: "Handoff" }));
       await flush();
       expect(within(statusTarget).getByRole("alert")).toHaveTextContent("portal handoff failed");
       expect(
@@ -607,7 +605,6 @@ describe("hub management", () => {
     } finally {
       rectSpy.mockRestore();
       Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
-      triggerTarget.remove();
       statusTarget.remove();
     }
   });
