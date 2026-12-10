@@ -46,10 +46,6 @@
   color: var(--ink);
   font-size: var(--text-control);
 }
-.session-management button {
-  padding: 0.6rem 1rem;
-  cursor: pointer;
-}
 .operation-status button {
   padding: 0.6rem 1rem;
   cursor: pointer;
@@ -82,9 +78,6 @@
   padding: 0;
   border: 0;
   margin: 0;
-}
-.session-management-detached {
-  display: contents;
 }
 .session-menu-host {
   position: relative;
@@ -122,30 +115,8 @@
   right: 0;
   top: calc(100% + 6px);
   z-index: 30;
-  padding: 0.5rem;
-  min-width: 10rem;
-  border: 1px solid var(--mist);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: 0 8px 30px rgb(33 49 56 / 8%);
-}
-@media (width >= 768px) {
-  .hub-topbar-actions .session-action-menu {
-    left: 0;
-    right: auto;
-  }
-}
-.session-action-menu button {
-  width: 100%;
-  min-height: 44px;
-  padding: 0.6rem 1rem;
-  border: 0;
-  text-align: left;
-  cursor: pointer;
-  color: var(--ink);
-  background: transparent;
-  border-radius: var(--radius-control);
-  font-size: var(--text-control);
+  width: max-content;
+  max-width: calc(100vw - 16px);
 }
 .session-operation-details {
   position: relative;
@@ -159,15 +130,8 @@
 .session-operation-details .interaction-error button {
   padding: 0 0.25rem;
 }
-.session-title-row:has(.session-operation-details :is(.operation-status, [role="alert"])) {
-  flex-wrap: wrap;
-}
 .session-management:has(.session-operation-details :is(.operation-status, [role="alert"])) {
   display: contents;
-}
-.session-management:has(.session-operation-details :is(.operation-status, [role="alert"]))
-  .session-operation-details {
-  flex-basis: 100%;
 }
 dialog.create-session {
   position: fixed;
@@ -194,9 +158,6 @@ dialog::backdrop {
   min-height: 44px;
   font-size: 1.3rem;
   cursor: pointer;
-}
-.session-action-menu button:hover {
-  background: var(--hover-surface);
 }
 .create-session input,
 .create-session select {

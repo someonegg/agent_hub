@@ -79,7 +79,11 @@ export function InteractionRegion({
   onTogglePreview,
 }: InteractionRegionProps) {
   useTranslation();
-  const interactionAvailable = interaction?.supported === true && interaction.state === "connected";
+  const binding = interaction?.supported ? interaction : null;
+  const state = binding?.state ?? "unavailable";
+  const interactionAvailable = state === "connected";
+  const activity = binding?.activity;
+  const supersededBySessionId = state === "superseded" ? binding?.supersededBySessionId : null;
   const preference = useSessionComposerPreference(sessionId);
   const { message, attachments } = useSessionDraft(sessionId);
   const hasDraft = message.length > 0 || attachments.length > 0;
@@ -117,24 +121,14 @@ export function InteractionRegion({
   const scrollToEnd = () => {
     messageScroll?.scrollTo({ top: messageScroll.scrollHeight, behavior: "instant" });
   };
-  const scrollToBottom = () => {
-    scrollToEdge(messageScroll, "bottom");
-  };
+  const scrollButtons = (
+    <>
+      <ScrollEdgeButton edge="bottom" onClick={() => scrollToEdge(messageScroll, "bottom")} />
+      <ScrollEdgeButton edge="top" onClick={() => scrollToEdge(messageScroll, "top")} />
+    </>
+  );
   const previewContentId = useId();
   const previewToggle = useRef<HTMLButtonElement | null>(null);
-  const status = interactionStatus(interaction?.supported ? interaction.state : "unavailable");
-  const statusLabel = (
-    <span className={`interaction-status interaction-status-${status.kind}`}>{status.label}</span>
-  );
-  const connectionStatus =
-    interaction?.supported && interaction.state === "unbound" ? (
-      <div className="interaction-connection-status">
-        {statusLabel}
-        <span className="resume-reason">{t("ensureTheOriginalSessionHasExited")}</span>
-      </div>
-    ) : (
-      statusLabel
-    );
   const previewElement = interactionAvailable ? (
     <TerminalPreview
       preview={preview}
@@ -154,133 +148,123 @@ export function InteractionRegion({
       }}
     />
   ) : null;
+  const dock = (
+    <section className="interaction-region" aria-label={t("sessionInteraction")}>
+      {interactionAvailable ? (
+        <div className="interaction-toolbar">
+          <button
+            type="button"
+            className="composer-toggle"
+            aria-expanded={inputExpanded}
+            onClick={() => {
+              const expanded = !inputExpanded;
+              setComposerExpanded(expanded);
+              preference.setExpanded(expanded);
+              if (expanded) setComposerFocusRequest((value) => value + 1);
+            }}
+          >
+            <svg
+              className="composer-toggle-icon"
+              width="8"
+              height="8"
+              viewBox="0 0 8 8"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d={inputExpanded ? "M0 2h8L4 6z" : "M2 0v8l4-4z"} />
+            </svg>
+            <span>{t("inputArea")}</span>
+          </button>
+          {activity === "working" || activity === "idle" ? (
+            <span className={`terminal-activity terminal-activity-${activity}`} role="status">
+              <span className="terminal-activity-dot" aria-hidden="true" />
+              {t(activity)}
+            </span>
+          ) : null}
+          {scrollButtons}
+          <button
+            type="button"
+            ref={previewToggle}
+            className="terminal-preview-toggle"
+            aria-expanded={previewExpanded}
+            aria-pressed={previewExpanded}
+            aria-label={t("terminalPreview")}
+            aria-controls={previewContentId}
+            onClick={onTogglePreview}
+          >
+            <svg
+              className="preview-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="m7 9 3 3-3 3M13 15h4" />
+            </svg>
+            <span>{t("terminalPreview")}</span>
+          </button>
+        </div>
+      ) : null}
+
+      {!interactionAvailable || recoveryActions ? (
+        <div className="interaction-recovery-bar">
+          {!interactionAvailable ? (
+            <span className="interaction-status interaction-status-warning">
+              {t(recoveryStatusLabels[state])}
+            </span>
+          ) : null}
+          {supersededBySessionId ? (
+            <InternalLink
+              href={sessionPath(supersededBySessionId)}
+              onNavigate={onNavigate ? () => onNavigate(supersededBySessionId) : undefined}
+            >
+              {t("goToBoundSession")}
+            </InternalLink>
+          ) : null}
+          {!interactionAvailable ? scrollButtons : null}
+          {recoveryActions ? (
+            <div className="interaction-management-actions">{recoveryActions}</div>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="interaction-region-content">
+        {operationStatus}
+        <InteractionComposer
+          sessionId={sessionId}
+          interactionAvailable={interactionAvailable}
+          actionsDisabled={actionsDisabled}
+          interactionSending={interactionSending}
+          composerExpanded={inputExpanded}
+          composerFocusRequest={composerFocusRequest}
+          previewExpanded={previewExpanded}
+          error={error}
+          errorDetail={errorDetail}
+          onDismissError={onDismissError}
+          onSendMessage={onSendMessage}
+          onExpandPreview={onExpandPreview}
+          scrollToEnd={scrollToEnd}
+        />
+      </div>
+    </section>
+  );
   return (
     <>
       {previewTarget ? createPortal(previewElement, previewTarget) : previewElement}
-      {dockTarget ? createPortal(renderDock(), dockTarget) : renderDock()}
+      {dockTarget ? createPortal(dock, dockTarget) : dock}
     </>
   );
-
-  function renderDock() {
-    return (
-      <section className="interaction-region" aria-label={t("sessionInteraction")}>
-        {interactionAvailable ? (
-          <div className="interaction-toolbar">
-            <button
-              type="button"
-              className="composer-toggle"
-              aria-expanded={inputExpanded}
-              onClick={() => {
-                const expanded = !inputExpanded;
-                setComposerExpanded(expanded);
-                preference.setExpanded(expanded);
-                if (expanded) setComposerFocusRequest((value) => value + 1);
-              }}
-            >
-              <svg
-                className="composer-toggle-icon"
-                width="8"
-                height="8"
-                viewBox="0 0 8 8"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d={inputExpanded ? "M0 2h8L4 6z" : "M2 0v8l4-4z"} />
-              </svg>
-              <span>{t("inputArea")}</span>
-            </button>
-            {interaction?.supported &&
-            (interaction.activity === "working" || interaction.activity === "idle") ? (
-              <span
-                className={`terminal-activity terminal-activity-${interaction.activity}`}
-                role="status"
-              >
-                <span className="terminal-activity-dot" aria-hidden="true" />
-                {interaction.activity === "working" ? t("working") : t("idle")}
-              </span>
-            ) : null}
-            <ScrollEdgeButton edge="bottom" onClick={scrollToBottom} />
-            <button
-              type="button"
-              ref={previewToggle}
-              className="terminal-preview-toggle"
-              aria-expanded={previewExpanded}
-              aria-pressed={previewExpanded}
-              aria-label={t("terminalPreview")}
-              aria-controls={previewContentId}
-              onClick={onTogglePreview}
-            >
-              <svg
-                className="preview-icon"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="4" width="18" height="16" rx="3" />
-                <path d="m7 9 3 3-3 3M13 15h4" />
-              </svg>
-              <span>{t("terminalPreview")}</span>
-            </button>
-          </div>
-        ) : null}
-
-        {status.kind !== "connected" || recoveryActions ? (
-          <div className="interaction-recovery-bar">
-            {status.kind !== "connected" ? connectionStatus : null}
-            {interaction?.supported && interaction.state === "superseded" ? (
-              interaction.supersededBySessionId ? (
-                <InternalLink
-                  href={sessionPath(interaction.supersededBySessionId)}
-                  onNavigate={
-                    onNavigate ? () => onNavigate(interaction.supersededBySessionId!) : undefined
-                  }
-                >
-                  {t("goToBoundSession")}
-                </InternalLink>
-              ) : (
-                <span>{t("replacementSessionUnavailable")}</span>
-              )
-            ) : null}
-            <ScrollEdgeButton edge="bottom" onClick={scrollToBottom} />
-            <div className="interaction-management-actions">{recoveryActions}</div>
-          </div>
-        ) : null}
-        <div className="interaction-region-content">
-          {operationStatus}
-          <InteractionComposer
-            sessionId={sessionId}
-            interactionAvailable={interactionAvailable}
-            actionsDisabled={actionsDisabled}
-            interactionSending={interactionSending}
-            composerExpanded={inputExpanded}
-            composerFocusRequest={composerFocusRequest}
-            previewExpanded={previewExpanded}
-            error={error}
-            errorDetail={errorDetail}
-            onDismissError={onDismissError}
-            onSendMessage={onSendMessage}
-            onExpandPreview={onExpandPreview}
-            scrollToEnd={scrollToEnd}
-          />
-        </div>
-      </section>
-    );
-  }
 }
 
-function interactionStatus(
-  state: "unbound" | "disconnected" | "connected" | "unknown" | "unavailable" | "superseded",
-): { kind: "warning" | "connected"; label: string } {
-  if (state === "superseded") return { kind: "warning", label: t("superseded") };
-  if (state === "disconnected") return { kind: "warning", label: t("disconnected") };
-  if (state === "unbound") return { kind: "warning", label: t("unbound") };
-  if (state === "unknown") return { kind: "warning", label: t("connectionUnknown") };
-  if (state === "unavailable") return { kind: "warning", label: t("unavailable") };
-  return { kind: "connected", label: t("connected") };
-}
+const recoveryStatusLabels = {
+  superseded: "superseded",
+  disconnected: "disconnected",
+  unbound: "unbound",
+  unknown: "connectionUnknown",
+  unavailable: "unavailable",
+} as const;

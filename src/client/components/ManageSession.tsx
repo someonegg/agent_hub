@@ -14,7 +14,6 @@ interface ManageSessionProps {
   management?: SessionAgent["management"];
   interaction?: InteractionResponse | null;
   session: SessionDetail;
-  triggerTarget?: HTMLElement | null;
   statusTarget?: HTMLElement | null;
   controller: OperationController;
   showStatus?: boolean;
@@ -26,7 +25,6 @@ export function ManageSession({
   management,
   interaction,
   session,
-  triggerTarget,
   statusTarget,
   controller,
   showStatus: showStatusProp,
@@ -97,16 +95,19 @@ export function ManageSession({
     }
   };
   const deleteDialog = useRef<HTMLDialogElement>(null);
+  const closeDeleteDialog = () => setDeleteOpen(false);
   useEffect(() => {
     if (deleteOpen) deleteDialog.current?.showModal();
     else deleteDialog.current?.close();
   }, [deleteOpen]);
   const menu = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const actionMenu = useRef<HTMLDivElement>(null);
+  const focusMenuOnOpen = useRef(false);
   const menuId = useId();
   const closeMenu = () => {
     setMenuOpen(false);
-    menu.current?.querySelector<HTMLButtonElement>(".session-menu-trigger")?.focus();
+    menuTrigger.current?.focus();
   };
   const startOperation = (request: () => Promise<HubOperation>) => {
     setHandoffError(null);
@@ -144,7 +145,10 @@ export function ManageSession({
   }, [menuOpen]);
   useEffect(() => {
     if (!menuOpen) return;
-    menu.current?.querySelector<HTMLButtonElement>(".session-action-menu button")?.focus();
+    if (focusMenuOnOpen.current) {
+      focusMenuOnOpen.current = false;
+      actionMenu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    }
     const close = (event: PointerEvent) => {
       if (!menu.current?.contains(event.target as Node)) setMenuOpen(false);
     };
@@ -160,12 +164,17 @@ export function ManageSession({
       }}
     >
       <button
+        ref={menuTrigger}
         type="button"
         className="session-menu-trigger"
         aria-label={t("sessionManagement")}
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? menuId : undefined}
-        onClick={() => setMenuOpen(!menuOpen)}
+        onClick={(event) => {
+          focusMenuOnOpen.current = !menuOpen && event.detail === 0;
+          if (!focusMenuOnOpen.current) event.currentTarget.focus({ preventScroll: true });
+          setMenuOpen(!menuOpen);
+        }}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <circle cx="3.25" cy="8" r="1.25" />
@@ -248,20 +257,15 @@ export function ManageSession({
     ) : null;
   return (
     <>
-      {triggerTarget ? createPortal(menuControls, triggerTarget) : null}
       {statusTarget && operationDetails ? createPortal(operationDetails, statusTarget) : null}
-      <div
-        className={
-          triggerTarget ? "session-management session-management-detached" : "session-management"
-        }
-      >
-        {triggerTarget ? null : menuControls}
+      <div className="session-management">
+        {menuControls}
         <dialog
           ref={deleteDialog}
           className="create-session"
           aria-label={t("deleteSession")}
-          onCancel={() => setDeleteOpen(false)}
-          onClose={() => setDeleteOpen(false)}
+          onCancel={closeDeleteDialog}
+          onClose={closeDeleteDialog}
         >
           <h2>{t("deleteSessionLabel")}</h2>
           <p>{t("deleteSessionConfirmation")}</p>
@@ -269,11 +273,11 @@ export function ManageSession({
             onSubmit={(event) => {
               event.preventDefault();
               if (busy) return;
-              setDeleteOpen(false);
+              closeDeleteDialog();
               startOperation(() => api.deleteSession(session.id));
             }}
           >
-            <button type="button" autoFocus onClick={() => setDeleteOpen(false)}>
+            <button type="button" autoFocus onClick={closeDeleteDialog}>
               {t("cancel")}
             </button>
             <button type="submit" disabled={busy}>

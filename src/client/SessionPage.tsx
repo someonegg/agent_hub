@@ -20,10 +20,8 @@ interface SessionPageProps {
   sessionDetail?: SessionDetailResponse | null;
   loadedOrdinalAtRequest?: number;
   onResetSessionWatch?: () => void;
-  topbarActionsTarget?: HTMLElement | null;
   topbarStatusTarget?: HTMLElement | null;
   onNavigate?: (id: string | null) => void;
-  onMessageScrollChange?: (element: HTMLDivElement | null) => void;
   onCatalogChanged?: () => void;
   onUpdatedAt?: (id: string, updatedAt: string | null) => void;
 }
@@ -35,10 +33,8 @@ export function SessionPage({
   onResetSessionWatch,
   cache,
   agents = [],
-  topbarActionsTarget = null,
   topbarStatusTarget = null,
   onNavigate,
-  onMessageScrollChange,
   onCatalogChanged,
   onUpdatedAt,
 }: SessionPageProps) {
@@ -126,7 +122,6 @@ export function SessionPage({
                   ?.management
               }
               key={sessionId}
-              triggerTarget={topbarActionsTarget}
               statusTarget={topbarStatusTarget}
               interaction={reader.context.interaction}
               controller={operation}
@@ -138,7 +133,6 @@ export function SessionPage({
           }
           context={reader.context}
           onNavigate={onNavigate}
-          onMessageScrollChange={onMessageScrollChange}
           readingPosition={cache?.readingPosition(sessionId) ?? null}
           onReadingPositionChange={handleReadingPositionChange}
           tailing={reader.tailing}

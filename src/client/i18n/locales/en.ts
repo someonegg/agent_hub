@@ -88,7 +88,6 @@ export const messages = {
   dropFilesToUpload: "Drop files to upload",
   permissionMode: "Permission mode",
   enableWorktree: "Enable worktree",
-  ensureTheOriginalSessionHasExited: "Ensure the original session has exited.",
   error: "Error",
   exitSession: "Exit session",
 
@@ -160,7 +159,6 @@ export const messages = {
   recordedAnswers: "Recorded answers",
   refresh: "Refresh",
 
-  replacementSessionUnavailable: "Replacement session unavailable",
   requestDetailsUnavailable: "Request details unavailable.",
   resume: "Resume",
   resumeSession: "Resume session",
@@ -196,7 +194,7 @@ export const messages = {
   startingAgent: "Starting agent",
   superseded: "Superseded",
   takePhoto: "Take photo",
-  inputArea: "Message Input",
+  inputArea: "Input",
   collapseTerminalPreview: "Collapse terminal",
   terminalPreview: "Terminal",
   terminalPreviewConnectionClosed: "Terminal connection closed",

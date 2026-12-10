@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { listNodes } from "../api/client";
@@ -11,10 +11,12 @@ export function NodeTabs({
   node,
   activeUrl,
   recentPaths,
+  brand,
 }: {
   node: string | undefined;
   activeUrl: string;
   recentPaths: ReadonlyMap<string, string>;
+  brand: ReactNode;
 }) {
   useTranslation();
   const [nodes, setNodes] = useState<{ id: string }[]>([]);
@@ -107,9 +109,7 @@ export function NodeTabs({
 
   return (
     <nav className="hub-header hub-node-tabs" aria-label={t("nodes")}>
-      <span className="hub-brand-icon">
-        <img className="brand-logo" src="/favicon.svg" alt="" width="24" height="24" />
-      </span>
+      {brand}
       <div className="hub-node-strip" ref={stripRef}>
         {overflow && (
           <button
@@ -121,7 +121,13 @@ export function NodeTabs({
             <span aria-hidden="true">‹</span>
           </button>
         )}
-        <div className="hub-node-viewport" ref={viewportRef} onScroll={updateEdges}>
+        <div
+          className="hub-node-viewport"
+          ref={viewportRef}
+          onScroll={updateEdges}
+          data-fade-left={overflow && !edges.left ? "" : undefined}
+          data-fade-right={overflow && !edges.right ? "" : undefined}
+        >
           <div className="hub-node-labels" ref={labelsRef}>
             {nodes.map(({ id }) => {
               const active = id === node;

@@ -124,13 +124,21 @@ body:has(.session-layout) {
   overflow-wrap: anywhere;
 }
 .reader-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   max-width: 100%;
   margin-top: 0.85rem;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
+}
+.reader-controls > .session-management,
+.reader-controls .session-menu-host {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.reader-controls .session-operation-details {
+  grid-column: 1 / -1;
 }
 .timeline {
   padding: var(--space-large) 0 0;
@@ -176,6 +184,8 @@ body:has(.session-layout) {
   font-size: var(--text-small);
 }
 .session-information {
+  grid-column: 1 / -1;
+  grid-row: 1;
   min-width: 0;
 }
 .session-information p {

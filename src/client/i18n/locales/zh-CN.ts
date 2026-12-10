@@ -88,7 +88,6 @@ export const messages: Record<keyof typeof english, string> = {
   dropFilesToUpload: "拖放文件以上传",
   permissionMode: "权限模式",
   enableWorktree: "启用 worktree",
-  ensureTheOriginalSessionHasExited: "请确认原会话进程已经退出。",
   error: "错误",
   exitSession: "退出会话",
 
@@ -159,7 +158,6 @@ export const messages: Record<keyof typeof english, string> = {
   recordedAnswers: "已记录的回答",
   refresh: "刷新",
 
-  replacementSessionUnavailable: "替代会话不可用",
   requestDetailsUnavailable: "请求详情不可用。",
   resume: "恢复",
   resumeSession: "恢复会话",
@@ -195,7 +193,7 @@ export const messages: Record<keyof typeof english, string> = {
   startingAgent: "正在启动智能体",
   superseded: "已被替代",
   takePhoto: "拍照",
-  inputArea: "消息输入",
+  inputArea: "输入",
   collapseTerminalPreview: "收起终端",
   terminalPreview: "终端",
   terminalPreviewConnectionClosed: "终端连接已关闭",

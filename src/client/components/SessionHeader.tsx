@@ -26,7 +26,6 @@ export function SessionHeader({ attachCommand, management, session }: SessionHea
           <h2 id="session-title" tabIndex={-1}>
             {session.title}
           </h2>
-          {management}
         </div>
         <div className="session-metadata">
           <StatusBadge status={session.status} />
@@ -65,6 +64,7 @@ export function SessionHeader({ attachCommand, management, session }: SessionHea
               </p>
             </div>
           </details>
+          {management}
         </div>
       </div>
     </header>

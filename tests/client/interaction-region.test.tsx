@@ -157,7 +157,7 @@ describe("interaction region", () => {
       view.rerender(<StatefulInteractionRegion {...handlers} interaction={state} />);
       expect(screen.getByRole("region", { name: "Session interaction" })).toBeVisible();
       expect(screen.queryByRole("button", { name: "Terminal" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Message Input" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Input" })).not.toBeInTheDocument();
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Terminal" })).not.toBeInTheDocument();
     }
@@ -236,9 +236,11 @@ describe("interaction region", () => {
 
     screen.getByLabelText("Terminal content").focus();
     await user.tab();
-    expect(screen.getByRole("button", { name: "Message Input" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Input" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Scroll to bottom" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Scroll to top" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
 
@@ -380,7 +382,6 @@ it("shows the takeover even on first load, with no link when its session is miss
     />,
   );
   expect(screen.getByText("Superseded")).toBeVisible();
-  expect(screen.getByText("Replacement session unavailable")).toBeVisible();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 
@@ -857,7 +858,7 @@ it("retains attachment drafts across sessions and failed sends, enforces message
       target: { files: [new File(["report"], "report.txt")] },
     });
     await screen.findByRole("button", { name: "Remove report.txt" });
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     view.rerender(session("b"));
     expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
@@ -912,6 +913,7 @@ function uploadResult(path: string): UploadAttachment {
 
 it("preserves drafts and expanded preview across language changes and independent composer collapse", async () => {
   updatePreferences({ language: "en" });
+  const user = userEvent.setup();
   const callbacks = props(interaction("connected"));
   render(
     <SessionDraftProvider>
@@ -919,29 +921,28 @@ it("preserves drafts and expanded preview across language changes and independen
     </SessionDraftProvider>,
   );
   const composer = screen.getByRole("textbox", { name: "Message to agent" });
-  fireEvent.change(composer, { target: { value: "Keep this draft /original/path" } });
-  fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
+  const draft = "Keep this draft /original/path";
+  fireEvent.change(composer, { target: { value: draft } });
+  await user.click(screen.getByRole("button", { name: "Terminal" }));
   try {
     act(() => updatePreferences({ language: "zh-CN" }));
-    expect(screen.getByRole("textbox", { name: "发送给智能体的消息" })).toBe(composer);
-    expect(composer).toHaveValue("Keep this draft /original/path");
-    expect(screen.getByRole("button", { name: "终端" })).toHaveAttribute("aria-expanded", "true");
+    const getComposer = () => screen.queryByRole("textbox", { name: "发送给智能体的消息" });
+    const terminal = screen.getByRole("button", { name: "终端" });
+    const input = screen.getByRole("button", { name: "输入" });
+    expect(getComposer()).toBe(composer);
+    expect(composer).toHaveValue(draft);
+    expect(terminal).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(input);
+    expect(getComposer()).not.toBeInTheDocument();
+    expect(terminal).toHaveAttribute("aria-expanded", "true");
+    await user.click(input);
+    expect(getComposer()).toHaveValue(draft);
+    expect(getComposer()).toHaveFocus();
     expect(callbacks.onSendMessage).not.toHaveBeenCalled();
   } finally {
     act(() => updatePreferences({ language: "en" }));
-    cleanup();
-    sessionStorage.clear();
   }
-
-  const user = userEvent.setup();
-  render(<InteractionRegion {...props(interaction("connected"))} previewExpanded />);
-  await user.type(screen.getByRole("textbox"), "draft survives");
-  await user.click(screen.getByRole("button", { name: "Message Input" }));
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Terminal" })).toHaveAttribute("aria-expanded", "true");
-  await user.click(screen.getByRole("button", { name: "Message Input" }));
-  expect(screen.getByRole("textbox")).toHaveValue("draft survives");
-  expect(screen.getByRole("textbox")).toHaveFocus();
 });
 
 it("keeps idle and working status visible and independent from the terminal preview toggle", async () => {
@@ -1026,19 +1027,19 @@ describe("composer entry state", () => {
   it("persists manual choices across provider replacement without saving drafts and applies resumed expansion", () => {
     const view = render(session("persisted"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "memory only" } });
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     view.unmount();
     expect(sessionStorage.getItem("ahub.browser-state.v1")).not.toContain("memory only");
     render(session("persisted"));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.getByRole("textbox")).toHaveValue("");
 
     cleanup();
     sessionStorage.clear();
 
     const resumed = render(session("resumed", true));
-    const toggle = screen.getByRole("button", { name: "Message Input" });
+    const toggle = screen.getByRole("button", { name: "Input" });
     // Save an explicit collapsed choice.
     fireEvent.click(toggle);
     fireEvent.click(toggle);
@@ -1054,12 +1055,12 @@ describe("composer entry state", () => {
   it("resolves automatic defaults, explicit choices, message readiness, and unsent drafts", () => {
     const shortView = render(session("short"));
     expect(screen.getByRole("textbox")).not.toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     shortView.rerender(session("other"));
     expect(screen.getByRole("textbox")).toBeVisible();
     shortView.rerender(session("short"));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.getByRole("textbox")).toHaveFocus();
     shortView.rerender(session("other"));
     shortView.rerender(session("short", true));
@@ -1083,7 +1084,7 @@ describe("composer entry state", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     longView.rerender(session("long", false));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     longView.rerender(session("other"));
     longView.rerender(session("long", true));
     expect(screen.getByRole("textbox")).toBeVisible();
@@ -1093,7 +1094,7 @@ describe("composer entry state", () => {
 
     const draftView = render(session("draft"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "unsent" } });
-    fireEvent.click(screen.getByRole("button", { name: "Message Input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     draftView.rerender(session("other"));
     draftView.rerender(session("draft", true));

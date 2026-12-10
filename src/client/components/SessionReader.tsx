@@ -22,7 +22,6 @@ interface SessionReaderProps {
   managementBusy?: boolean;
   management?: ReactNode;
   onNavigate?: (sessionId: string) => void;
-  onMessageScrollChange?: (element: HTMLDivElement | null) => void;
   readingPosition?: ReadingPosition | null;
   onReadingPositionChange?: (position: ReadingPosition) => void;
   context: SessionMessagesResponse;
@@ -40,7 +39,6 @@ export function SessionReader({
   managementBusy,
   management,
   onNavigate,
-  onMessageScrollChange,
   readingPosition = null,
   onReadingPositionChange,
   context,
@@ -57,10 +55,6 @@ export function SessionReader({
   const reader = useRef<HTMLDivElement | null>(null);
   const [messageScroll, setMessageScroll] = useState<HTMLDivElement | null>(null);
   const hasMore = !tailing && hasMoreMessages(context);
-  useEffect(() => {
-    onMessageScrollChange?.(messageScroll);
-    return () => onMessageScrollChange?.(null);
-  }, [messageScroll, onMessageScrollChange]);
   useSessionScroll({
     messageScroll,
     reader,

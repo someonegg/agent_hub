@@ -59,7 +59,7 @@ async function capture(
     if ((await previewToggle.getAttribute("aria-expanded")) !== state) await previewToggle.click();
     await previewToggle.and(demo.locator(`[aria-expanded="${state}"]`)).waitFor();
   };
-  const composerToggle = demo.getByRole("button", { name: label("Message Input"), exact: true });
+  const composerToggle = demo.getByRole("button", { name: label("Input"), exact: true });
   const openComposer = async () => {
     await composerToggle.waitFor();
     if ((await composerToggle.getAttribute("aria-expanded")) !== "true")
@@ -196,7 +196,7 @@ async function capture(
     }
     await demo.keyboard.press("Tab");
     const buttons = demo.locator(
-      ".interaction-toolbar button, .interaction-actions button, .terminal-key, .hub-topbar-actions button",
+      ".interaction-toolbar button, .interaction-actions button, .terminal-key, .session-management button, .hub-brand-icon button",
     );
     for (const button of await buttons.all()) {
       if (!(await button.isVisible()) || !(await button.isEnabled())) continue;
@@ -315,6 +315,7 @@ async function capture(
     await composer.fill(original);
     if (await demo.locator(".interaction-recovery-bar").count())
       throw new Error("Empty interaction recovery bar");
+    await setPreviewState("false");
     await demo.getByRole("button", { name: label("Session management"), exact: true }).click();
     const menu = demo.locator(".session-action-menu");
     const labels = await menu.locator("button").allTextContents();
@@ -823,21 +824,21 @@ async function capture(
   async function verifySidebarCollapse() {
     // Collapsing must reclaim the sidebar width without remounting the composer.
     const sidebarToggle = demo.locator(".hub-sidebar-toggle:visible");
+    const sidebar = demo.locator(".hub-sidebar");
     const draftBeforeCollapse = demo.locator("textarea");
     await draftBeforeCollapse.fill("Sidebar toggle keeps this draft");
     const originalComposer = await draftBeforeCollapse.elementHandle();
     for (const width of [1440, 1024, 768]) {
       await demo.setViewportSize({ width, height: 1500 });
+      const sidebarWidth = (await sidebar.boundingBox()).width;
       const expandedWidth = await demo.locator(".hub-content").evaluate((el) => el.clientWidth);
       await sidebarToggle.click();
-      if (await demo.locator(".hub-sidebar").isVisible())
-        throw new Error("Collapsed sidebar remains visible");
+      if (await sidebar.isVisible()) throw new Error("Collapsed sidebar remains visible");
       const collapsedWidth = await demo.locator(".hub-content").evaluate((el) => el.clientWidth);
-      if (collapsedWidth - expandedWidth !== 302)
+      if (collapsedWidth - expandedWidth !== sidebarWidth)
         throw new Error("Collapsing did not reclaim sidebar width");
       await sidebarToggle.click();
-      if (!(await demo.locator(".hub-sidebar").isVisible()))
-        throw new Error("Sidebar did not expand");
+      if (!(await sidebar.isVisible())) throw new Error("Sidebar did not expand");
     }
     if (
       !(await draftBeforeCollapse.evaluate((el, original) => el === original, originalComposer)) ||
@@ -1172,6 +1173,7 @@ async function capture(
     await demo.route("**/api/v1/operations/docs-delete-exit", (route) =>
       route.fulfill({ json: deletion() }),
     );
+    await setPreviewState("false");
     await demo.getByRole("button", { name: label("Session management"), exact: true }).click();
     await demo.getByRole("button", { name: label("Delete session"), exact: true }).click();
     await demo.getByRole("button", { name: label("Confirm delete"), exact: true }).click();
