@@ -1,7 +1,7 @@
 html:has(.session-layout),
 body:has(.session-layout) {
-  overflow: hidden;
-  min-height: 0;
+  overscroll-behavior: none;
+  min-height: 100dvh;
 }
 .reader-welcome {
   display: grid;
@@ -114,11 +114,13 @@ body:has(.session-layout) {
   color: var(--ink-soft);
   font-size: var(--text-small);
 }
+.session-id,
 .session-source-id {
   margin-top: 0.45rem;
   color: var(--ink-soft);
   font-size: var(--text-small);
 }
+.session-id code,
 .session-source-id code {
   font-family: var(--mono-font);
   overflow-wrap: anywhere;

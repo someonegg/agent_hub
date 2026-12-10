@@ -14,7 +14,7 @@
 }
 .interaction-input-wrap {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
 }
 .interaction-composer textarea {
   display: block;
@@ -35,6 +35,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  align-self: flex-end;
   flex-shrink: 0;
   padding: 0.35rem 0.35rem 0.35rem 0;
   background: transparent;
