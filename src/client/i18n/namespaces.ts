@@ -95,6 +95,7 @@ export const namespaceKeys = {
     "scrollableMathFormula",
     "scrollableTable",
     "selected",
+    "sessionID",
     "sessionInformation",
     "sessionNotFound",
     "sessionTimeline",

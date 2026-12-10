@@ -16,12 +16,18 @@ import { firstPage, SESSION_ID } from "./session.fixtures";
 // @vitest-environment jsdom
 
 describe("session reader components", () => {
-  it("closes session information when switching sessions", async () => {
+  it("shows both session IDs in order and closes session information when switching sessions", async () => {
     const user = userEvent.setup();
     const header = (id: string) => <SessionHeader session={{ ...firstPage.session, id }} />;
     const view = render(header("first"));
+    const sessionId = screen.getByText("Session ID ·");
+    const originalId = screen.getByText("Original session ID ·");
+    expect(sessionId).not.toBeVisible();
     await user.click(screen.getByText("Session information"));
-    expect(screen.getByText("Session information").closest("details")).toHaveAttribute("open");
+    expect(sessionId).toBeVisible();
+    expect(sessionId).toHaveTextContent("Session ID · first");
+    expect(originalId).toHaveTextContent(`Original session ID · ${firstPage.session.sourceId}`);
+    expect(sessionId.nextElementSibling).toBe(originalId);
     view.rerender(header("second"));
     expect(screen.getByText("Session information").closest("details")).not.toHaveAttribute("open");
   });

@@ -179,6 +179,7 @@ export const messages: Record<keyof typeof english, string> = {
   sessionList: "工作階段列表",
 
   sessionAgent: "工作階段智慧體",
+  sessionID: "工作階段 ID ·",
   sessionInformation: "工作階段資訊",
   sessionInteraction: "工作階段互動",
   sessionIsBusyTryAgainLater: "工作階段正忙，請稍後重試",

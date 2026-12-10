@@ -180,6 +180,7 @@ export const messages = {
   sessionList: "Session list",
 
   sessionAgent: "Session agent",
+  sessionID: "Session ID ·",
   sessionInformation: "Session information",
   sessionInteraction: "Session interaction",
   sessionIsBusyTryAgainLater: "Session is busy; try again later",

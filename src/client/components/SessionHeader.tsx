@@ -53,6 +53,9 @@ export function SessionHeader({ attachCommand, management, session }: SessionHea
                 {t("workingDirectory")} <code>{session.workingDirectory ?? t("unavailable")}</code>
               </p>
               <p className="session-origin">{sessionOriginLabel(session.origin)}</p>
+              <p className="session-id">
+                {t("sessionID")} <code>{session.id}</code>
+              </p>
               <p className="session-source-id">
                 {t("originalSessionID")} <code>{session.sourceId}</code>
               </p>
