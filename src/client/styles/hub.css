@@ -1,13 +1,21 @@
-.hub {
-  display: grid;
+html:has(.hub),
+body:has(.hub) {
+  overscroll-behavior: none;
   min-height: 100dvh;
+}
+.hub {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--session-viewport-top, 0px);
+  height: var(--session-viewport-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
 }
 .hub-sidebar {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100dvh;
+  height: 100%;
+  min-height: 0;
   border-right: 1px solid var(--mist);
   display: flex;
   flex-direction: column;
@@ -136,6 +144,9 @@
 }
 .hub-content {
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
 }
 .hub-welcome {
   padding: 18vh clamp(1.5rem, 5vw, 5rem);
@@ -360,7 +371,6 @@
     display: block;
   }
   .hub-sidebar {
-    position: static;
     width: 100%;
   }
   .hub.has-session .hub-sidebar {
@@ -456,27 +466,19 @@
   min-height: var(--control-height);
   border: 1px solid var(--mist);
 }
-.hub.has-session:has(.session-layout) {
-  position: fixed;
-  inset-inline: 0;
-  top: var(--session-viewport-top, 0px);
-  height: var(--session-viewport-height, 100dvh);
-  min-height: 0;
-  overflow: hidden;
-}
 .hub.has-session:has(.session-layout) .hub-content {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  height: 100%;
+  overflow: hidden;
 }
 
 .hub-with-header {
   --hub-header-height: 44px;
 }
 .hub-header {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset-inline: 0;
+  top: var(--session-viewport-top, 0px);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -598,22 +600,9 @@
   outline-offset: -2px;
 }
 .hub-with-header .hub {
-  min-height: calc(100dvh - var(--hub-header-height));
-}
-.hub-with-header .hub-sidebar {
-  top: var(--hub-header-height);
+  top: calc(var(--session-viewport-top, 0px) + var(--hub-header-height));
   height: calc(var(--session-viewport-height, 100dvh) - var(--hub-header-height));
 }
 .hub-with-header .catalog-filters {
   margin-block-start: 8px;
-}
-.hub-with-header:has(.session-layout) .hub-header {
-  position: fixed;
-  inset-inline: 0;
-  top: var(--session-viewport-top, 0px);
-}
-.hub-with-header .hub.has-session:has(.session-layout) {
-  min-height: 0;
-  top: calc(var(--session-viewport-top, 0px) + var(--hub-header-height));
-  height: calc(var(--session-viewport-height, 100dvh) - var(--hub-header-height));
 }

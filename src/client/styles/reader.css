@@ -1,7 +1,7 @@
 html:has(.session-layout),
 body:has(.session-layout) {
-  overflow: hidden;
-  min-height: 0;
+  overscroll-behavior: none;
+  min-height: 100dvh;
 }
 .reader-welcome {
   display: grid;
