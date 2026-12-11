@@ -9,7 +9,7 @@ import type { SessionReader } from "../application/session-reader.js";
 import { resolveHomeDirectory } from "../config.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
-import { setFileETagAndCheckMatch } from "./file-etag.js";
+import { matchesIfMatch, setETagAndCheckMatch, weakFileETag } from "./file-etag.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
 import { isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
@@ -165,10 +165,21 @@ export function createUploadContentRoutes(
       url.searchParams.get("inline") === "1" &&
       isPreviewableUploadType(attachment.type);
     const previewType = thumbnailPath ? "image/webp" : inline ? attachment.type : null;
-    applyResponsePolicy(response, { kind: "binary", preview: previewType !== null });
     const { handle, info } = opened;
-    const variant = thumbnailPath ? "thumbnail" : "inline";
-    if (previewType && setFileETagAndCheckMatch(response, info, `${attachmentId}-${variant}-`)) {
+    const etag = thumbnailPath
+      ? weakFileETag(info, `${attachmentId}-thumbnail-`)
+      : inline
+        ? `"upload-${attachmentId}-original"`
+        : null;
+    if (etag && !matchesIfMatch(response, etag)) {
+      await handle.close();
+      response.statusCode = 412;
+      applyResponsePolicy(response, { kind: "api" });
+      response.end();
+      return true;
+    }
+    applyResponsePolicy(response, { kind: "binary", preview: previewType !== null });
+    if (etag && setETagAndCheckMatch(response, etag)) {
       response.statusCode = 304;
       await handle.close();
       response.end();

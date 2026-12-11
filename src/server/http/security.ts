@@ -24,6 +24,7 @@ const TRANSIENT_CONTENT_HEADERS = [
   "Content-Encoding",
   "Accept-Ranges",
   "Content-Range",
+  "ETag",
 ] as const;
 
 export type ResponsePolicy =
