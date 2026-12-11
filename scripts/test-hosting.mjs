@@ -7,9 +7,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
+import sharp from "sharp";
+
 import { DiffStore } from "../dist/server/server/hosting/diff-store.js";
+import { FileStore } from "../dist/server/server/hosting/file-store.js";
 import { HostingStore } from "../dist/server/server/hosting/store.js";
 import { createServer, listenServer } from "../dist/server/server/http/create-server.js";
+import { createNodeProxy } from "../dist/server/server/http/node-proxy.js";
 import {
   TEST_CA,
   TEST_CLIENT_CERTIFICATE,
@@ -83,6 +87,11 @@ try {
 `,
   );
   const diff = await new DiffStore(hosting).publish(diffFile, "Review · Friendlier greetings");
+  const imagePath = join(directory, "wide.png");
+  await sharp({ create: { width: 1600, height: 240, channels: 3, background: "#123456" } })
+    .png()
+    .toFile(imagePath);
+  const image = await new FileStore(hosting).publish(imagePath);
   const config = {
     agents: [],
     host: "127.0.0.1",
@@ -96,9 +105,11 @@ try {
   await listenServer(server, 0, config.host);
   servers.push(server);
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const multi = createServer({
-    ...config,
-    mode: { kind: "hub", nodes: [{ id: "demo", url: new URL(origin) }] },
+  const mode = { kind: "hub", nodes: [{ id: "demo", url: new URL(origin) }] };
+  const proxy = createNodeProxy(mode);
+  const multi = createServer({ ...config, mode }, proxy.route, () => {}, proxy, {
+    filePreviewStatus: proxy.filePreviewStatus,
+    diffPageStatus: proxy.diffPageStatus,
   });
   await listenServer(multi, 0, config.host);
   servers.push(multi);
@@ -195,6 +206,21 @@ try {
       }
       await route.fulfill({ response, json: data });
     });
+    const imagePage = await context.newPage();
+    for (const [width, url] of [
+      [1280, settings.origin + settings.imageUrl],
+      [390, settings.multiOrigin + "/nodes/demo" + settings.imageUrl],
+    ]) {
+      await imagePage.setViewportSize({ width, height: 900 });
+      if ((await imagePage.goto(url)).status() !== 200)
+        throw new Error("Could not open shared image preview " + url);
+      const image = imagePage.getByRole("img", { name: "wide.png" });
+      await image.evaluate((element) => element.decode());
+      const bounds = await image.boundingBox();
+      if (!bounds || bounds.width <= 0 || bounds.x < 0 || bounds.x + bounds.width > width)
+        throw new Error("Shared image does not fit the viewport");
+    }
+    await imagePage.close();
     const history = await context.newPage();
     for (const [origin, pagePrefix, apiPrefix] of [
       [settings.origin, "", "/api/v1"],
@@ -394,6 +420,7 @@ try {
   const settings = {
     origin,
     multiOrigin,
+    imageUrl: image.url,
     diffUrl: diff.url,
     secureDiffUrl: secureDiff.url,
     diffScreenshot: diffScreenshot,

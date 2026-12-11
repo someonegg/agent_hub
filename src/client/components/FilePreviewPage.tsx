@@ -46,8 +46,14 @@ function renderPreviewBody(
       </div>
     );
   }
-  if (entry.preview === "audio" || entry.preview === "video") {
-    return <MediaFilePreview kind={entry.preview} src={inlineHref} title={entry.title} />;
+  if (entry.preview === "audio" || entry.preview === "video" || entry.preview === "image") {
+    return (
+      <MediaFilePreview
+        kind={entry.preview}
+        src={inlineHref}
+        title={entry.preview === "image" ? entry.filename : entry.title}
+      />
+    );
   }
   if (entry.preview === "markdown") {
     return (

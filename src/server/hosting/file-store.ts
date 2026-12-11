@@ -29,6 +29,7 @@ const PREVIEW_KINDS = new Set<FilePreviewKind>([
   "audio",
   "video",
   "pdf",
+  "image",
 ]);
 const TEXT_EXTENSIONS = new Set([
   ".txt",
@@ -43,6 +44,14 @@ const TEXT_EXTENSIONS = new Set([
   ".conf",
 ]);
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+};
 const AUDIO_MIME_TYPES: Record<string, string> = {
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
@@ -99,6 +108,7 @@ export function inlinePreviewMimeType(
   preview: FilePreviewKind | null,
 ): string | null {
   const extension = extname(filename).toLowerCase();
+  if (preview === "image") return IMAGE_MIME_TYPES[extension] ?? null;
   if (preview === "audio") return AUDIO_MIME_TYPES[extension] ?? null;
   if (preview === "video") return VIDEO_MIME_TYPES[extension] ?? null;
   if (preview === "pdf" && extension === ".pdf") return "application/pdf";
@@ -110,6 +120,7 @@ function previewKindForExtension(filename: string): FilePreviewKind | null {
   if (MARKDOWN_EXTENSIONS.has(extension)) return "markdown";
   if (extension === ".json") return "json";
   if (TEXT_EXTENSIONS.has(extension)) return "text";
+  if (extension in IMAGE_MIME_TYPES) return "image";
   if (extension in AUDIO_MIME_TYPES) return "audio";
   if (extension in VIDEO_MIME_TYPES) return "video";
   if (extension === ".pdf") return "pdf";

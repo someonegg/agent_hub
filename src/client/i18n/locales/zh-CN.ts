@@ -217,6 +217,7 @@ export const messages: Record<keyof typeof english, string> = {
 
   unableToLoadDiff: "无法加载差异。",
   unableToLoadUploads: "无法加载上传记录",
+  unableToPreviewImage: "预览不可用，请下载后查看。",
   unableToPreviewMedia: "浏览器无法播放此媒体文件，请下载后查看。",
   unavailable: "不可用",
   unbound: "未绑定",

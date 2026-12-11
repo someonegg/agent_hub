@@ -119,6 +119,13 @@
   background: var(--surface);
 }
 
+.file-preview-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
 .file-preview-media {
   border: 1px solid var(--mist);
   border-radius: 8px;
