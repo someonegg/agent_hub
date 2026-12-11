@@ -16,9 +16,8 @@ failure `500`. Mutations reject cross-origin requests. Content/deletion are
 session-scoped; non-preview types (including HTML/SVG) download even with
 `?inline=1`. Originals and thumbnails use `nosniff` and sandbox CSP. Inline
 image previews and thumbnails use `private, max-age=86400`; downloads use
-`private, no-store`. Each preview variant has its own weak `ETag`. If the
-preview still exists and `If-None-Match` matches, the server returns `304`
-without a response body.
+`private, no-store`. Inline originals have a strong ETag, and thumbnails
+have a weak ETag.
 
 Thumbnails for PNG, JPEG, GIF, WebP, and AVIF are static, auto-oriented WebP
 images up to 360 × 280 without enlargement, with a 40-million-pixel input limit.
@@ -115,10 +114,11 @@ Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files withou
 a preview use `preview: null`. The preview page navigates to the inline URL
 when the recorded preview kind is `pdf`.
 
-Inline file `GET` supports a single byte range and uses `private, max-age=86400`.
-Downloads, metadata APIs, and preview pages use `private, no-store`. All file
-streams use `nosniff` and `X-Frame-Options: DENY`. The `sandbox` CSP applies to
-downloads and inline images/audio/video. Native PDF viewers require its omission.
+Inline file `GET` supports a single byte range. Inline files use
+`private, max-age=86400` and have a strong ETag. Downloads, metadata APIs, and
+preview pages use `private, no-store`. All file streams use `nosniff` and
+`X-Frame-Options: DENY`. The `sandbox` CSP applies to downloads and inline
+images/audio/video. Native PDF viewers require its omission.
 
 ### Temporary diffs
 

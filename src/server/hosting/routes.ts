@@ -5,6 +5,7 @@ import { pipeline } from "node:stream";
 
 import { parseFileViewPath } from "../../shared/workspace-path.js";
 import { sendCompressedFile } from "../http/compression.js";
+import { matchesIfMatch, setETagAndCheckMatch } from "../http/file-etag.js";
 import { mimeTypeForPath } from "../http/mime-types.js";
 import { isSameOrigin } from "../http/origin.js";
 import {
@@ -115,16 +116,10 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         url.searchParams.get("inline") === "1"
           ? inlinePreviewMimeType(entry.metadata.filename, entry.metadata.preview)
           : null;
-      const rangeHeader = request.headers.range;
-      const range =
-        inlineMime && !head && typeof rangeHeader === "string"
-          ? parseByteRange(rangeHeader, entry.size)
-          : null;
-      if (range === "invalid") {
-        response.statusCode = 416;
+      const etag = inlineMime ? `"hosted-${entry.metadata.id}"` : null;
+      if (etag && !matchesIfMatch(response, etag)) {
+        response.statusCode = 412;
         applyResponsePolicy(response, { kind: "api" });
-        response.setHeader("Content-Range", `bytes */${entry.size}`);
-        response.setHeader("Content-Length", 0);
         response.end();
         return true;
       }
@@ -133,6 +128,28 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         preview: Boolean(inlineMime),
         sandbox: inlineMime !== "application/pdf",
       });
+      if (etag && setETagAndCheckMatch(response, etag)) {
+        response.statusCode = 304;
+        response.end();
+        return true;
+      }
+      const { range: rangeHeader, "if-range": ifRange } = request.headers;
+      const range =
+        etag &&
+        !head &&
+        rangeHeader !== undefined &&
+        (ifRange === undefined || (typeof ifRange === "string" && ifRange.trim() === etag))
+          ? parseByteRange(rangeHeader, entry.size)
+          : null;
+      if (range === "invalid") {
+        response.statusCode = 416;
+        applyResponsePolicy(response, { kind: "api" });
+        response.removeHeader("ETag");
+        response.setHeader("Content-Range", `bytes */${entry.size}`);
+        response.setHeader("Content-Length", 0);
+        response.end();
+        return true;
+      }
       if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
       response.setHeader("Content-Type", inlineMime ?? "application/octet-stream");
       response.setHeader(

@@ -677,7 +677,8 @@ it("generates small thumbnails after upload and serves cached WebP without chang
   const bytes = Buffer.from(await thumbnail.arrayBuffer());
   expect(await sharp(bytes).metadata()).toMatchObject({ width: 360, height: 270, format: "webp" });
   expect(bytes.length).toBeLessThan(original.length);
-  const content = await fetch(`${url}?inline=1`);
+  const content = await fetch(`${url}?inline=1`, { headers: { Range: "bytes=0-3" } });
+  expect(content.status).toBe(200);
   expect(content.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   expect(content.headers.get("cache-control")).toBe(thumbnail.headers.get("cache-control"));
   expect(content.headers.get("content-disposition")).toMatch(/^inline;/);
@@ -690,15 +691,43 @@ it("generates small thumbnails after upload and serves cached WebP without chang
     { href: url + "/thumbnail", etag: thumbnail.headers.get("etag")! },
     { href: url + "?inline=1", etag: content.headers.get("etag")! },
   ];
-  expect(previews[0].etag).not.toBe(previews[1].etag);
+  expect(previews[0].etag).toMatch(/^W\//);
+  expect(thumbnailHead.headers.get("etag")).toBe(previews[0].etag);
+  expect(previews[1].etag).toBe(`"upload-${attachment.id}-original"`);
+  expect(contentHead.headers.get("etag")).toBe(previews[1].etag);
   for (const { href, etag } of previews) {
-    expect(etag).toMatch(/^W\//);
-    const conditional = await fetch(href, { headers: { "If-None-Match": etag } });
+    const conditional = await fetch(href, {
+      headers: {
+        "If-None-Match": `"other", ${etag.startsWith("W/") ? etag.slice(2) : `W/${etag}`}`,
+      },
+    });
     expect(conditional.status).toBe(304);
     expect(conditional.headers.get("etag")).toBe(etag);
     expect(conditional.headers.get("cache-control")).toBe("private, max-age=86400");
     expect(await conditional.text()).toBe("");
   }
+  for (const { href, etag, ifMatch, status } of [
+    { ...previews[0], ifMatch: previews[0].etag, status: 412 },
+    { ...previews[0], ifMatch: previews[0].etag.slice(2), status: 412 },
+    { ...previews[0], ifMatch: "*", status: 304 },
+    { ...previews[1], ifMatch: '"old"', status: 412 },
+    { ...previews[1], ifMatch: `W/${previews[1].etag}`, status: 412 },
+    { ...previews[1], ifMatch: previews[1].etag, status: 304 },
+    { ...previews[1], ifMatch: "*", status: 304 },
+  ]) {
+    const response = await fetch(href, {
+      headers: { "If-Match": ifMatch, "If-None-Match": etag },
+    });
+    expect(response.status, `${href} ${ifMatch}`).toBe(status);
+    expect(await response.text(), `${href} ${ifMatch}`).toBe("");
+  }
+
+  const download = await fetch(url, { headers: { "If-None-Match": "*" } });
+  expect(download.status).toBe(200);
+  expect(download.headers.get("etag")).toBeNull();
+  expect(download.headers.get("cache-control")).toBe("private, no-store");
+  expect(Buffer.from(await download.arrayBuffer())).toEqual(original);
+
   await store.delete(attachment.sessionId, attachment.id);
   expect(await readdir(join(attachment.path, ".."))).toEqual([]);
   for (const { href, etag } of previews)

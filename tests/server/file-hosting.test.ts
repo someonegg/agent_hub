@@ -284,6 +284,7 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
 
   const imageDownloadUrl = origin + image.downloadUrl;
   const imageInline = await fetch(imageDownloadUrl + "?inline=1", { method: "HEAD" });
+  expect(imageInline.headers.get("etag")).toBe(`"hosted-${image.id}"`);
   expect(imageInline.headers.get("content-type")).toBe("image/png");
   expect(imageInline.headers.get("content-disposition")).toContain("inline;");
   const imageDownload = await fetch(imageDownloadUrl, { method: "HEAD" });
@@ -323,7 +324,11 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(videoDownload.headers.get("content-disposition")).toContain("attachment;");
   expect(videoDownload.headers.get("cache-control")).toBe("private, no-store");
 
+  expect(videoDownload.headers.get("etag")).toBeNull();
+
+  const videoETag = `"hosted-${videoEntry.id}"`;
   const videoInline = await fetch(videoInlineUrl);
+  expect(videoInline.headers.get("etag")).toBe(videoETag);
   expect(videoInline.status).toBe(200);
   expect(videoInline.headers.get("content-type")).toBe("video/mp4");
   expect(videoInline.headers.get("content-disposition")).toContain("inline;");
@@ -345,6 +350,7 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   ]) {
     const partial = await fetch(videoInlineUrl, { headers: { Range: range } });
     expect(partial.status, range).toBe(206);
+    expect(partial.headers.get("etag"), range).toBe(videoETag);
     expect(partial.headers.get("content-range"), range).toBe(contentRange);
     expect(partial.headers.get("content-length"), range).toBe(String(body.length));
     expect(await partial.text(), range).toBe(body);
@@ -355,18 +361,59 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
     headers: { Range: "bytes=0-3" },
   });
   expect(headRange.status).toBe(200);
+  expect(headRange.headers.get("etag")).toBe(videoETag);
   expect(headRange.headers.get("accept-ranges")).toBe("bytes");
   expect(headRange.headers.get("content-range")).toBeNull();
   expect(headRange.headers.get("content-length")).toBe("16");
   expect(await headRange.text()).toBe("");
 
+  for (const [method, condition] of [
+    ["GET", `"other", W/${videoETag}`],
+    ["HEAD", "*"],
+  ]) {
+    const conditional = await fetch(videoInlineUrl, {
+      method,
+      headers: { "If-None-Match": condition, Range: "bytes=999-" },
+    });
+    expect(conditional.status).toBe(304);
+    expect(conditional.headers.get("etag")).toBe(videoETag);
+    expect(conditional.headers.get("cache-control")).toBe("private, max-age=86400");
+    expect(conditional.headers.get("content-range")).toBeNull();
+    expect(await conditional.text()).toBe("");
+  }
+
+  for (const ifRange of [videoETag, '"other"', `W/${videoETag}`, "Wed, 21 Oct 2015 07:28:00 GMT"]) {
+    const response = await fetch(videoInlineUrl, {
+      headers: { Range: "bytes=0-3", "If-Range": ifRange },
+    });
+    const matches = ifRange === videoETag;
+    expect(response.status, ifRange).toBe(matches ? 206 : 200);
+    expect(response.headers.get("etag"), ifRange).toBe(videoETag);
+    expect(response.headers.get("content-range"), ifRange).toBe(matches ? "bytes 0-3/16" : null);
+    expect(await response.text(), ifRange).toBe(matches ? "0123" : videoBytes.toString());
+  }
+
+  for (const { ifMatch, ifNoneMatch, status, body } of [
+    { ifMatch: '"old"', status: 412, body: "" },
+    { ifMatch: `W/${videoETag}`, ifNoneMatch: videoETag, status: 412, body: "" },
+    { ifMatch: `"old", ${videoETag}`, status: 206, body: "0123" },
+    { ifMatch: "*", ifNoneMatch: videoETag, status: 304, body: "" },
+  ]) {
+    const headers = new Headers({ "If-Match": ifMatch, Range: "bytes=0-3" });
+    if (ifNoneMatch) headers.set("If-None-Match", ifNoneMatch);
+    const response = await fetch(videoInlineUrl, { headers });
+    expect(response.status, ifMatch).toBe(status);
+    expect(await response.text(), ifMatch).toBe(body);
+  }
+
   const invalidRange = await fetch(videoInlineUrl, {
-    headers: { Range: "bytes=999-" },
+    headers: { Range: "bytes=999-", "If-Range": videoETag },
   });
   expect(invalidRange.status).toBe(416);
   expect(invalidRange.headers.get("content-security-policy")).toBeNull();
   expect(invalidRange.headers.get("cache-control")).toBe("private, no-store");
   expect(invalidRange.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(invalidRange.headers.get("etag")).toBeNull();
   expect(invalidRange.headers.get("content-range")).toBe("bytes */16");
   expect(invalidRange.headers.get("content-type")).toBeNull();
   expect(invalidRange.headers.get("content-disposition")).toBeNull();
@@ -409,6 +456,7 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
     headers: { Range: "bytes=0-4" },
   });
   expect(pdfPartial.status).toBe(206);
+  expect(pdfPartial.headers.get("etag")).toBe(`"hosted-${pdfEntry.id}"`);
   expect(pdfPartial.headers.get("content-type")).toBe("application/pdf");
   expect(pdfPartial.headers.get("content-range")).toBe(`bytes 0-4/${pdfBytes.byteLength}`);
   expect(await pdfPartial.text()).toBe("%PDF-");
@@ -505,13 +553,23 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
     content: null,
   });
 
-  const proxiedRange = await fetch(`${hubOrigin}/nodes/n1${audioEntry.downloadUrl}?inline=1`, {
-    headers: { Range: "bytes=5-9" },
+  const audioUrl = `${hubOrigin}/nodes/n1${audioEntry.downloadUrl}?inline=1`;
+  const audioETag = `"hosted-${audioEntry.id}"`;
+  const proxiedRange = await fetch(audioUrl, {
+    headers: { Range: "bytes=5-9", "If-Range": audioETag },
   });
   expect(proxiedRange.status).toBe(206);
+  expect(proxiedRange.headers.get("etag")).toBe(audioETag);
   expect(proxiedRange.headers.get("content-type")).toBe("audio/mpeg");
   expect(proxiedRange.headers.get("content-disposition")).toContain("inline;");
   expect(proxiedRange.headers.get("accept-ranges")).toBe("bytes");
   expect(proxiedRange.headers.get("content-range")).toBe("bytes 5-9/15");
   expect(await proxiedRange.text()).toBe("01234");
+  const proxiedConditional = await fetch(audioUrl, {
+    headers: { "If-None-Match": `W/${audioETag}`, Range: "bytes=999-" },
+  });
+  expect(proxiedConditional.status).toBe(304);
+  expect(proxiedConditional.headers.get("etag")).toBe(audioETag);
+  expect(proxiedConditional.headers.get("cache-control")).toBe("private, max-age=86400");
+  expect(await proxiedConditional.text()).toBe("");
 });

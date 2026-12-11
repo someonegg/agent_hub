@@ -122,9 +122,11 @@ describe("applyResponsePolicy", () => {
     target.setHeader("Content-Disposition", 'attachment; filename="a.bin"');
     target.setHeader("Accept-Ranges", "bytes");
     target.setHeader("Content-Range", "bytes 0-10/20");
+    target.setHeader("ETag", '"hosted-1"');
     resetTransientContentHeaders(target);
     expect(target.getHeader("content-disposition")).toBeUndefined();
     expect(target.getHeader("accept-ranges")).toBeUndefined();
     expect(target.getHeader("content-range")).toBeUndefined();
+    expect(target.getHeader("etag")).toBeUndefined();
   });
 });
