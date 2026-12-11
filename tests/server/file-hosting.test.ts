@@ -3,7 +3,11 @@ import { join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
-import { FileStore, MAX_PREVIEW_BYTES } from "../../src/server/hosting/file-store.js";
+import {
+  FileStore,
+  inlinePreviewMimeType,
+  MAX_PREVIEW_BYTES,
+} from "../../src/server/hosting/file-store.js";
 import { createServer, listenServer } from "../../src/server/http/create-server.js";
 import { createNodeProxy } from "../../src/server/http/node-proxy.js";
 import { cleanupAfterEach } from "../helpers/cleanup.js";
@@ -77,6 +81,24 @@ it("classifies files at publish time and persists preview decision in metadata",
   await writeFile(html, "<script>alert(1)</script>");
   const htmlEntry = await store.publish(html);
   expect(htmlEntry.preview).toBeNull();
+
+  const imagePath = join(root, "photo.png");
+  await writeFile(imagePath, Buffer.alloc(MAX_PREVIEW_BYTES + 1));
+  for (const [extension, mime] of [
+    ["PNG", "image/png"],
+    ["jpg", "image/jpeg"],
+    ["jpeg", "image/jpeg"],
+    ["gif", "image/gif"],
+    ["webp", "image/webp"],
+    ["avif", "image/avif"],
+    ["svg", null],
+    ["html", null],
+  ] as const) {
+    const entry = await store.publish(imagePath, { filename: `photo.${extension}` });
+    const preview = mime ? "image" : null;
+    expect(await store.getPreview(entry.id)).toMatchObject({ preview, content: null });
+    expect(inlinePreviewMimeType(entry.filename, preview)).toBe(mime);
+  }
 
   const binaryTxt = join(root, "fake.txt");
   await writeFile(binaryTxt, Buffer.from([0x61, 0x00, 0x62]));
@@ -253,6 +275,33 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(zipInline.headers.get("content-disposition")).toContain("attachment;");
   expect(zipInline.headers.get("accept-ranges")).toBeNull();
   expect(zipInline.headers.get("content-range")).toBeNull();
+
+  const imagePath = join(root, "photo.PNG");
+  await writeFile(imagePath, Buffer.alloc(16));
+  const image = await store.publish(imagePath);
+  const imageApi = await fetch(origin + `/api/v1/files/${image.id}`);
+  expect(await imageApi.json()).toMatchObject({ preview: "image", content: null });
+
+  const imageDownloadUrl = origin + image.downloadUrl;
+  const imageInline = await fetch(imageDownloadUrl + "?inline=1", { method: "HEAD" });
+  expect(imageInline.headers.get("content-type")).toBe("image/png");
+  expect(imageInline.headers.get("content-disposition")).toContain("inline;");
+  const imageDownload = await fetch(imageDownloadUrl, { method: "HEAD" });
+  expect(imageDownload.headers.get("content-disposition")).toContain("attachment;");
+
+  const svg = await store.publish(imagePath, { filename: "image.svg" });
+  const svgInline = await fetch(origin + svg.downloadUrl + "?inline=1", { method: "HEAD" });
+  expect(svgInline.headers.get("content-type")).toBe("application/octet-stream");
+  expect(svgInline.headers.get("content-disposition")).toContain("attachment;");
+
+  await writeFile(
+    join(hosting, "files", image.id, "metadata.json"),
+    JSON.stringify({ ...image, preview: null }),
+  );
+  const legacyApi = await fetch(origin + `/api/v1/files/${image.id}`);
+  expect(await legacyApi.json()).toMatchObject({ preview: null, content: null });
+  const legacyInline = await fetch(imageDownloadUrl + "?inline=1", { method: "HEAD" });
+  expect(legacyInline.headers.get("content-disposition")).toContain("attachment;");
 
   const videoPath = join(root, "clip.mp4");
   const videoBytes = Buffer.from("0123456789abcdef");

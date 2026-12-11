@@ -153,7 +153,7 @@ ahub-cli file publish ./notes.md --title "Release notes"
 
 已发布文件返回预览页 `/files/<uuid>/view`：
 1 MiB 以内的 UTF-8 短文本（`.md`、`.json`、`.txt` 等）、
-常见音视频及 PDF 直接预览，其余文件展示下载页。
+常见图片、音视频及 PDF 直接预览，其余文件展示下载页。
 
 通过 `ahub-cli file list` 和 `ahub-cli file delete <uuid>` 管理。
 详见[托管文件参考（英文）](reference/files-and-hosting.md#hosted-files)。

@@ -190,6 +190,7 @@ export const namespaceKeys = {
     "publishedSnapshots",
     "refresh",
     "someContentCouldNotBeFullyParsedCheckTheOriginalTextBelow",
+    "unableToPreviewImage",
     "unableToPreviewMedia",
     "viewOriginalDiff",
   ],

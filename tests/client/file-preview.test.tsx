@@ -150,6 +150,33 @@ describe("hosted file links and preview page", () => {
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
+  it("renders a shared image through the Node and keeps the download on decode failure", async () => {
+    window.history.replaceState(null, "", `/nodes/n1/files/${SAMPLE_ID}/view`);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        id: SAMPLE_ID,
+        filename: "photo.png",
+        title: "Shared photo",
+        size: 1024,
+        preview: "image",
+        createdAt: "2026-11-28T00:00:00.000Z",
+        url: `/files/${SAMPLE_ID}/view`,
+        downloadUrl: `/files/${SAMPLE_ID}`,
+        content: null,
+      }),
+    );
+    render(<FilePreviewPage />);
+
+    const image = await screen.findByRole("img", { name: "photo.png" });
+    expect(image).toHaveAttribute("src", `/nodes/n1/files/${SAMPLE_ID}?inline=1`);
+    fireEvent.error(image);
+    expect(screen.getByRole("alert")).toHaveTextContent("Preview unavailable.");
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+      "href",
+      `/nodes/n1/files/${SAMPLE_ID}`,
+    );
+  });
+
   it("renders inline audio and video players with fallback on media error", async () => {
     window.history.replaceState(null, "", `/nodes/n1/files/${SAMPLE_ID}/view`);
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(

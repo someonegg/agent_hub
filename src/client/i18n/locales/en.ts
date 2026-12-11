@@ -218,6 +218,7 @@ export const messages = {
 
   unableToLoadDiff: "Unable to load diff.",
   unableToLoadUploads: "Unable to load uploads",
+  unableToPreviewImage: "Preview unavailable. Download the file to view it.",
   unableToPreviewMedia:
     "Unable to play this media file in the browser. Download the file to view it.",
   unavailable: "Unavailable",

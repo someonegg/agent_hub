@@ -99,7 +99,7 @@ diagnosed/treated as missing. Files have no project association or HTTP list
 endpoint; manage them with `file list` and `file delete`.
 
 CLI output uses the preview page as `url` and `/files/<uuid>` as `downloadUrl`.
-Publication records the `preview` kind by filename extension.
+Publication records the `preview` kind by filename extension. Republish an existing file to apply newly supported preview types.
 
 | Preview kind | Extensions                                                                        |
 | ------------ | --------------------------------------------------------------------------------- |
@@ -108,6 +108,7 @@ Publication records the `preview` kind by filename extension.
 | `text`       | `.txt`, `.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf` |
 | `audio`      | `.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`, `.opus`                          |
 | `video`      | `.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`                                           |
+| `image`      | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`                                 |
 | `pdf`        | `.pdf`                                                                            |
 
 Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files without
@@ -117,7 +118,7 @@ when the recorded preview kind is `pdf`.
 Inline file `GET` supports a single byte range and uses `private, max-age=86400`.
 Downloads, metadata APIs, and preview pages use `private, no-store`. All file
 streams use `nosniff` and `X-Frame-Options: DENY`. The `sandbox` CSP applies to
-downloads and inline audio/video. Native PDF viewers require its omission.
+downloads and inline images/audio/video. Native PDF viewers require its omission.
 
 ### Temporary diffs
 

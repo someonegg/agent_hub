@@ -194,7 +194,7 @@ export interface DiffResponse {
 }
 
 export type TextFilePreviewKind = "markdown" | "json" | "text";
-export type InlineFilePreviewKind = "audio" | "video" | "pdf";
+export type InlineFilePreviewKind = "audio" | "video" | "pdf" | "image";
 export type FilePreviewKind = TextFilePreviewKind | InlineFilePreviewKind;
 
 export interface HostedFileInfo {
