@@ -49,6 +49,7 @@ function renderPreviewBody(
   if (entry.preview === "audio" || entry.preview === "video" || entry.preview === "image") {
     return (
       <MediaFilePreview
+        key={inlineHref}
         kind={entry.preview}
         src={inlineHref}
         title={entry.preview === "image" ? entry.filename : entry.title}
