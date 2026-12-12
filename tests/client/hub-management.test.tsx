@@ -6,7 +6,6 @@ import {
   render,
   renderHook,
   screen,
-  waitFor,
   within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -90,8 +89,8 @@ it("refreshes the catalog and applies updated session detail when resume, exit, 
       const view = render(
         <SessionPage sessionId={SESSION_ID} cache={cache} onCatalogChanged={onCatalogChanged} />,
       );
-      await waitFor(() => expect(messages).toHaveBeenCalledTimes(1));
-      const message = screen.getByText("Hello");
+      const message = await screen.findByText("Hello");
+      expect(messages).toHaveBeenCalledTimes(1);
       const scroll = message.closest(".message-scroll")!;
       scroll.scrollTop = 42;
 
