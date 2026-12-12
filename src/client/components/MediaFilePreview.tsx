@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { t } from "../i18n";
 
@@ -10,10 +10,6 @@ interface MediaFilePreviewProps {
 
 export function MediaFilePreview({ kind, src, title }: MediaFilePreviewProps) {
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
 
   if (failed) {
     return (
