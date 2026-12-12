@@ -80,8 +80,8 @@ overall deadline; stopping observation does not stop the session.
 The first result prints unconditionally; later results require new visible items
 or changed session/interaction state excluding `updatedAt`. JSON is NDJSON using
 the inspect shape with each page's incremental items. Nonadvancing pagination,
-API/network errors, or request timeouts exit `1` without retry; Ctrl+C cancels
-reads/timers and exits normally.
+API/network errors, or request timeouts exit `1`. Ctrl+C cancels reads/timers
+and exits normally.
 
 ## Input policy
 

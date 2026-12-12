@@ -466,8 +466,22 @@ it("checks Origin on API writes, Web writes, and upgrades and omits it upstream"
   }
 });
 
-it("releases upstream requests on client cancellation, timeout, and Hub shutdown", async () => {
-  const { url, upstreams, stop, cleanup } = await fixture(350);
+it("closes the upstream request on gateway timeout", async () => {
+  const { url, upstreams, cleanup } = await fixture(350);
+  try {
+    const seen = once(upstreams[0]!.server, "request");
+    const result = fetch(url + "/api/nodes/local/v1/hanging");
+    const [, response] = await seen;
+    const closed = once(response, "close");
+    expect((await result).status).toBe(504);
+    await closed;
+  } finally {
+    await cleanup();
+  }
+});
+
+it("releases upstream requests on client cancellation and Hub shutdown", async () => {
+  const { url, upstreams, stop, cleanup } = await fixture(35_000);
   const upstream = upstreams[0]!.server;
   const path = url + "/api/nodes/local/v1/hanging";
   try {
@@ -475,17 +489,15 @@ it("releases upstream requests on client cancellation, timeout, and Hub shutdown
     const controller = new AbortController();
     const cancelled = fetch(path, { signal: controller.signal }).catch((reason: unknown) => reason);
     const [, response] = await seen;
-    const upstreamClosed = once(response, "close");
+    const upstreamClosed = once(response, "close", { signal: AbortSignal.timeout(2000) });
     controller.abort();
     expect(await cancelled).toMatchObject({ name: "AbortError" });
     await upstreamClosed;
 
-    expect((await fetch(path)).status).toBe(504);
-
     const started = once(upstream, "request");
     const stopped = fetch(path).catch((reason: unknown) => reason);
     const [, outstanding] = await started;
-    const released = once(outstanding, "close");
+    const released = once(outstanding, "close", { signal: AbortSignal.timeout(2000) });
     await stop();
     expect(await stopped).toMatchObject({ name: "TypeError" });
     await released;

@@ -478,10 +478,17 @@ it("confirms user sends without Web viewers and shares the Web control connectio
   let snapshot: TerminalPreviewSnapshot | null = null;
   const errors: unknown[] = [];
   try {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const waitForOutput = (marker: string) =>
+      vi.waitFor(async () =>
+        expect((await transport.captureTerminal(binding)).content).toContain(marker),
+      );
+    // Split markers with shell quotes so the echoed command cannot satisfy the check.
+    tmux("send-keys", "-t", sessionName, "echo shell-'ready'", "Enter");
+    await waitForOutput("shell-ready");
     const submission = () =>
       confirmMessageSubmission(binding, listen, () => new Error("no change"));
-    await transport.sendMessage(binding, "printf 'first-confirmed\\n'", undefined, submission());
+    await transport.sendMessage(binding, "echo first-'confirmed'", undefined, submission());
+    await waitForOutput("first-confirmed");
     previews.subscribe(
       binding,
       () => {},
@@ -493,7 +500,7 @@ it("confirms user sends without Web viewers and shares the Web control connectio
     );
     await vi.waitFor(() => expect(snapshot).not.toBeNull());
     let clients = 0;
-    await transport.sendMessage(binding, "printf 'second-confirmed\\n'", undefined, {
+    await transport.sendMessage(binding, "echo second-'confirmed'", undefined, {
       async prepare(read) {
         const result = await submission().prepare(read);
         clients = tmux("list-clients", "-F", "#{client_name}").split("\n").filter(Boolean).length;
@@ -501,11 +508,10 @@ it("confirms user sends without Web viewers and shares the Web control connectio
       },
     });
     expect(clients).toBe(1);
-    // Keep the marker out of the echoed command so only its output satisfies the check.
-    tmux("send-keys", "-t", sessionName, "printf '%s-%s\\n' web-still active", "Enter");
+    await waitForOutput("second-confirmed");
+    tmux("send-keys", "-t", sessionName, "echo web-still-'active'", "Enter");
     await vi.waitFor(() => expect(snapshot?.content).toContain("web-still-active"));
     expect(errors).toEqual([]);
-    expect((await transport.captureTerminal(binding)).content).toContain("second-confirmed");
   } finally {
     abort.abort();
     previews.close();

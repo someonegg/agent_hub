@@ -863,7 +863,7 @@ it("recovers an out-of-range --after or --before cursor once", async () => {
   const paths: string[] = [];
   const base = await serve((req, res) => {
     paths.push(req.url!);
-    if (paths.length === 1)
+    if (paths.length === 1 || req.url?.includes("/stale/"))
       reply(res, { error: { code: "ordinal_out_of_range", message: "rewritten" } }, 400);
     else
       reply(res, {
@@ -886,6 +886,11 @@ it("recovers an out-of-range --after or --before cursor once", async () => {
       `/api/v1/sessions/id/messages?limit=10${recoveryQuery}`,
     ]);
   }
+  paths.length = 0;
+  const result = await cli(["inspect", "stale", "--after", "99", "--url", base]);
+  expect(result.code).toBe(1);
+  expect(result.stderr).toContain("inspect without --after or --before");
+  expect(paths).toHaveLength(2);
 });
 
 it("rejects --before with --after or --follow", () => {

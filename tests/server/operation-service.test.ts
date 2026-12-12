@@ -369,6 +369,28 @@ describe("observed management operations", () => {
 });
 
 describe("archive and delete exit workflows", () => {
+  it("rejects invalid native identities before exit or history changes", async () => {
+    for (const type of ["archive", "delete"] as const) {
+      const { service, manager, interaction, set } = setup();
+      try {
+        const record = session();
+        set({ sessions: [record] });
+        manager.isValidNativeId.mockReturnValue(false);
+        interaction.resolveTarget.mockResolvedValue(target);
+        interaction.inspectTarget.mockResolvedValue("alive");
+        const op = service.manage(type, record.id);
+        await flush();
+        expect(manager.isValidNativeId).toHaveBeenCalledWith(record.sourceId);
+        expect((await service.get(op.operationId))?.status).toBe("failed");
+        expect(interaction.sendExitKeys).not.toHaveBeenCalled();
+        expect(interaction.killTarget).not.toHaveBeenCalled();
+        expect(manager[type]).not.toHaveBeenCalled();
+      } finally {
+        service.close();
+      }
+    }
+  });
+
   it("revalidates the target, submits exit once, and waits for its disappearance before changing history", async () => {
     for (const type of ["archive", "delete"] as const) {
       const { service, manager, interaction, set } = setup();
