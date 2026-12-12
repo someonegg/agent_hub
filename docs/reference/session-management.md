@@ -79,9 +79,12 @@ See [ADR-112](../adr/0112-separate-exit-from-history-management.md).
 
 ### Archive and delete
 
-Archive refreshes the source; already archived succeeds. Otherwise it validates
-native identity, exits, invokes the owning adapter once (25-second execution limit),
-and confirms archive state within 30 seconds.
+Both operations refresh the source. Archive succeeds immediately for an archived
+session, as does Delete for an absent session. Otherwise both validate native
+identity before Exit, invoke the owning adapter once, and confirm archive state
+or absence. Exit, history changes, and confirmation have separate 30-, 25-, and
+30-second budgets. Successful snapshots may skip unreadable data and confirm
+absence. Failed snapshots cannot confirm absence.
 
 Claude and Antigravity store archived history in
 `ahub_archived_sessions/<UUID>.jsonl` under the adapter's configured home,
@@ -89,12 +92,6 @@ replacing any existing archive for the same UUID. Permanent deletion removes
 archived history. Antigravity preserves user-facing artifacts and removes the
 live transcript only after native cleanup succeeds or a complete native list
 confirms absence.
-
-Delete runs Exit first, then removes session history through the owning adapter
-and confirms the session is absent. An initial successful snapshot showing
-absence completes the operation. Successful snapshots may skip unreadable
-data and confirm absence. Failed snapshots cannot confirm absence.
-Exit, deletion, and confirmation have separate 30-, 25-, and 30-second budgets.
 
 Occupancy blocks ordinary input/handoff with `409 session_busy`; archive/delete
 hold it through confirmation. Native identity validation, directory resolution,

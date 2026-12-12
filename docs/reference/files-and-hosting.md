@@ -84,11 +84,11 @@ Session Markdown accepts canonical `/web/<id>/` links.
 
 ### Hosted files
 
-| Endpoint                           | Contract                                                                                                                         |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported audio, video, and PDF inline |
-| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                         |
-| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` (`null` for audio/video/PDF and download-only files); `HEAD` checks availability      |
+| Endpoint                           | Contract                                                                                                                                 |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported images, audio, video, and PDF inline |
+| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                                 |
+| `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` for Markdown, JSON and text previews (`null` otherwise); `HEAD` checks availability           |
 
 Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
 the shared lock, copying a regular file to `content` and writing `metadata.json`

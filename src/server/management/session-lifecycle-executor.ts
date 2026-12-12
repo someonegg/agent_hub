@@ -54,6 +54,8 @@ export class SessionLifecycleExecutor {
         return;
       }
       const nativeId = session.sourceId;
+      if (!manager.isValidNativeId(nativeId))
+        throw new Error("Session has no valid native identity");
       await this.#startExit(entry, sessionId, { type, nativeId });
       if (this.control.pending(entry)) await this.control.observe(entry);
     } catch (error) {
