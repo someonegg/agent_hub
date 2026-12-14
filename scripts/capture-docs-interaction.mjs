@@ -156,12 +156,20 @@ async function capture(
         document.querySelector(".interaction-region").getBoundingClientRect().top,
     );
     if (!previewAboveDock) throw new Error("Dock covers the terminal preview");
+    const scrollToTop = demo.getByRole("button", { name: label("Scroll to top"), exact: true });
+    await scrollToTop.waitFor();
+    await messageScroll.evaluate((scroll) =>
+      scroll.scrollTo({
+        top: (scroll.scrollHeight - scroll.clientHeight) * 0.8,
+        behavior: "instant",
+      }),
+    );
     await demo.getByRole("button", { name: label("Scroll to bottom"), exact: true }).click();
     await demo.waitForFunction(() => {
       const scroll = document.querySelector(".message-scroll");
       return scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 2;
     });
-    await demo.getByRole("button", { name: label("Scroll to top"), exact: true }).click();
+    await scrollToTop.click();
     await demo.waitForFunction(() => document.querySelector(".message-scroll").scrollTop < 2);
     await demo.evaluate(() => document.querySelector("#scroll-verification").remove());
     await settle();

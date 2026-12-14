@@ -5,6 +5,7 @@ import {
   isNearScrollEnd,
   type ReadingPosition,
   restoreReadingPosition,
+  setScrollTopInstant,
 } from "./scroll-position";
 
 interface UseSessionScrollOptions {
@@ -127,10 +128,10 @@ export function useSessionScroll({
               const gap = Math.max(0, height - viewportHeight - scrollTop);
               const top = Math.max(0, nextHeight - nextViewportHeight - gap);
               if (top !== messageScroll.scrollTop) {
-                messageScroll.scrollTo({ top, behavior: "instant" });
+                setScrollTopInstant(messageScroll, top, "resize");
               }
             } else if (nextHeight > height && followRef.current && !hasMore) {
-              messageScroll.scrollTo({ top: nextHeight, behavior: "instant" });
+              setScrollTopInstant(messageScroll, nextHeight, "resize");
             }
             height = nextHeight;
             viewportHeight = nextViewportHeight;
