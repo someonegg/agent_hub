@@ -1,20 +1,45 @@
-import { t } from "../i18n";
+import { useCallback, useEffect, useState } from "react";
 
-export function ScrollEdgeButton({
-  edge,
-  onClick,
-}: {
-  edge: "top" | "bottom";
-  onClick: () => void;
-}) {
-  const label = edge === "top" ? t("scrollToTop") : t("scrollToBottom");
+import { t } from "../i18n";
+import { getFarthestScrollEdge, type ScrollEdge, scrollToFarthestEdge } from "./scroll-position";
+
+export function ScrollEdgeButton({ scrollTarget }: { scrollTarget?: HTMLElement | null }) {
+  const [edge, setEdge] = useState<ScrollEdge | null>(() => getFarthestScrollEdge(scrollTarget));
+  const syncEdge = useCallback(() => {
+    setEdge(getFarthestScrollEdge(scrollTarget));
+  }, [scrollTarget]);
+
+  useEffect(() => {
+    syncEdge();
+    if (!scrollTarget) return;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncEdge);
+    observer?.observe(scrollTarget);
+    if (scrollTarget.firstElementChild) observer?.observe(scrollTarget.firstElementChild);
+    scrollTarget.addEventListener("scroll", syncEdge, { passive: true });
+    return () => {
+      observer?.disconnect();
+      scrollTarget.removeEventListener("scroll", syncEdge);
+    };
+  }, [scrollTarget, syncEdge]);
+
+  if (!edge) {
+    return <span className="scroll-edge-spacer" aria-hidden="true" />;
+  }
+
+  const label = edge === "bottom" ? t("scrollToBottom") : t("scrollToTop");
+
   return (
     <button
       type="button"
       className="scroll-edge-button"
       aria-label={label}
       title={label}
-      onClick={onClick}
+      onPointerEnter={syncEdge}
+      onFocus={syncEdge}
+      onClick={() => {
+        scrollToFarthestEdge(scrollTarget);
+        syncEdge();
+      }}
     >
       <svg
         aria-hidden="true"

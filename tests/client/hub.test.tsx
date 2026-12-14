@@ -670,8 +670,12 @@ it("scrolls the message region to top when clicking the button in the interactio
   await flush();
 
   const scroll = container.querySelector<HTMLElement>(".message-scroll")!;
+  Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 2_000 });
+  Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 500 });
+  scroll.scrollTop = 1_500;
   const scrollTo = vi.fn();
   scroll.scrollTo = scrollTo;
+  fireEvent.scroll(scroll);
 
   const scrollButton = screen.getByRole("button", { name: "Scroll to top" });
   fireEvent.click(scrollButton);

@@ -15,7 +15,6 @@ import { useSessionComposerPreference } from "../state/composer-preferences";
 import { useSessionDraft } from "../state/session-drafts";
 import { InteractionComposer } from "./InteractionComposer";
 import { InternalLink } from "./InternalLink";
-import { scrollToEdge } from "./scroll-position";
 import { ScrollEdgeButton } from "./ScrollEdgeButton";
 import { TerminalPreview } from "./TerminalPreview";
 
@@ -121,12 +120,7 @@ export function InteractionRegion({
   const scrollToEnd = () => {
     messageScroll?.scrollTo({ top: messageScroll.scrollHeight, behavior: "instant" });
   };
-  const scrollButtons = (
-    <>
-      <ScrollEdgeButton edge="bottom" onClick={() => scrollToEdge(messageScroll, "bottom")} />
-      <ScrollEdgeButton edge="top" onClick={() => scrollToEdge(messageScroll, "top")} />
-    </>
-  );
+  const scrollButton = <ScrollEdgeButton scrollTarget={messageScroll} />;
   const previewContentId = useId();
   const previewToggle = useRef<HTMLButtonElement | null>(null);
   const previewElement = interactionAvailable ? (
@@ -181,7 +175,7 @@ export function InteractionRegion({
               {t(activity)}
             </span>
           ) : null}
-          {scrollButtons}
+          {scrollButton}
           <button
             type="button"
             ref={previewToggle}
@@ -227,7 +221,7 @@ export function InteractionRegion({
               {t("goToBoundSession")}
             </InternalLink>
           ) : null}
-          {!interactionAvailable ? scrollButtons : null}
+          {!interactionAvailable ? scrollButton : null}
           {recoveryActions ? (
             <div className="interaction-management-actions">{recoveryActions}</div>
           ) : null}

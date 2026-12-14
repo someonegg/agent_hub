@@ -238,10 +238,6 @@ describe("interaction region", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "Input" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("button", { name: "Scroll to bottom" })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByRole("button", { name: "Scroll to top" })).toHaveFocus();
-    await user.tab();
     expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
 
     for (const name of ["Enter", "Up", "BTab", "Left", "Down", "Right"]) {
