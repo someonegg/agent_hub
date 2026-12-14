@@ -4,6 +4,11 @@ export type { ReadingPosition };
 
 const FOLLOW_OUTPUT_THRESHOLD_PX = 96;
 const MIN_SCROLL_EDGE_RANGE_PX = FOLLOW_OUTPUT_THRESHOLD_PX;
+const EDGE_TOLERANCE_PX = 4;
+const DIRECTION_CHANGE_PX = 12;
+
+export const SCROLL_ADJUSTED = "ahub:scroll-adjusted";
+type ScrollAdjustment = "restore" | "resize";
 
 export type RestoreReadingPositionOutcome = "bottom" | "restored" | "skipped";
 
@@ -31,19 +36,61 @@ export function scrollToEdge(element: HTMLElement | null | undefined, edge: Scro
   });
 }
 
-export function scrollToFarthestEdge(element: HTMLElement | null | undefined): ScrollEdge | null {
-  const edge = getFarthestScrollEdge(element);
-  if (!edge) return null;
-  scrollToEdge(element, edge);
-  return edge;
+function targetAtEdge(top: number, range: number): ScrollEdge | null {
+  if (top <= EDGE_TOLERANCE_PX) return "bottom";
+  if (range - top <= EDGE_TOLERANCE_PX) return "top";
+  return null;
 }
 
-function setScrollTopInstant(element: HTMLElement, top: number): void {
+export function createScrollEdgeTracker(element: HTMLElement) {
+  let direction = getFarthestScrollEdge(element);
+  let extreme = element.scrollTop;
+  let height = element.scrollHeight;
+  let viewport = element.clientHeight;
+
+  return function sample(adjustment?: ScrollAdjustment): ScrollEdge | null {
+    const { scrollHeight, clientHeight, scrollTop } = element;
+    const resized = height !== scrollHeight || viewport !== clientHeight;
+    height = scrollHeight;
+    viewport = clientHeight;
+    const range = height - viewport;
+    const top = Math.max(0, Math.min(range, scrollTop));
+
+    if (adjustment === "restore" || range < MIN_SCROLL_EDGE_RANGE_PX || !direction) {
+      direction = getFarthestScrollEdge(element);
+      extreme = top;
+      return direction;
+    }
+
+    if (resized || adjustment === "resize") {
+      extreme = top;
+    } else {
+      // Leaving an edge has only one possible direction. Elsewhere ignore small reversals.
+      const delta = top - extreme;
+      const leavingEdge = targetAtEdge(extreme, range) !== null;
+      if (delta !== 0 && (leavingEdge || Math.abs(delta) >= DIRECTION_CHANGE_PX)) {
+        direction = delta > 0 ? "bottom" : "top";
+      }
+      extreme = direction === "bottom" ? Math.max(extreme, top) : Math.min(extreme, top);
+    }
+
+    // Temporary clamping before resize compensation must not overwrite the direction.
+    return targetAtEdge(top, range) ?? direction;
+  };
+}
+
+export function setScrollTopInstant(
+  element: HTMLElement,
+  top: number,
+  reason: ScrollAdjustment,
+): void {
   if (typeof element.scrollTo === "function") {
     element.scrollTo({ top, behavior: "instant" });
   } else {
     element.scrollTop = top;
   }
+  // Resize observers may run before or after compensation. Rebase before the queued scroll event.
+  element.dispatchEvent(new CustomEvent(SCROLL_ADJUSTED, { detail: reason }));
 }
 
 function timelineElements(element: HTMLElement): NodeListOf<HTMLElement> {
@@ -133,13 +180,13 @@ export function restoreReadingPosition(
 ): RestoreReadingPositionOutcome {
   if (position.mode === "bottom") {
     if (hasMore) return "skipped";
-    setScrollTopInstant(element, element.scrollHeight);
+    setScrollTopInstant(element, element.scrollHeight, "restore");
     return "bottom";
   }
 
   const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
   const scrollToClamped = (top: number) =>
-    setScrollTopInstant(element, Math.max(0, Math.min(top, maxScrollTop)));
+    setScrollTopInstant(element, Math.max(0, Math.min(top, maxScrollTop)), "restore");
 
   if (position.mode === "anchor") {
     const target = findAnchorTarget(element, position.itemId, position.ordinal, !hasMore);

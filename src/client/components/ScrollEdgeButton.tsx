@@ -1,26 +1,42 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { t } from "../i18n";
-import { getFarthestScrollEdge, type ScrollEdge, scrollToFarthestEdge } from "./scroll-position";
+import {
+  createScrollEdgeTracker,
+  getFarthestScrollEdge,
+  SCROLL_ADJUSTED,
+  type ScrollEdge,
+  scrollToEdge,
+} from "./scroll-position";
 
 export function ScrollEdgeButton({ scrollTarget }: { scrollTarget?: HTMLElement | null }) {
   const [edge, setEdge] = useState<ScrollEdge | null>(() => getFarthestScrollEdge(scrollTarget));
-  const syncEdge = useCallback(() => {
-    setEdge(getFarthestScrollEdge(scrollTarget));
-  }, [scrollTarget]);
+  const tracker = useRef<ReturnType<typeof createScrollEdgeTracker> | null>(null);
+  const syncEdge = () => setEdge(tracker.current?.() ?? null);
 
   useEffect(() => {
+    if (!scrollTarget) {
+      setEdge(null);
+      return;
+    }
+    const sample = createScrollEdgeTracker(scrollTarget);
+    tracker.current = sample;
+    const onAdjustment = (event: Event) => {
+      if (event instanceof CustomEvent) setEdge(sample(event.detail));
+    };
     syncEdge();
-    if (!scrollTarget) return;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncEdge);
     observer?.observe(scrollTarget);
     if (scrollTarget.firstElementChild) observer?.observe(scrollTarget.firstElementChild);
     scrollTarget.addEventListener("scroll", syncEdge, { passive: true });
+    scrollTarget.addEventListener(SCROLL_ADJUSTED, onAdjustment);
     return () => {
+      tracker.current = null;
       observer?.disconnect();
       scrollTarget.removeEventListener("scroll", syncEdge);
+      scrollTarget.removeEventListener(SCROLL_ADJUSTED, onAdjustment);
     };
-  }, [scrollTarget, syncEdge]);
+  }, [scrollTarget]);
 
   if (!edge) {
     return <span className="scroll-edge-spacer" aria-hidden="true" />;
@@ -37,7 +53,7 @@ export function ScrollEdgeButton({ scrollTarget }: { scrollTarget?: HTMLElement 
       onPointerEnter={syncEdge}
       onFocus={syncEdge}
       onClick={() => {
-        scrollToFarthestEdge(scrollTarget);
+        scrollToEdge(scrollTarget, edge);
         syncEdge();
       }}
     >

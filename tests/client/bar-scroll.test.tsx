@@ -5,10 +5,13 @@ import type { InteractionResponse } from "../../src/shared/api-contract";
 
 import { InteractionRegion } from "../../src/client/components/InteractionRegion";
 import {
+  createScrollEdgeTracker,
   getFarthestScrollEdge,
+  restoreReadingPosition,
   scrollToEdge,
-  scrollToFarthestEdge,
+  setScrollTopInstant,
 } from "../../src/client/components/scroll-position";
+import { ScrollEdgeButton } from "../../src/client/components/ScrollEdgeButton";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 
 // @vitest-environment jsdom
@@ -28,18 +31,21 @@ function createScrollContainer({
 } = {}) {
   const scrollTo = vi.fn();
   const scroll = document.createElement("div");
-  Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: scrollHeight });
-  Object.defineProperty(scroll, "clientHeight", { configurable: true, value: clientHeight });
+  const size = { scrollHeight, clientHeight };
+  Object.defineProperties(scroll, {
+    scrollHeight: { get: () => size.scrollHeight },
+    clientHeight: { get: () => size.clientHeight },
+  });
   scroll.scrollTop = scrollTop;
   scroll.scrollTo = scrollTo;
-  return { scroll, scrollTo };
+  return { scroll, scrollTo, size };
 }
 
 function renderInteractionInScrollRegion(
   interaction: InteractionResponse,
   metrics?: { scrollHeight?: number; clientHeight?: number; scrollTop?: number },
 ) {
-  const { scroll, scrollTo } = createScrollContainer(metrics);
+  const { scroll, scrollTo, size } = createScrollContainer(metrics);
   const { container } = render(
     <SessionDraftProvider>
       <InteractionRegion
@@ -63,12 +69,11 @@ function renderInteractionInScrollRegion(
       />
     </SessionDraftProvider>,
   );
-  return { container, scroll, scrollTo };
+  return { container, scroll, scrollTo, size };
 }
 
 describe("bar scroll edge button", () => {
-  it("resolves and scrolls to the farthest edge while respecting prefers-reduced-motion", () => {
-    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
+  it("starts at the farthest edge and scrolls while respecting prefers-reduced-motion", () => {
     for (const [scrollHeight, scrollTop, expectedEdge] of [
       [600, 0, null],
       [400, 0, null],
@@ -79,18 +84,9 @@ describe("bar scroll edge button", () => {
       [3_000, 1_200, "top"],
       [3_000, 2_400, "top"],
     ] as const) {
-      const { scroll, scrollTo } = createScrollContainer({ scrollHeight, scrollTop });
+      const { scroll } = createScrollContainer({ scrollHeight, scrollTop });
 
       expect(getFarthestScrollEdge(scroll)).toBe(expectedEdge);
-      expect(scrollToFarthestEdge(scroll)).toBe(expectedEdge);
-      if (expectedEdge === null) {
-        expect(scrollTo).not.toHaveBeenCalled();
-      } else {
-        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({
-          top: expectedEdge === "top" ? 0 : scrollHeight,
-          behavior: "smooth",
-        });
-      }
     }
 
     for (const [matches, behavior] of [
@@ -107,7 +103,82 @@ describe("bar scroll edge button", () => {
     }
   });
 
-  it("scrolls to the farthest edge from the single button in the connected toolbar and recovery bar", () => {
+  it("ignores small reversals except when leaving an edge", () => {
+    const { scroll } = createScrollContainer({ scrollTop: 800 });
+    const sample = createScrollEdgeTracker(scroll);
+    for (const [top, expected] of [
+      // Cross the midpoint, then reverse by 12px from the highest scrollTop.
+      [1600, "bottom"],
+      [1590, "bottom"],
+      [1596, "bottom"],
+      [1588, "top"],
+      [700, "top"],
+      [711, "top"],
+      [712, "bottom"],
+      // Enter the 4px boundary, overscroll, then leave by less than 12px.
+      [2395, "bottom"],
+      [2396, "top"],
+      [2410, "top"],
+      [2395, "top"],
+      [5, "top"],
+      [4, "bottom"],
+      [-10, "bottom"],
+      [5, "bottom"],
+    ] as const) {
+      scroll.scrollTop = top;
+      expect(sample(), String(top)).toBe(expected);
+    }
+  });
+
+  it("keeps the downward target after temporary bottom clamping in either resize observer order", () => {
+    for (const buttonFirst of [false, true]) {
+      const { scroll, size } = createScrollContainer({ scrollTop: 1800 });
+      const sample = createScrollEdgeTracker(scroll);
+      scroll.scrollTop = 2300;
+      expect(sample()).toBe("bottom");
+
+      // Expanding the viewport clamps the old position before the reader restores its 100px gap.
+      size.clientHeight = 800;
+      scroll.scrollTop = 2200;
+      if (buttonFirst) expect(sample()).toBe("top");
+      scroll.scrollTop = 2100;
+      expect(sample("resize"), `buttonFirst=${buttonFirst}`).toBe("bottom");
+      expect(sample()).toBe("bottom");
+      scroll.scrollTop = 2088;
+      expect(sample()).toBe("top");
+    }
+  });
+
+  it("preserves direction through content and viewport compensation and resets on restore", () => {
+    const { scroll, scrollTo, size } = createScrollContainer({ scrollTop: 1800 });
+    scrollTo.mockImplementation(({ top }) => {
+      scroll.scrollTop = top;
+    });
+    const { getByRole } = render(<ScrollEdgeButton scrollTarget={scroll} />);
+    const button = getByRole("button", { name: "Scroll to top" });
+    for (const [scrollHeight, clientHeight, top] of [
+      [3000, 600, 800],
+      [3500, 600, 1300],
+      [3500, 400, 1500],
+    ] as const) {
+      Object.assign(size, { scrollHeight, clientHeight });
+      scroll.scrollTop = top;
+      fireEvent.scroll(scroll);
+      expect(button).toHaveAttribute("aria-label", "Scroll to top");
+    }
+    size.clientHeight = 360;
+    fireEvent.pointerEnter(button);
+    act(() => setScrollTopInstant(scroll, 1540, "resize"));
+    fireEvent.scroll(scroll);
+    expect(button).toHaveAttribute("aria-label", "Scroll to top");
+    act(() => {
+      restoreReadingPosition(scroll, { mode: "offset", scrollTop: 400 }, false);
+    });
+    fireEvent.scroll(scroll);
+    expect(button).toHaveAttribute("aria-label", "Scroll to bottom");
+  });
+
+  it("clicks the displayed direction across the midpoint in the connected toolbar and recovery bar", () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
     for (const { state, activity, selector, label, status } of [
       {
@@ -142,7 +213,11 @@ describe("bar scroll edge button", () => {
         fireEvent.click(bar);
         expect(scrollTo).not.toHaveBeenCalled();
 
+        scroll.scrollTop = 1800;
+        fireEvent.scroll(scroll);
         const button = controls.getByRole("button", { name: "Scroll to bottom" });
+        fireEvent.pointerEnter(button);
+        fireEvent.focus(button);
         fireEvent.click(button);
         expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 3_000, behavior: "smooth" });
         scrollTo.mockClear();
@@ -172,7 +247,7 @@ describe("bar scroll edge button", () => {
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
 
-    const { container, scroll, scrollTo } = renderInteractionInScrollRegion(
+    const { container, scroll, scrollTo, size } = renderInteractionInScrollRegion(
       {
         supported: true,
         state: "connected",
@@ -188,7 +263,7 @@ describe("bar scroll edge button", () => {
     expect(bar.querySelector(".scroll-edge-spacer")).toHaveAttribute("aria-hidden", "true");
 
     const resizeTo = (scrollHeight: number) => {
-      Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: scrollHeight });
+      size.scrollHeight = scrollHeight;
       act(() => {
         for (const callback of callbacks) callback([], {} as ResizeObserver);
       });
