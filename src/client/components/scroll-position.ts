@@ -3,8 +3,11 @@ import type { ReadingPosition } from "../state/session-cache";
 export type { ReadingPosition };
 
 const FOLLOW_OUTPUT_THRESHOLD_PX = 96;
+const MIN_SCROLL_EDGE_RANGE_PX = FOLLOW_OUTPUT_THRESHOLD_PX;
 
 export type RestoreReadingPositionOutcome = "bottom" | "restored" | "skipped";
+
+export type ScrollEdge = "top" | "bottom";
 
 export function isNearScrollEnd(element: HTMLElement): boolean {
   return (
@@ -12,16 +15,27 @@ export function isNearScrollEnd(element: HTMLElement): boolean {
   );
 }
 
-export function scrollToEdge(
-  element: HTMLElement | null | undefined,
-  edge: "top" | "bottom",
-): void {
+export function getFarthestScrollEdge(element: HTMLElement | null | undefined): ScrollEdge | null {
+  if (!element) return null;
+  const maxScrollTop = element.scrollHeight - element.clientHeight;
+  if (maxScrollTop < MIN_SCROLL_EDGE_RANGE_PX) return null;
+  return element.scrollTop >= maxScrollTop / 2 ? "top" : "bottom";
+}
+
+export function scrollToEdge(element: HTMLElement | null | undefined, edge: ScrollEdge): void {
   if (!element) return;
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   element.scrollTo({
     top: edge === "top" ? 0 : element.scrollHeight,
     behavior: reduceMotion ? "auto" : "smooth",
   });
+}
+
+export function scrollToFarthestEdge(element: HTMLElement | null | undefined): ScrollEdge | null {
+  const edge = getFarthestScrollEdge(element);
+  if (!edge) return null;
+  scrollToEdge(element, edge);
+  return edge;
 }
 
 function setScrollTopInstant(element: HTMLElement, top: number): void {

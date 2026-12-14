@@ -103,10 +103,13 @@ button[aria-disabled="true"] {
 button:hover:not(:disabled, [aria-disabled="true"]) {
   filter: brightness(0.97);
 }
+.scroll-edge-spacer,
 .scroll-edge-button {
   flex: 1 1 0;
   min-width: 0;
   align-self: stretch;
+}
+.scroll-edge-button {
   display: flex;
   align-items: center;
   justify-content: center;
