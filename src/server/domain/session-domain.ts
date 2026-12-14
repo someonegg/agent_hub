@@ -68,7 +68,7 @@ export type TmuxKey =
   | "Escape";
 
 export type InteractionKeyBindings = Readonly<
-  Record<Exclude<InteractionKey, "interrupt">, TmuxKey>
+  Record<Exclude<InteractionKey, "interrupt">, readonly TmuxKey[]>
 >;
 
 export interface InteractionKeyStep {

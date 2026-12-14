@@ -90,6 +90,8 @@ check only the first character, without trimming or checking subsequent lines.
 This guard does not apply to HTTP.
 
 Messages and ordinary keys default to `requireIdle: true`; `--force` disables it.
-Interrupt and handoff skip the idle requirement. Ordinary keys use the
-non-interrupt whitelist; all operations retain connection, ownership, and
-management occupancy checks.
+`interrupt` and `handoff` skip the idle check. Connection, ownership, and
+management occupancy checks apply to all operations.
+
+`keys <id> clearInput` sends Ctrl+E then Ctrl+U to clear pending CLI input.
+`send` runs `clearInput` before pasting and `interrupt` runs it before Esc.

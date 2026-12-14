@@ -10,6 +10,7 @@ import { ownedSocket, tmuxTarget, validTmuxSessionName } from "./tmux-target.js"
 import {
   type InteractionTransport,
   InteractionTransportError,
+  type MessageSendOptions,
   type MessageSubmissionOptions,
   type TmuxBinding,
 } from "./transport.js";
@@ -126,7 +127,7 @@ export class TmuxInteractionService implements InteractionTransport {
     binding: TmuxBinding,
     message: string,
     assertAvailable: () => void = () => {},
-    submission?: MessageSubmissionOptions,
+    options?: MessageSendOptions,
   ): Promise<void> {
     const normalized = normalizeMessage(message);
     return this.#serialize(binding, async () => {
@@ -138,7 +139,19 @@ export class TmuxInteractionService implements InteractionTransport {
       try {
         await this.#run(binding, ["load-buffer", "-b", bufferName, "-"], normalized);
         assertAvailable();
-        confirmation = await submission?.prepare(async () => {
+        if (options?.clearInput?.length) {
+          await this.#run(binding, [
+            "send-keys",
+            "-t",
+            tmuxTarget(binding.sessionName),
+            ...options.clearInput,
+          ]);
+          // Let the CLI redraw before capturing the baseline for paste confirmation.
+          await delay(100);
+          await this.#revalidate(binding);
+          assertAvailable();
+        }
+        confirmation = await options?.prepare?.(async () => {
           const result = await this.#capture(
             binding,
             ["capture-pane", "-p", "-t", tmuxTarget(binding.sessionName)],
@@ -147,6 +160,7 @@ export class TmuxInteractionService implements InteractionTransport {
           assertAvailable();
           return { content: result.stdout, truncated: result.truncated === true };
         });
+        assertAvailable();
         await this.#run(binding, [
           "paste-buffer",
           "-p",

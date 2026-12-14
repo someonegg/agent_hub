@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { normalizeMessage } from "../../src/server/interaction/message.js";
 import { SessionRuntime } from "../../src/server/interaction/session-runtime.js";
+import type { PreviewListener } from "../../src/server/interaction/tmux-preview-listener.js";
 import {
   type TmuxCommandOptions,
   type TmuxCommandRunner,
@@ -641,7 +642,11 @@ it("checks each delayed key after its wait and stops if the session exits", asyn
   ]);
 });
 
-it("prepares sends, captures, and subscriptions without extra upper-layer probes", async () => {
+async function boundInteractionService(
+  socketPath: string,
+  runner: FakeRunner,
+  listener: PreviewListener,
+) {
   const { SessionInteractionService } = await import(
     "../../src/server/interaction/interaction-service.js"
   );
@@ -651,10 +656,7 @@ it("prepares sends, captures, and subscriptions without extra upper-layer probes
   const { codexInteraction } = await import(
     "../../src/server/adapters/codex/interaction-parser.js"
   );
-  const socketPath = await unixSocket();
   const target = { socketPath, sessionName: MAIN };
-  const runner = new FakeRunner();
-  const tmux = new TmuxInteractionService(runner);
   const bindings = new PaneBindingManager();
   bindings.submit({
     sessionId: "session",
@@ -663,17 +665,24 @@ it("prepares sends, captures, and subscriptions without extra upper-layer probes
     position: 0,
     attempt: { valid: true, ordinal: 1, ...target },
   });
-  const listen = vi.fn(() => ({ ready: new Promise<void>(() => {}), close() {} }));
-  const service = new SessionInteractionService(
+  return new SessionInteractionService(
     { getInteractionSession: async () => ({ archived: false, interaction: codexInteraction() }) },
-    tmux,
-    { enabled: true, bindings, listener: listen },
+    new TmuxInteractionService(runner),
+    { enabled: true, bindings, listener },
   );
+}
+
+it("prepares sends, captures, and subscriptions without extra upper-layer probes", async () => {
+  const runner = new FakeRunner();
+  const listen = vi.fn(() => ({ ready: new Promise<void>(() => {}), close() {} }));
+  const service = await boundInteractionService(await unixSocket(), runner, listen);
   try {
     await service.sendMessage("session", "hello");
     expect(runner.calls.map((call) => call.args[0])).toEqual([
       "list-sessions",
       "load-buffer",
+      "send-keys",
+      "list-sessions",
       "paste-buffer",
       "send-keys",
     ]);
@@ -850,5 +859,52 @@ it("does not send Enter or retry paste when confirmation or ownership fails", as
     expect(runner.calls.filter((call) => call.args[0] === "paste-buffer")).toHaveLength(1);
     expect(runner.calls.some((call) => call.args[0] === "send-keys")).toBe(false);
     expect(close).toHaveBeenCalledOnce();
+  }
+});
+
+it("clears input before the echo baseline and pastes once even when echo is missing", async () => {
+  const socketPath = await unixSocket();
+  for (const echo of [true, false]) {
+    const runner = new FakeRunner();
+    let notify!: (output: boolean) => void;
+    const close = vi.fn();
+    const service = await boundInteractionService(socketPath, runner, (_, changed) => {
+      notify = changed;
+      return { ready: Promise.resolve(), close };
+    });
+    vi.useFakeTimers();
+    try {
+      const send = service.sendMessage("session", "hello", false, true);
+      const result = echo
+        ? expect(send).resolves.toBeUndefined()
+        : expect(send).rejects.toMatchObject({ code: "message_not_submitted" });
+      await vi.waitFor(() =>
+        expect(runner.calls.some((call) => call.args.includes("C-u"))).toBe(true),
+      );
+      const queued = service.sendKeys("session", ["up"]);
+      runner.terminalOutput = "empty prompt";
+      await vi.advanceTimersByTimeAsync(100);
+      await vi.waitFor(() => expect(runner.calls.at(-1)?.args[0]).toBe("paste-buffer"));
+      expect(
+        runner.calls
+          .filter((call) => ["send-keys", "capture-pane", "paste-buffer"].includes(call.args[0]!))
+          .map((call) => call.args[0]),
+      ).toEqual(["send-keys", "capture-pane", "paste-buffer"]);
+      if (echo) runner.terminalOutput += " hello";
+      notify(true);
+      await vi.advanceTimersByTimeAsync(2000);
+      await result;
+      await queued;
+      expect(close).toHaveBeenCalledOnce();
+      expect(runner.calls.filter((call) => call.args[0] === "paste-buffer")).toHaveLength(1);
+      expect(
+        runner.calls
+          .filter((call) => call.args[0] === "send-keys")
+          .map((call) => call.args.slice(3)),
+      ).toEqual([["C-e", "C-u"], ...(echo ? [["Enter"]] : []), ["Up"]]);
+    } finally {
+      service.close();
+      vi.useRealTimers();
+    }
   }
 });

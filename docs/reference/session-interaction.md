@@ -80,10 +80,10 @@ ownership before effects; uncertain writes are never retried. Socket/session reu
 has no process-identity check. See [runtime](../../src/server/interaction/session-runtime.ts)
 and [tmux service](../../src/server/interaction/tmux-service.ts).
 
-HTTP message sends observe terminal text before pasting and wait up to two seconds
-for a change before sending Enter. If no change is observed, the request fails with
-`message_not_submitted` without sending Enter or retrying; this confirms terminal
-echo, not agent acceptance. Direct service callers opt into this confirmation explicitly.
+For HTTP message sends, the server runs `clearInput`, waits 100 ms, captures
+the terminal text, then pastes the message. It sends Enter only if the text
+changes within two seconds; otherwise it returns `message_not_submitted`
+without retrying.
 
 `requireIdle: true` rejects non-idle input at transaction entry without waiting
 or retry; browser calls omit this restriction. Interrupt cannot require idle.

@@ -1,4 +1,8 @@
-import type { InteractionBindingAttempt, InteractionKeyStep } from "../domain/session-domain.js";
+import type {
+  InteractionBindingAttempt,
+  InteractionKeyStep,
+  TmuxKey,
+} from "../domain/session-domain.js";
 
 export interface TmuxBinding {
   readonly socketPath: string;
@@ -12,6 +16,11 @@ export interface MessageSubmissionOptions {
   }>;
 }
 
+export interface MessageSendOptions {
+  readonly clearInput?: readonly TmuxKey[];
+  readonly prepare?: MessageSubmissionOptions["prepare"];
+}
+
 export interface InteractionTransport {
   connect(attempt: InteractionBindingAttempt): Promise<TmuxBinding>;
   resolveTarget(attempt: InteractionBindingAttempt): Promise<TmuxBinding | null>;
@@ -21,7 +30,7 @@ export interface InteractionTransport {
     target: TmuxBinding,
     message: string,
     assertAvailable?: () => void,
-    submission?: MessageSubmissionOptions,
+    options?: MessageSendOptions,
   ): Promise<void>;
   sendKeys(
     target: TmuxBinding,
