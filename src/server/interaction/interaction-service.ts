@@ -227,29 +227,11 @@ export class SessionInteractionService {
   ): Promise<void> {
     message = normalizeMessage(message);
     this.#assertAvailable(sessionId);
-    const { binding } = await this.#prepare(sessionId);
+    const { binding, keyBindings } = await this.#prepare(sessionId);
     this.#assertInputAllowed(sessionId, binding, requireIdle);
-    await this.#sendMessage(sessionId, binding, message, requireIdle, confirmSubmission);
-  }
-
-  async #sendMessage(
-    sessionId: string,
-    binding: TmuxBinding,
-    message: string,
-    requireIdle = false,
-    confirmSubmission = false,
-  ) {
     const guard = this.#inputGuard(sessionId, binding, requireIdle);
-    if (!confirmSubmission) {
-      await this.#perform(() => this.tmux.sendMessage(binding, message, guard));
-      return;
-    }
-    await this.#perform(() =>
-      this.tmux.sendMessage(
-        binding,
-        message,
-        guard,
-        confirmMessageSubmission(
+    const submission = confirmSubmission
+      ? confirmMessageSubmission(
           binding,
           this.listener,
           () =>
@@ -257,8 +239,13 @@ export class SessionInteractionService {
               "message_not_submitted",
               "Could not submit. Please check the terminal.",
             ),
-        ),
-      ),
+        )
+      : undefined;
+    await this.#perform(() =>
+      this.tmux.sendMessage(binding, message, guard, {
+        clearInput: keyBindings.clearInput,
+        ...submission,
+      }),
     );
   }
 
@@ -267,7 +254,8 @@ export class SessionInteractionService {
     const { binding, bindingCommand } = await this.#prepare(sessionId);
     this.#assertInputAllowed(sessionId, binding);
     const command = typeof bindingCommand === "string" ? bindingCommand : bindingCommand(binding);
-    await this.#sendMessage(sessionId, binding, normalizeMessage(command));
+    const guard = this.#inputGuard(sessionId, binding, false);
+    await this.#perform(() => this.tmux.sendMessage(binding, normalizeMessage(command), guard));
   }
 
   async sendKeys(
@@ -280,7 +268,7 @@ export class SessionInteractionService {
     this.#assertAvailable(sessionId);
     this.#assertInputAllowed(sessionId, binding, requireIdle);
     const mapped = keys.flatMap((key): readonly InteractionKeyStep[] =>
-      key === "interrupt" ? interruptSteps() : [{ keys: [keyBindings[key]], delayMs: 0 }],
+      key === "interrupt" ? interruptSteps() : [{ keys: keyBindings[key], delayMs: 0 }],
     );
     await this.#perform(() =>
       this.tmux.sendKeys(binding, mapped, this.#inputGuard(sessionId, binding, requireIdle)),

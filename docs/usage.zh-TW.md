@@ -103,9 +103,13 @@ ahub-cli session inspect <id> --follow
 
 `create` 支援 `--agent`、`--cwd`（保留專案歸屬）、`--worktree`、
 `--task` 與 `--permission-mode <default|auto|yolo>`（或 `--yolo`）；
-`resume` 保留原智慧體並支援權限模式選項。輸入命令（`send`、`keys`）預設要求終端已連線且閒置，
+`resume` 保留原智慧體並支援權限模式選項。
+
+輸入命令（`send`、`keys`）預設要求終端已連線且閒置，
 加 `--force` 可略過閒置檢查（同時允許 `send` 傳送 `/` 開頭的訊息）。
-其他操作包括 `terminal`、`interrupt`、`handoff`、`exit`、`archive`、`delete`；
+`send` 在貼上前、`interrupt` 在傳送 Esc 前都會嘗試清空 CLI 輸入。也可單獨執行 `keys <id> clearInput`。
+
+其他操作包括 `terminal`、`handoff`、`exit`、`archive`、`delete`；
 完整選項見 `ahub-cli session --help`。
 
 預設連線至 `http://127.0.0.1:4173`。用 `AGENT_HUB_URL` 或 `--url` 修改位址；

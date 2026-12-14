@@ -88,7 +88,7 @@ The CLI also requires `--force` when a `send` message's first character is `/`.
 | Connected and working   | Continue inspect/follow; use `terminal <id>` when useful. To adjust or stop execution, use `interrupt <id>`, then wait for connected and idle before further input. |
 | Disconnected or unknown | Diagnose and observe again before input. Neither state establishes task success or failure.                                                                         |
 
-Interrupt does not require idle. Ctrl+C stops follow without interrupting session execution.
+Interrupt does not require idle. `send` runs `clearInput` (Ctrl+E then Ctrl+U) before pasting; `interrupt` runs it before Esc. Ctrl+C stops follow without interrupting session execution.
 
 If inspect/follow reports idle while awaiting a task result and there is no unhandled reply, question, or Plan, run `terminal <id>` to inspect the prompt and diagnose the stall. The terminal may reveal a pending permission or approval prompt; use your judgment to respond, and ask the user when clarification or additional authorization is needed.
 
@@ -114,5 +114,6 @@ For questions (not Plans), an alternative is to interrupt, organize the chosen a
 - `--timeout` limits the whole command. Defaults are 120 seconds for `create --worktree`, 60 for other `create` and `resume` calls, 45 for `exit`, `archive`, and `delete`, and 15 for other commands. With `inspect --follow`, `--timeout` applies per request (default 30 seconds) with no overall deadline.
 - Exit code 0 means command success, not task completion; 1 means a definite failure or query error; 2 means a submitted write has an uncertain result.
 - After a timeout or exit code 2, check state before repeating a write. Stopping the client does not cancel backend operations; resubmitting create/send can duplicate sessions or messages.
+- On `message_not_submitted`, check `terminal <id>` before retrying.
 - For create/resume errors, read `error.code`, `error.message`, `error.sessionId`, and `error.tmux`. Use inspect/terminal when an ID is known; otherwise use the project list and tmux diagnostics.
 - For exceptional tmux diagnosis, use `tmux -S SOCKET capture-pane -p -t =SESSION_NAME:`; a human can connect with `tmux -S SOCKET attach-session -t =SESSION_NAME:`. Use the returned `tmux.socketPath` for `SOCKET` and `tmux.sessionName` for `SESSION_NAME`; shell-quote each argument. Do not bypass the CLI to send tasks directly to a pane.

@@ -7,6 +7,7 @@ export const INTERACTION_KEYS = [
   "down",
   "left",
   "right",
+  "clearInput",
   "interrupt",
   "BTab",
   "0",

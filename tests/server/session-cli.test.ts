@@ -286,7 +286,7 @@ it("requires idle for send and keys unless forced, leaving interrupt and handoff
   });
   for (const args of [
     ["send", "id", "--stdin"],
-    ["keys", "id", "up", "enter"],
+    ["keys", "id", "clearInput"],
     ["send", "id", "--stdin", "--force"],
     ["send", "id", "--message", "forced", "--force"],
     ["keys", "id", "up", "enter", "--force"],
@@ -297,7 +297,7 @@ it("requires idle for send and keys unless forced, leaving interrupt and handoff
   }
   expect(seen).toEqual([
     { url: "/api/v1/sessions/id/messages", body: { message: "hello\n", requireIdle: true } },
-    { url: "/api/v1/sessions/id/keys", body: { keys: ["up", "enter"], requireIdle: true } },
+    { url: "/api/v1/sessions/id/keys", body: { keys: ["clearInput"], requireIdle: true } },
     { url: "/api/v1/sessions/id/messages", body: { message: "hello\n", requireIdle: false } },
     { url: "/api/v1/sessions/id/messages", body: { message: "forced", requireIdle: false } },
     { url: "/api/v1/sessions/id/keys", body: { keys: ["up", "enter"], requireIdle: false } },

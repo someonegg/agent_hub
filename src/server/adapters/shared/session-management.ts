@@ -11,26 +11,27 @@ export async function resolveDirectory(input: string) {
   return { directory };
 }
 export const DEFAULT_KEY_BINDINGS = {
-  enter: "Enter",
-  up: "Up",
-  down: "Down",
-  left: "Left",
-  right: "Right",
-  BTab: "BTab",
-  "0": "0",
-  "1": "1",
-  "2": "2",
-  "3": "3",
-  "4": "4",
-  "5": "5",
-  "6": "6",
-  "7": "7",
-  "8": "8",
-  "9": "9",
+  enter: ["Enter"],
+  up: ["Up"],
+  down: ["Down"],
+  left: ["Left"],
+  right: ["Right"],
+  clearInput: ["C-e", "C-u"],
+  BTab: ["BTab"],
+  "0": ["0"],
+  "1": ["1"],
+  "2": ["2"],
+  "3": ["3"],
+  "4": ["4"],
+  "5": ["5"],
+  "6": ["6"],
+  "7": ["7"],
+  "8": ["8"],
+  "9": ["9"],
 } as const satisfies InteractionKeyBindings;
 export function interruptSteps() {
   return [
-    { keys: ["C-e", "C-u"], delayMs: 0 },
+    { keys: DEFAULT_KEY_BINDINGS.clearInput, delayMs: 0 },
     { keys: ["Escape"], delayMs: 100 },
   ] as const;
 }

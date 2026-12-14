@@ -113,11 +113,14 @@ stop when a task finishes).
 
 `create` supports `--agent`, `--cwd` (keeps project association), `--worktree`,
 `--task`, and `--permission-mode <default|auto|yolo>` (or `--yolo`). `resume`
-retains the original Agent and accepts permission mode flags. Input commands
-(`send`, `keys`) require a connected, idle terminal unless `--force` is passed
-(which also allows `send` messages starting with `/`). Use `terminal`,
-`interrupt`, `handoff`, `exit`, `archive`, and `delete` to inspect and manage
-sessions; run `ahub-cli session --help` for all options.
+retains the original Agent and accepts permission mode flags.
+
+`send` and `keys` require a connected, idle terminal by default. `--force` skips
+the idle check and allows `send` messages starting with `/`. Use `keys <id> clearInput`
+to clear pending CLI input. `send` runs it before pasting, `interrupt` before Esc.
+
+Use `terminal`, `handoff`, `exit`, `archive`, and `delete` to inspect and manage
+sessions. Run `ahub-cli session --help` for all options.
 
 Commands connect to `http://127.0.0.1:4173` by default. Set `AGENT_HUB_URL` or
 pass `--url` to change it; in [multi-node setups](#use-multiple-nodes), point to

@@ -157,6 +157,7 @@ describe("session interaction policy", () => {
       "down",
       "left",
       "right",
+      "clearInput",
       "interrupt",
       "BTab",
       "0",
@@ -181,7 +182,9 @@ describe("session interaction policy", () => {
       capturedAt: expect.any(String),
       revision: expect.any(String),
     });
-    expect(tmux.sendMessage).toHaveBeenCalledWith(binding, "hello", expect.any(Function));
+    expect(tmux.sendMessage).toHaveBeenCalledWith(binding, "hello", expect.any(Function), {
+      clearInput: ["C-e", "C-u"],
+    });
     expect(tmux.sendMessage).toHaveBeenCalledWith(binding, "! bind", expect.any(Function));
     expect(tmux.sendKeys).toHaveBeenCalledWith(
       binding,
@@ -190,6 +193,7 @@ describe("session interaction policy", () => {
           keys: [key],
           delayMs: 0,
         })),
+        { keys: ["C-e", "C-u"], delayMs: 0 },
         ...codexInterruptSteps(),
         { keys: ["BTab"], delayMs: 0 },
         ...(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const).map((key) => ({
