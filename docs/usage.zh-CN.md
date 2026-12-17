@@ -107,9 +107,9 @@ ahub-cli session inspect <id> --follow
 
 输入命令（`send`、`keys`）默认要求终端已连接且空闲，
 加 `--force` 可跳过空闲检查（同时允许 `send` 发送 `/` 开头的消息）。
-`send` 在粘贴前、`interrupt` 在发送 Esc 前都会尝试清空 CLI 输入。也可单独执行 `keys <id> clearInput`。
+`send` 在粘贴前会尝试清空 CLI 输入。也可单独执行 `keys <id> clearInput`。
 
-其他操作包括 `terminal`、`handoff`、`exit`、`archive`、`delete`；
+其他操作包括 `terminal`、`interrupt`、`handoff`、`exit`、`archive`、`delete`；
 完整选项见 `ahub-cli session --help`。
 
 默认连接 `http://127.0.0.1:4173`。用 `AGENT_HUB_URL` 或 `--url` 修改地址；

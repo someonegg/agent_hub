@@ -33,7 +33,7 @@ beforeAll(() => {
 });
 
 describe("tmux interaction integration", () => {
-  it("waits after clearing input before Escape or paste in a real terminal", async () => {
+  it("waits after Ctrl+E before Escape and after clearing input before paste in a real terminal", async () => {
     const directory = await createTempDirectory("codex-interrupt-tmux-");
     const socketPath = join(directory, "server.sock");
     const script = join(directory, "read.cjs");
@@ -70,12 +70,12 @@ describe("tmux interaction integration", () => {
       let events: { bytes: number[]; at: number }[] = [];
       await vi.waitFor(async () => {
         events = JSON.parse(await readFile(output, "utf8"));
-        expect(events.flatMap((event) => event.bytes)).toEqual([5, 21, 27]);
+        expect(events.flatMap((event) => event.bytes)).toEqual([5, 27]);
       });
-      const clearInput = events.find((event) => event.bytes.includes(21))!;
+      const moveEnd = events.find((event) => event.bytes.includes(5))!;
       const escape = events.at(-1)!;
       expect(escape.bytes).toEqual([27]);
-      expect(escape.at - clearInput.at).toBeGreaterThanOrEqual(80);
+      expect(escape.at - moveEnd.at).toBeGreaterThanOrEqual(80);
 
       const firstEventCount = events.length;
       await service.sendMessage(binding, "x", undefined, {
@@ -85,9 +85,9 @@ describe("tmux interaction integration", () => {
         events = JSON.parse(await readFile(output, "utf8")).slice(firstEventCount);
         expect(events.flatMap((event) => event.bytes)).toEqual([5, 21, 120, 13]);
       });
-      const secondClear = events.find((event) => event.bytes.includes(21))!;
+      const clearInput = events.find((event) => event.bytes.includes(21))!;
       const paste = events.find((event) => event.bytes.includes(120))!;
-      expect(paste.at - secondClear.at).toBeGreaterThanOrEqual(80);
+      expect(paste.at - clearInput.at).toBeGreaterThanOrEqual(80);
     } finally {
       spawnSync("tmux", ["-S", socketPath, "kill-server"]);
     }

@@ -117,9 +117,9 @@ retains the original Agent and accepts permission mode flags.
 
 `send` and `keys` require a connected, idle terminal by default. `--force` skips
 the idle check and allows `send` messages starting with `/`. Use `keys <id> clearInput`
-to clear pending CLI input. `send` runs it before pasting, `interrupt` before Esc.
+to clear pending CLI input. `send` runs it before pasting.
 
-Use `terminal`, `handoff`, `exit`, `archive`, and `delete` to inspect and manage
+Use `terminal`, `interrupt`, `handoff`, `exit`, `archive`, and `delete` to inspect and manage
 sessions. Run `ahub-cli session --help` for all options.
 
 Commands connect to `http://127.0.0.1:4173` by default. Set `AGENT_HUB_URL` or

@@ -94,4 +94,4 @@ Messages and ordinary keys default to `requireIdle: true`; `--force` disables it
 management occupancy checks apply to all operations.
 
 `keys <id> clearInput` sends Ctrl+E then Ctrl+U to clear pending CLI input.
-`send` runs `clearInput` before pasting and `interrupt` runs it before Esc.
+`send` runs `clearInput` before pasting.

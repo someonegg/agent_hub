@@ -53,7 +53,7 @@ Messages: update indicates progress; response indicates a reply, not verified ta
 Input: send/keys require connected and idle; --force skips the idle check, allowing input while working.
 Send: messages starting with / are rejected by the CLI; --force skips this check too.
 Keys: ${INTERACTION_KEYS.filter((key) => key !== "interrupt").join(", ")}
-clearInput: Ctrl+E then Ctrl+U. Send runs clearInput before pasting. Interrupt runs it before Esc.
+clearInput: Ctrl+E then Ctrl+U. Send runs clearInput before pasting.
 Completion: idle/response do not end --follow; verify results before exit/archive/delete.`;
 
 export function parseSessionArguments(args: string[], environmentUrl?: string) {
