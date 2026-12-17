@@ -29,9 +29,10 @@ export const DEFAULT_KEY_BINDINGS = {
   "8": ["8"],
   "9": ["9"],
 } as const satisfies InteractionKeyBindings;
+// Send Ctrl+E before Escape to avoid consecutive Escape keys triggering rewind.
 export function interruptSteps() {
   return [
-    { keys: DEFAULT_KEY_BINDINGS.clearInput, delayMs: 0 },
+    { keys: ["C-e"], delayMs: 0 },
     { keys: ["Escape"], delayMs: 100 },
   ] as const;
 }

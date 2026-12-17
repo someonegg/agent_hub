@@ -88,7 +88,7 @@ The CLI also requires `--force` when a `send` message's first character is `/`.
 | Connected and working   | Continue inspect/follow; use `terminal <id>` when useful. To adjust or stop execution, use `interrupt <id>`, then wait for connected and idle before further input. |
 | Disconnected or unknown | Diagnose and observe again before input. Neither state establishes task success or failure.                                                                         |
 
-Interrupt does not require idle. `send` runs `clearInput` (Ctrl+E then Ctrl+U) before pasting; `interrupt` runs it before Esc. Ctrl+C stops follow without interrupting session execution.
+Interrupt does not require idle. `send` runs `clearInput` (Ctrl+E then Ctrl+U) before pasting. Ctrl+C stops follow without interrupting session execution.
 
 If inspect/follow reports idle while awaiting a task result and there is no unhandled reply, question, or Plan, run `terminal <id>` to inspect the prompt and diagnose the stall. The terminal may reveal a pending permission or approval prompt; use your judgment to respond, and ask the user when clarification or additional authorization is needed.
 
