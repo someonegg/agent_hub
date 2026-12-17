@@ -107,23 +107,23 @@ describe("bar scroll edge button", () => {
     const { scroll } = createScrollContainer({ scrollTop: 800 });
     const sample = createScrollEdgeTracker(scroll);
     for (const [top, expected] of [
-      // Cross the midpoint, then reverse by 12px from the highest scrollTop.
+      // Cross the midpoint, then reverse by 24px from the highest scrollTop.
       [1600, "bottom"],
-      [1590, "bottom"],
+      [1580, "bottom"],
       [1596, "bottom"],
-      [1588, "top"],
+      [1576, "top"],
       [700, "top"],
-      [711, "top"],
-      [712, "bottom"],
-      // Enter the 4px boundary, overscroll, then leave by less than 12px.
-      [2395, "bottom"],
-      [2396, "top"],
+      [723, "top"],
+      [724, "bottom"],
+      // Enter the 24px boundary, overscroll, then leave by less than 24px.
+      [2375, "bottom"],
+      [2376, "top"],
       [2410, "top"],
-      [2395, "top"],
-      [5, "top"],
-      [4, "bottom"],
+      [2375, "top"],
+      [25, "top"],
+      [24, "bottom"],
       [-10, "bottom"],
-      [5, "bottom"],
+      [25, "bottom"],
     ] as const) {
       scroll.scrollTop = top;
       expect(sample(), String(top)).toBe(expected);
@@ -144,7 +144,7 @@ describe("bar scroll edge button", () => {
       scroll.scrollTop = 2100;
       expect(sample("resize"), `buttonFirst=${buttonFirst}`).toBe("bottom");
       expect(sample()).toBe("bottom");
-      scroll.scrollTop = 2088;
+      scroll.scrollTop = 2076;
       expect(sample()).toBe("top");
     }
   });
