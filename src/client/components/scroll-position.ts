@@ -4,8 +4,8 @@ export type { ReadingPosition };
 
 const FOLLOW_OUTPUT_THRESHOLD_PX = 96;
 const MIN_SCROLL_EDGE_RANGE_PX = FOLLOW_OUTPUT_THRESHOLD_PX;
-const EDGE_TOLERANCE_PX = 4;
-const DIRECTION_CHANGE_PX = 12;
+const EDGE_TOLERANCE_PX = 24;
+const DIRECTION_CHANGE_PX = 24;
 
 export const SCROLL_ADJUSTED = "ahub:scroll-adjusted";
 type ScrollAdjustment = "restore" | "resize";
