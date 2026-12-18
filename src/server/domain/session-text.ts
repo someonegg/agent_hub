@@ -27,7 +27,16 @@ export function normalizeSessionTitle(value: string | null): string | null {
 }
 
 export function sessionTitleFromMarkdown(value: string): string | null {
-  const heading = firstTitleHeading(fromMarkdown(value), 0);
+  const tree = fromMarkdown(value);
+  const firstNonListIndex = tree.children.findIndex((node) => node.type !== "list");
+  if (firstNonListIndex > 0) {
+    const restNodes = tree.children.slice(firstNonListIndex);
+    const restOffset = restNodes[0]?.position?.start.offset;
+    const restFallback = restOffset === undefined ? null : value.slice(restOffset);
+    const restTitle = normalizeSessionTitle(firstTitleHeadingInNodes(restNodes, 1) ?? restFallback);
+    if (restTitle !== null) return restTitle;
+  }
+  const heading = firstTitleHeading(tree, 0);
   return normalizeSessionTitle(heading ?? value);
 }
 
@@ -37,8 +46,12 @@ function firstTitleHeading(node: Nodes, depth: number): string | null {
     if (text.length > 0) return text;
   }
   if (depth >= MAX_TITLE_HEADING_DEPTH || !("children" in node)) return null;
-  for (const child of node.children) {
-    const heading = firstTitleHeading(child, depth + 1);
+  return firstTitleHeadingInNodes(node.children, depth + 1);
+}
+
+function firstTitleHeadingInNodes(nodes: readonly Nodes[], depth: number): string | null {
+  for (const child of nodes) {
+    const heading = firstTitleHeading(child, depth);
     if (heading !== null) return heading;
   }
   return null;

@@ -47,4 +47,27 @@ describe("session title text", () => {
     const markdown = `${"> ".repeat(5_000)}# Deep heading`;
     expect(sessionTitleFromMarkdown(markdown)).not.toBe("Deep heading");
   });
+
+  it("skips leading lists before extracting the title and falls back when nothing follows", () => {
+    const cases: readonly [string, string | null][] = [
+      [
+        '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\nInvestigate login error',
+        "Investigate login error",
+      ],
+      [
+        '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\nIntro\n\n## Actual heading',
+        "Actual heading",
+      ],
+      ["1. First item\n\n- Second list\n\nBody after lists", "Body after lists"],
+      ["- # Heading inside leading list\n\nBody after list", "Body after list"],
+      [
+        '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
+        '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
+      ],
+      ["- # Heading in list-only message", "Heading in list-only message"],
+    ];
+    for (const [markdown, expected] of cases) {
+      expect(sessionTitleFromMarkdown(markdown)).toBe(expected);
+    }
+  });
 });
