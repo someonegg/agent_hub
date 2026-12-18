@@ -104,7 +104,16 @@ it("renders unsupported, empty pages, cancelled and unavailable outcomes", () =>
     total: 0,
   });
   expect(mapped.session.nativeSessionId).toBe("native/child");
+  expect("contextWindow" in mapped.session).toBe(false);
   expect(mapped.interaction).toEqual({ supported: false, tmux: null });
+  const withContext = mapInspect({
+    ...base,
+    session: {
+      ...base.session,
+      contextWindow: { currentTokens: 28500, maxTokens: 258400, secret: "secret" },
+    },
+  } as unknown as SessionMessagesResponse);
+  expect(withContext.session.contextWindow).toEqual({ currentTokens: 28500, maxTokens: 258400 });
   expect(formatResult("inspect", mapped)).toContain("Interaction: unsupported");
   expect(formatResult("inspect", mapped)).toContain("No visible items.\n\nTotal: 0");
   const outcomes = mapInspect({
