@@ -2,16 +2,18 @@ import { expect, it } from "vitest";
 
 import { diffLines } from "../../src/server/interaction/terminal-preview-diff.js";
 
-it.each([
-  ["", "你好\n😀\n"],
-  ["a\n", ""],
-  ["", ""],
-])("reconstructs %j → %j exactly", (before, after) => {
-  const lines = before.split("\n");
-  const operations = diffLines(before, after);
-  expect(operations).not.toBeNull();
-  for (const op of operations!) lines.splice(op.startLine, op.deleteCount, ...op.lines);
-  expect(lines.join("\n")).toBe(after);
+it("reconstructs boundary line diffs exactly", () => {
+  for (const [before, after] of [
+    ["", "你好\n😀\n"],
+    ["a\n", ""],
+    ["", ""],
+  ] as const) {
+    const lines = before.split("\n");
+    const operations = diffLines(before, after);
+    expect(operations, JSON.stringify([before, after])).not.toBeNull();
+    for (const op of operations!) lines.splice(op.startLine, op.deleteCount, ...op.lines);
+    expect(lines.join("\n"), JSON.stringify([before, after])).toBe(after);
+  }
 });
 
 it("bounds edit distance and comparison work", () => {

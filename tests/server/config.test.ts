@@ -85,6 +85,9 @@ describe("server command line", () => {
     expect(() => loadConfig(["--port", "65536"])).toThrow("--port must be an integer");
     expect(() => loadConfig(["--unknown"])).toThrow();
     expect(() => loadConfig(["--local-host", " "])).toThrow("--local-host must not be empty");
+    expect(() => loadConfig(["--local-host", "127.0.0.1"])).toThrow(
+      "--local-host requires --local-port",
+    );
     expect(() => loadConfig(["--tmux-socket", " "])).toThrow("--tmux-socket must not be empty");
     expect(() => loadConfig(["positional"])).toThrow();
   });

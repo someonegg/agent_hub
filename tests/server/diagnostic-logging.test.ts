@@ -189,17 +189,17 @@ it("does not wake automatic updates when session or source diagnostics change", 
   }
 });
 
-it.each(["instanceKey", "agent"] as const)(
-  "rejects empty and duplicate %s at registration",
-  (field) => {
-    const source = {
-      descriptor,
-      async refresh() {
-        return { signature: "", sessions: [], diagnostics: [] };
-      },
-    };
+it("rejects empty and duplicate instanceKey and agent at registration", () => {
+  const source = {
+    descriptor,
+    async refresh() {
+      return { signature: "", sessions: [], diagnostics: [] };
+    },
+  };
+  for (const field of ["instanceKey", "agent"] as const) {
     expect(
       () => new CatalogSnapshotStore([{ ...source, descriptor: { ...descriptor, [field]: " " } }]),
+      field,
     ).toThrow(/Empty/);
     const other = {
       ...source,
@@ -210,6 +210,6 @@ it.each(["instanceKey", "agent"] as const)(
         [field]: descriptor[field],
       },
     };
-    expect(() => new CatalogSnapshotStore([source, other])).toThrow(/Duplicate/);
-  },
-);
+    expect(() => new CatalogSnapshotStore([source, other]), field).toThrow(/Duplicate/);
+  }
+});

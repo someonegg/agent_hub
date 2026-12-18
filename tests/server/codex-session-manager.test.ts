@@ -101,13 +101,15 @@ it("provides the shared exit capability", () => {
 
 it("uses one literal executable for launch, archive, and delete", async () => {
   const directory = await createTempDirectory("codex-command-");
+  const configDirectory = await createTempDirectory("codex-custom-home-");
+  await writeFile(join(configDirectory, ".ahub-env"), "TEST=from-env\nCODEX_HOME=/ignored\n");
   const command = join(directory, "custom codex='literal'");
   const output = join(directory, "calls");
   await writeFile(
     command,
     `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
-const call = { args: process.argv.slice(2), home: process.env.CODEX_HOME };
+const call = { args: process.argv.slice(2), home: process.env.CODEX_HOME, test: process.env.TEST };
 appendFileSync(${JSON.stringify(output)}, JSON.stringify(call) + "\\n");
 `,
   );
@@ -116,7 +118,7 @@ appendFileSync(${JSON.stringify(output)}, JSON.stringify(call) + "\\n");
   const launch = vi
     .spyOn(tmux, "launch")
     .mockResolvedValue({ socketPath: "/tmp/test", sessionName: "test" });
-  const manager = new CodexSessionManager("/custom home", tmux, command);
+  const manager = new CodexSessionManager(configDirectory, tmux, command);
   const nativeId = "00000000-0000-4000-8000-000000000001";
   for (const resumeNativeId of [undefined, nativeId]) {
     await manager.launch({
@@ -138,8 +140,8 @@ appendFileSync(${JSON.stringify(output)}, JSON.stringify(call) + "\\n");
       .split("\n")
       .map((line) => JSON.parse(line)),
   ).toEqual([
-    { args: ["archive", nativeId], home: "/custom home" },
-    { args: ["delete", nativeId, "--force"], home: "/custom home" },
+    { args: ["archive", nativeId], home: configDirectory, test: "from-env" },
+    { args: ["delete", nativeId, "--force"], home: configDirectory, test: "from-env" },
   ]);
 });
 

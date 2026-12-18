@@ -67,7 +67,8 @@ const connectedInteraction: InteractionResponse = {
 
 const flush = async () => {
   await act(async () => {
-    for (let i = 0; i < 10; i++) await Promise.resolve();
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    else await new Promise((resolve) => setTimeout(resolve, 0));
   });
 };
 

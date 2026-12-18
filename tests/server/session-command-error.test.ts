@@ -17,6 +17,18 @@ it("classifies HTTP failures by submission evidence and backend outcome", () => 
     );
     if (exitCode === 1) expect(error.message, context).toBe("backend failure");
   }
+  expect(
+    httpFailure(
+      409,
+      "POST",
+      { code: "message_not_submitted", message: "Could not submit. Please check the terminal." },
+      true,
+    ),
+  ).toMatchObject({
+    code: "message_not_submitted",
+    exitCode: 1,
+    message: "Could not submit. Please check the terminal.",
+  });
 });
 
 it("preserves classified failures and classifies transport failures by submitted writes", () => {

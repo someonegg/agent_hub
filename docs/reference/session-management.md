@@ -108,6 +108,9 @@ Adapters require authenticated runtime CLIs on `PATH`:
 | Claude Code | Interactive `claude` and `claude --resume <UUID>`                                      | `--worktree`; Auto: `--permission-mode auto`; YOLO: `--dangerously-skip-permissions`; `--model=<name>`; `--effort <level>`  | Local file archive and delete                                                                            |
 | Antigravity | Interactive `agy -i <binding>` and `agy --resume <UUID> -i <binding>`                  | Hub-managed Git worktree; Auto: `--mode auto`; YOLO: `--dangerously-skip-permissions`; `--model=<name>`; `--effort <level>` | Local archive, `agy conversations clean --yes <UUID>`, and `agy conversations list --limit 0` (fallback) |
 
+Optional `model` accepts any non-empty string without NUL bytes; optional `effort`
+accepts `low`, `medium`, `high`, `xhigh`, or `max`.
+
 With `--trust-workspace-for-session`, local Create and Resume override native
 workspace trust for the launch, including in Default permission mode. Codex
 passes the associated project directory via `-c` when available and lets Codex

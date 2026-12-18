@@ -27,7 +27,8 @@ const catalog: SessionListResponse = {
 };
 const flush = async () => {
   await act(async () => {
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    else await new Promise((resolve) => setTimeout(resolve, 0));
   });
 };
 beforeEach(() => {

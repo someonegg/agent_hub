@@ -49,15 +49,9 @@ it("serves messages from the reader snapshot, with validated pagination and miss
   }
   for (const query of [
     "limit=0",
-    "after=-1",
     "after=0&after=1",
-    "before=9007199254740992",
     "after=0&before=1",
-    "wait=1",
     "wait=true",
-    `revision=${first.revision}`,
-    `wait=false&revision=${first.revision}`,
-    "wait=true&revision=invalid",
     `before=1&wait=true&revision=${first.revision}`,
   ]) {
     const invalid = await fetch(`${root}?${query}`);

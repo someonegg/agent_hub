@@ -28,15 +28,17 @@ it("polls pending operations with GET until successful without resubmitting", as
   expect(api.mock.calls).toEqual([["/api/v1/operations/op%2F1"], ["/api/v1/operations/op%2F1"]]);
 });
 
-it.each([
-  ["failed", 1],
-  ["unknown", 2],
-] as const)("maps terminal operation status %s", async (status, exitCode) => {
-  const api = vi.fn();
-  await expect(
-    waitForOperation(operation(status), api, new AbortController().signal),
-  ).rejects.toMatchObject({ exitCode });
-  expect(api).not.toHaveBeenCalled();
+it("maps terminal operation statuses to CLI exit codes", async () => {
+  for (const [status, exitCode] of [
+    ["failed", 1],
+    ["unknown", 2],
+  ] as const) {
+    const api = vi.fn();
+    await expect(
+      waitForOperation(operation(status), api, new AbortController().signal),
+    ).rejects.toMatchObject({ exitCode });
+    expect(api, status).not.toHaveBeenCalled();
+  }
 });
 
 it("waits for live, connected, idle launch readiness", async () => {

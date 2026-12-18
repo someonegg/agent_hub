@@ -165,42 +165,33 @@ it("decodes mixed Git C escapes in file headers and patch paths", () => {
   }
 });
 
-it.each(["foo b/bar b/baz", " leading b/trailing "])(
-  "resolves repeated paths containing spaces and b/ without patch headers: %s",
-  (path) => {
+it("resolves repeated, renamed/copied, and quoted diff header paths", () => {
+  for (const path of ["foo b/bar b/baz", " leading b/trailing "]) {
     for (const body of [
       "old mode 100644\nnew mode 100755",
       "new file mode 100644",
       "deleted file mode 100644",
     ]) {
       const parsed = parseDiff(`diff --git a/${path} b/${path}\n${body}\n`);
-      expect(parsed.warning).toBe(false);
-      expect(parsed.files[0].path).toBe(path);
+      expect(parsed.warning, `${path} / ${body}`).toBe(false);
+      expect(parsed.files[0].path, `${path} / ${body}`).toBe(path);
     }
-  },
-);
-
-it.each(["rename", "copy"])(
-  "uses explicit %s paths without stripping real a/ or b/ directories",
-  (operation) => {
+  }
+  for (const operation of ["rename", "copy"]) {
     const parsed = parseDiff(`diff --git a/old b/name b/b/new b/name
 similarity index 100%
 ${operation} from old b/name
 ${operation} to b/new b/name
 `);
-    expect(parsed.warning).toBe(false);
-    expect(parsed.files[0].path).toBe("b/new b/name");
-  },
-);
-
-it.each(['"a/foo b/bar" b/foo b/bar', 'a/foo b/bar "b/foo b/bar"'])(
-  "resolves quoted header paths: %s",
-  (header) => {
+    expect(parsed.warning, operation).toBe(false);
+    expect(parsed.files[0].path, operation).toBe("b/new b/name");
+  }
+  for (const header of ['"a/foo b/bar" b/foo b/bar', 'a/foo b/bar "b/foo b/bar"']) {
     const parsed = parseDiff(`diff --git ${header}\nold mode 100644\nnew mode 100755\n`);
-    expect(parsed.warning).toBe(false);
-    expect(parsed.files[0].path).toBe("foo b/bar");
-  },
-);
+    expect(parsed.warning, header).toBe(false);
+    expect(parsed.files[0].path, header).toBe("foo b/bar");
+  }
+});
 
 it("warns on unequal header paths unless subsequent headers resolve the name", () => {
   const header = "diff --git a/old b/path b/new b/path\n";

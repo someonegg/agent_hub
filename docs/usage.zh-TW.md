@@ -102,8 +102,9 @@ ahub-cli session inspect <id> --follow
 `--follow` 持續觀察直到 `Ctrl+C`（不會因任務完成自動結束）。
 
 `create` 支援 `--agent`、`--cwd`（保留專案歸屬）、`--worktree`、
-`--task` 與 `--permission-mode <default|auto|yolo>`（或 `--yolo`）；
-`resume` 保留原智慧體並支援權限模式選項。
+`--task`、`--permission-mode <default|auto|yolo>`（或 `--yolo`）、
+`--model <name>` 與 `--effort <low|medium|high|xhigh|max>`；
+`resume` 保留原智慧體並支援權限模式、模型與推理強度選項。
 
 輸入命令（`send`、`keys`）預設要求終端已連線且閒置，
 加 `--force` 可略過閒置檢查（同時允許 `send` 傳送 `/` 開頭的訊息）。

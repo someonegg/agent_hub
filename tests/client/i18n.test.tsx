@@ -116,17 +116,19 @@ it("translates an existing clipboard notification without rerunning the action",
   expect(writeText).toHaveBeenCalledExactlyOnceWith("tmux attach -t original");
 });
 
-it.each([
-  [zh, settingsZh],
-  [zhTW, settingsZhTW],
-])("keeps dictionaries complete with matching interpolation parameters", (zh, settingsZh) => {
-  expect(Object.keys(zh).sort()).toEqual(Object.keys(en).sort());
-  expect(Object.keys(settingsZh).sort()).toEqual(Object.keys(settingsEn).sort());
+it("keeps dictionaries complete with matching interpolation parameters", () => {
   const placeholders = (text: string) =>
     [...text.matchAll(/\{\{(\w+)(?:, number)?\}\}/g)].map((match) => match[1]).sort();
-  for (const key of Object.keys(en) as Array<keyof typeof en>) {
-    expect(zh[key].trim(), key).not.toBe("");
-    expect(placeholders(zh[key]), key).toEqual(placeholders(en[key]));
+  for (const [locale, messages, settingsMessages] of [
+    ["zh-CN", zh, settingsZh],
+    ["zh-TW", zhTW, settingsZhTW],
+  ] as const) {
+    expect(Object.keys(messages).sort(), locale).toEqual(Object.keys(en).sort());
+    expect(Object.keys(settingsMessages).sort(), locale).toEqual(Object.keys(settingsEn).sort());
+    for (const key of Object.keys(en) as Array<keyof typeof en>) {
+      expect(messages[key].trim(), `${locale}:${key}`).not.toBe("");
+      expect(placeholders(messages[key]), `${locale}:${key}`).toEqual(placeholders(en[key]));
+    }
   }
 });
 
@@ -162,19 +164,24 @@ it("shows runtime names in default agent options and stores only the nickname", 
   expect(select).toHaveValue("personal");
 });
 
-it.each([
-  ["message_not_submitted", "messageNotSubmitted"],
-  ["operation_result_unknown", "operationResultUnknown"],
-] as const)("localizes %s without leaking server text", (code, key) => {
-  updatePreferences({ language: "en" });
+it("localizes known API error codes without leaking server text", () => {
   const detail = "Untranslated server diagnostic";
-  const { container } = render(<RequestError error={new ApiClientError(409, code, detail)} />);
-  expect(container).toHaveTextContent(en[key]);
-  expect(container).not.toHaveTextContent(detail);
-  act(() => updatePreferences({ language: "zh-CN" }));
-  expect(container.textContent).toBe(zh[key]);
-  act(() => updatePreferences({ language: "zh-TW" }));
-  expect(container.textContent).toBe(zhTW[key]);
+  for (const [code, key] of [
+    ["message_not_submitted", "messageNotSubmitted"],
+    ["operation_result_unknown", "operationResultUnknown"],
+  ] as const) {
+    updatePreferences({ language: "en" });
+    const { container, unmount } = render(
+      <RequestError error={new ApiClientError(409, code, detail)} />,
+    );
+    expect(container, code).toHaveTextContent(en[key]);
+    expect(container, code).not.toHaveTextContent(detail);
+    act(() => updatePreferences({ language: "zh-CN" }));
+    expect(container.textContent, code).toBe(zh[key]);
+    act(() => updatePreferences({ language: "zh-TW" }));
+    expect(container.textContent, code).toBe(zhTW[key]);
+    unmount();
+  }
 });
 
 it("preserves native diagnostics for unknown errors", () => {

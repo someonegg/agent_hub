@@ -39,7 +39,7 @@ Describe specifications rather than prescribed steps or file-by-file edits. Trus
 - Add `--task <name>` when creating a session to assign an optional task name. Use `list --task <name>` to find matching sessions across projects.
 - `create` accepts optional `--agent <nickname>` (omit it to use Hub's default Agent) and optional `--worktree`.
 - `resume <id>` retains the original Agent and uses an available original working or project directory; it accepts no directory overrides.
-- Both accept `--permission-mode <default|auto|yolo>`: `default` preserves native configuration, `auto` uses native automatic approval, and `yolo` bypasses native approval checks. Use `auto` unless the user specifies otherwise.
+- Both accept `--permission-mode <default|auto|yolo>`: `default` preserves native configuration, `auto` uses native automatic approval, and `yolo` bypasses native approval checks. Use `auto` unless the user specifies otherwise. Both also accept optional `--model <name>` and `--effort <low|medium|high|xhigh|max>`.
 - Successful create/resume means the session was observed live, connected, and idle. Save `sessionId` and `tmux` (`socketPath`, `sessionName`); diagnostics may be null.
 - Before sending, inspect to read the latest messages and save `total` as the turn's baseline, then observe new replies from that position.
 - Consider the framing above when sending an assignment. Prefer `--stdin` from a file or pipe for long messages to avoid shell interpolation and quoting errors. `sent` confirms delivery only.
