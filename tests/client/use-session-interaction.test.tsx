@@ -1,7 +1,8 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { api } from "../../src/client/api/client";
+import { api, ApiClientError } from "../../src/client/api/client";
+import { SessionInteraction } from "../../src/client/components/SessionInteraction";
 import { useSessionInteraction } from "../../src/client/state/use-session-interaction";
 
 // @vitest-environment jsdom
@@ -34,32 +35,30 @@ describe("session interaction state", () => {
     vi.spyOn(api, "sendMessage").mockImplementation((sessionId) =>
       sessionId === "session-a" ? sessionA.promise : sessionB.promise,
     );
-    const { result, rerender } = renderHook(({ sessionId }) => useSessionInteraction(sessionId), {
-      initialProps: { sessionId: "session-a" },
-    });
-
-    let operationA!: Promise<void>;
-    act(() => {
-      operationA = result.current.sendMessage("first");
-    });
-    const operationAResult = operationA.catch((reason: unknown) => reason);
-    rerender({ sessionId: "session-b" });
-    expect(result.current.pendingOperation).toBeNull();
-    let operationB!: Promise<void>;
-    act(() => {
-      operationB = result.current.sendMessage("second");
-    });
-    expect(result.current.pendingOperation).toBe("send");
-
-    await act(async () => sessionA.reject(new Error("session A failed")));
-    await expect(operationAResult).resolves.toMatchObject({ message: "session A failed" });
-    expect(result.current.pendingOperation).toBe("send");
-    expect(result.current.error).toBeNull();
-
+    const { rerender } = render(<SessionInteraction sessionId="session-a" />);
+    const send = (message: string) => {
+      fireEvent.change(screen.getByRole("textbox", { name: "Message to agent" }), {
+        target: { value: message },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    };
+    send("first");
+    rerender(<SessionInteraction sessionId="session-b" />);
+    send("second");
+    expect(api.sendMessage).toHaveBeenCalledWith("session-a", "first");
+    expect(api.sendMessage).toHaveBeenCalledWith("session-b", "second");
+    await act(async () =>
+      sessionA.reject(new ApiClientError(409, "message_not_submitted", "session A failed")),
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Terminal" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(api.sendMessage).toHaveBeenCalledTimes(2);
     await act(async () => sessionB.resolve());
-    await expect(operationB).resolves.toBeUndefined();
-    expect(result.current.pendingOperation).toBeNull();
-    expect(result.current.error).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Message to agent" })).toHaveValue("");
   });
 });
 

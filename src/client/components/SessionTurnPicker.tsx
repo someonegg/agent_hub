@@ -32,13 +32,15 @@ function localDayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-function readIsMobile(): boolean {
-  if (typeof window === "undefined") return false;
+function mobileMediaQuery(): MediaQueryList | null {
+  if (typeof window === "undefined") return null;
   const media = window.matchMedia?.(MOBILE_MEDIA_QUERY);
-  if (media && typeof media.addEventListener === "function") {
-    return media.matches;
-  }
-  return window.innerWidth < MOBILE_BREAKPOINT_PX;
+  return media && typeof media.addEventListener === "function" ? media : null;
+}
+
+function readIsMobile(media = mobileMediaQuery()): boolean {
+  if (typeof window === "undefined") return false;
+  return media ? media.matches : window.innerWidth < MOBILE_BREAKPOINT_PX;
 }
 
 export function SessionTurnPicker({
@@ -53,7 +55,7 @@ export function SessionTurnPicker({
   const [focusedIndex, setFocusedIndex] = useState(() =>
     turns.length > 0 ? Math.min(Math.max(0, currentTurnIndex), turns.length - 1) : -1,
   );
-  const [isMobile, setIsMobile] = useState(readIsMobile);
+  const [isMobile, setIsMobile] = useState(() => readIsMobile());
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
@@ -93,15 +95,13 @@ export function SessionTurnPicker({
   }, [turns, currentLocale]);
 
   useEffect(() => {
-    const media = window.matchMedia?.(MOBILE_MEDIA_QUERY);
-    if (media && typeof media.addEventListener === "function") {
-      const sync = () => setIsMobile(media.matches);
-      sync();
+    const media = mobileMediaQuery();
+    const sync = () => setIsMobile(readIsMobile(media));
+    sync();
+    if (media) {
       media.addEventListener("change", sync);
       return () => media.removeEventListener("change", sync);
     }
-    const sync = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT_PX);
-    sync();
     window.addEventListener("resize", sync);
     return () => window.removeEventListener("resize", sync);
   }, []);
@@ -113,14 +113,15 @@ export function SessionTurnPicker({
   useLayoutEffect(() => {
     const position = () => {
       const dialog = dialogRef.current;
-      const trigger = triggerRef.current;
-      if (!dialog || !trigger) return;
+      if (!dialog) return;
       if (isMobile) {
         dialog.style.left = "";
         dialog.style.bottom = "";
         dialog.style.maxHeight = "";
         return;
       }
+      const trigger = triggerRef.current;
+      if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
       const width = dialog.offsetWidth || Math.min(390, window.innerWidth - 24);
       const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width));

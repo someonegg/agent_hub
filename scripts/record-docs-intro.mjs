@@ -389,7 +389,8 @@ async function record(
     await demo.goto(new URL(newSessionPath, origin).href);
     for (const width of [390, 1440]) {
       await demo.setViewportSize({ width, height: 1000 });
-      await demo.getByRole("button", { name: label("Resume"), exact: true }).click();
+      await demo.getByRole("button", { name: label("Session management"), exact: true }).click();
+      await demo.getByRole("button", { name: label("Resume session"), exact: true }).click();
       const modeSelect = demo.getByRole("combobox", {
         name: label("Permission mode"),
         exact: true,

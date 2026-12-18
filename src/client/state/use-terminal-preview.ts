@@ -7,14 +7,8 @@ import { LocalizedError } from "../i18n/localized-error";
 import { INITIAL_RETRY_MS, nextRetryMs, retryDelayMs } from "./retry-policy";
 import { applyPreview } from "./terminal-preview-patch";
 
-export function useTerminalPreview(
-  sessionId: string,
-  connected: boolean,
-  autoExpandKey: string | null = null,
-) {
-  const connection = useRef(connected);
-  connection.current = connected;
-  const autoExpanded = useRef<{ sessionId: string; key: string } | null>(null);
+export function useTerminalPreview(sessionId: string, autoExpandKey: string | null = null) {
+  const autoExpanded = useRef<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [preview, setPreview] = useState<TerminalPreviewSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,34 +17,18 @@ export function useTerminalPreview(
   const [errorDetail, setErrorDetail] = useState<Error | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
-  const [activeSession, setActiveSession] = useState(sessionId);
-  if (activeSession !== sessionId) {
-    setActiveSession(sessionId);
-    autoExpanded.current = null;
-    setExpanded(false);
-    setPreview(null);
-    setStopped(false);
-    setError(null);
-    setBusy(false);
-  }
   useEffect(() => {
-    if (!connected || autoExpandKey === null) return;
-    if (autoExpanded.current?.sessionId === sessionId && autoExpanded.current.key === autoExpandKey)
-      return;
-    autoExpanded.current = { sessionId, key: autoExpandKey };
+    if (autoExpandKey === null || autoExpanded.current === autoExpandKey) return;
+    autoExpanded.current = autoExpandKey;
     setExpanded(true);
-  }, [sessionId, connected, autoExpandKey]);
+  }, [autoExpandKey]);
   useEffect(() => {
     const visibility = () => setVisible(document.visibilityState !== "hidden");
     document.addEventListener("visibilitychange", visibility);
     return () => document.removeEventListener("visibilitychange", visibility);
   }, []);
   useEffect(() => {
-    if (!connected || !expanded) {
-      if (!connected) {
-        setExpanded(false);
-        setPreview(null);
-      }
+    if (!expanded) {
       setBusy(false);
       setStopped(false);
       setError(null);
@@ -109,22 +87,18 @@ export function useTerminalPreview(
       clearTimeout(timer);
       setBusy(false);
     };
-  }, [sessionId, connected, expanded, visible, retryKey]);
+  }, [sessionId, expanded, visible, retryKey]);
   return {
     preview,
     previewBusy: busy,
     previewStopped: stopped,
     onRetryPreview: () => {
-      if (connection.current && expanded && visible && !busy) setRetryKey((value) => value + 1);
+      if (expanded && visible && !busy) setRetryKey((value) => value + 1);
     },
     previewError: error,
     previewErrorDetail: error === null ? null : errorDetail,
     previewExpanded: expanded,
-    onExpandPreview: () => {
-      if (connection.current) setExpanded(true);
-    },
-    onTogglePreview: () => {
-      if (connection.current) setExpanded((value) => !value);
-    },
+    onExpandPreview: () => setExpanded(true),
+    onTogglePreview: () => setExpanded((value) => !value),
   };
 }

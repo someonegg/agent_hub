@@ -13,7 +13,6 @@ beforeEach(() => {
 function props() {
   return {
     sessionId: "composer-test",
-    interactionAvailable: true,
     actionsDisabled: false,
     composerExpanded: true,
     composerFocusRequest: 0,
@@ -26,14 +25,11 @@ function props() {
   };
 }
 
-it("keeps a draft and its error when collapsed or disconnected", () => {
+it("keeps a draft and its error when collapsed", () => {
   const handlers = { ...props(), error: "send failed" };
   const view = render(<InteractionComposer {...handlers} />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft" } });
   view.rerender(<InteractionComposer {...handlers} composerExpanded={false} />);
-  expect(screen.getByRole("alert")).toHaveTextContent("send failed");
-  view.rerender(<InteractionComposer {...handlers} interactionAvailable={false} />);
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent("send failed");
   view.rerender(<InteractionComposer {...handlers} />);
   expect(screen.getByRole("textbox")).toHaveValue("draft");

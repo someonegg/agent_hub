@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,7 +15,6 @@ import { RequestError } from "./RequestError";
 
 export function InteractionComposer({
   sessionId,
-  interactionAvailable,
   actionsDisabled,
   interactionSending = false,
   composerExpanded,
@@ -30,7 +28,6 @@ export function InteractionComposer({
   scrollToEnd,
 }: {
   sessionId: string;
-  interactionAvailable: boolean;
   actionsDisabled: boolean;
   interactionSending?: boolean;
   composerExpanded: boolean;
@@ -75,9 +72,9 @@ export function InteractionComposer({
     uploadError,
     setUploadError,
     isUploading,
-  } = useAttachmentUpload(sessionId, interactionAvailable, interactionBlocked, addAttachment);
-  const inputActionsDisabled = !interactionAvailable || actionsDisabled || !!uploadProgress;
-  const inputBlocked = () => !interactionAvailable || interactionBlocked || isUploading();
+  } = useAttachmentUpload(sessionId, interactionBlocked, addAttachment);
+  const inputActionsDisabled = actionsDisabled || !!uploadProgress;
+  const inputBlocked = () => interactionBlocked || isUploading();
   const uploadFiles = async (files: File[]) => {
     if (!files.length || inputBlocked()) return;
     setDragging(false);
@@ -120,57 +117,36 @@ export function InteractionComposer({
     void send().catch(() => undefined);
   };
   return (
-    <AttachmentMenu
-      interactionAvailable={interactionAvailable}
-      actionsDisabled={actionsDisabled}
-      interactionSending={interactionSending}
-      uploadProgress={uploadProgress}
-      onFiles={(files) => void uploadFiles(files)}
-      onError={setUploadError}
-    >
-      {(attachmentMenu) => (
-        <>
-          {error ? (
-            <div className="interaction-error" role="alert">
-              <span>
-                <RequestError error={errorDetail ?? error} />
-              </span>
-              <button
-                type="button"
-                onClick={onDismissError}
-                aria-label={t("dismissInteractionError")}
-              >
-                ×
-              </button>
-            </div>
-          ) : null}
-          {uploadProgress ? (
-            <p className="interaction-upload-progress" role="status">
-              {uploadProgress}
-            </p>
-          ) : null}
-          {uploadError ? (
-            <div className="interaction-error" role="alert">
-              <span>
-                <RequestError error={uploadError} />
-              </span>
-              <button
-                type="button"
-                aria-label={t("dismissUploadError")}
-                onClick={() => setUploadError(null)}
-              >
-                ×
-              </button>
-            </div>
-          ) : null}
-
-          {interactionAvailable ? renderInput(attachmentMenu) : null}
-        </>
-      )}
-    </AttachmentMenu>
-  );
-  function renderInput(attachmentMenu: ReactNode) {
-    return (
+    <>
+      {error ? (
+        <div className="interaction-error" role="alert">
+          <span>
+            <RequestError error={errorDetail ?? error} />
+          </span>
+          <button type="button" onClick={onDismissError} aria-label={t("dismissInteractionError")}>
+            ×
+          </button>
+        </div>
+      ) : null}
+      {uploadProgress ? (
+        <p className="interaction-upload-progress" role="status">
+          {uploadProgress}
+        </p>
+      ) : null}
+      {uploadError ? (
+        <div className="interaction-error" role="alert">
+          <span>
+            <RequestError error={uploadError} />
+          </span>
+          <button
+            type="button"
+            aria-label={t("dismissUploadError")}
+            onClick={() => setUploadError(null)}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
       <div
         hidden={!composerExpanded}
         className={`interaction-composer${dragging ? " interaction-composer-dragging" : ""}`}
@@ -227,7 +203,13 @@ export function InteractionComposer({
           />
           <div className="interaction-actions">
             <div className="interaction-primary-actions">
-              {attachmentMenu}
+              <AttachmentMenu
+                actionsDisabled={actionsDisabled}
+                interactionSending={interactionSending}
+                uploadProgress={uploadProgress}
+                onFiles={(files) => void uploadFiles(files)}
+                onError={setUploadError}
+              />
               <button
                 type="button"
                 className="interaction-send"
@@ -263,6 +245,6 @@ export function InteractionComposer({
           </p>
         ) : null}
       </div>
-    );
-  }
+    </>
+  );
 }

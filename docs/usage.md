@@ -39,17 +39,13 @@ launch settings:
 If you close the creation dialog or switch nodes, refresh the session list
 before retrying. The server may still create the session.
 
-Open an exited session and click **Resume** when available to continue it. Resume
-keeps the original Agent and project association, using an available original
-working or project directory. Before resuming a session started elsewhere, make
-sure its original process has exited.
-
 Open **…** next to **Session information** for these actions.
 
 - **Archive session:** stop execution and move the session to the archived list.
 - **Delete session:** permanently remove session history after confirmation.
-- **Handoff:** after an agent switches sessions in the same terminal (for example, via `/clear`, `/resume`, or plan execution), use the old session’s menu to transfer the pane binding. Unsent drafts stay with the old session.
+- **Handoff binding:** after an agent switches sessions in the same terminal (for example, via `/clear`, `/resume`, or plan execution), use the old session’s menu to transfer the pane binding. Unsent drafts stay with the old session.
 - **Exit session:** stop its connected terminal and retain history.
+- **Resume session:** continue an exited session using its original Agent and directory; ensure any external process has exited first.
 
 Creating and resuming use tmux. If login or permission confirmation blocks startup,
 use **Session information → Tmux access** or the displayed attach command to finish in a terminal.
@@ -304,7 +300,7 @@ For HTTPS, see
   or `projects/` (Claude). Check the server output for unreadable or skipped files.
 - **Port in use:** choose another port, such as `agent-hub --port 4180`.
 - **Cannot send input:** complete CLI prompts via **Session information → Tmux access**, wait if busy,
-  or use **Resume** if available. Archived sessions are read-only; session logs
+  or use **… → Resume session** if available. Archived sessions are read-only; session logs
   alone do not provide a live terminal connection.
 - **Create/resume status unclear:** inspect tmux and refresh the session list before
   retrying to avoid duplicates. Closing the page does not stop an operation;

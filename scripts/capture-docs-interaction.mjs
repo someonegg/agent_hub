@@ -324,15 +324,13 @@ async function capture(
       throw new Error("Composer resize handle did not increase height");
     await composer.evaluate((element) => element.style.removeProperty("height"));
     await composer.fill(original);
-    if (await demo.locator(".interaction-recovery-bar").count())
-      throw new Error("Empty interaction recovery bar");
     await setPreviewState("false");
     await demo.getByRole("button", { name: label("Session management"), exact: true }).click();
     const menu = demo.locator(".session-action-menu");
     const labels = await menu.locator("button").allTextContents();
     if (
       labels.join("|") !==
-      ["Archive session", "Delete session", "Handoff", "Exit session"].map(label).join("|")
+      ["Archive session", "Delete session", "Handoff binding", "Exit session"].map(label).join("|")
     )
       throw new Error("Unexpected session menu order");
     const bounds = await menu.boundingBox();
