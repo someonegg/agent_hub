@@ -7,10 +7,12 @@ import type {
   InteractionKey,
   TerminalPreviewSnapshot,
 } from "../../shared/api-contract";
+import type { SessionContextWindow } from "../../shared/domain";
 
 import { t } from "../i18n";
 import { useSessionComposerPreference } from "../state/composer-preferences";
 import { useSessionDraft } from "../state/session-drafts";
+import { formatContextWindowCompact, formatContextWindowDetail } from "./context-window";
 import { InteractionComposer } from "./InteractionComposer";
 import { setScrollTopInstant } from "./scroll-position";
 import { TerminalPreview } from "./TerminalPreview";
@@ -23,6 +25,7 @@ interface InteractionRegionProps {
   previewTarget?: HTMLElement | null;
   messageScroll?: HTMLElement | null;
   activity?: InteractionActivity;
+  contextWindow?: SessionContextWindow | null;
   actionsDisabled: boolean;
   // Sending suppresses concurrent actions without disabling controls.
   interactionSending?: boolean;
@@ -50,6 +53,7 @@ export function InteractionRegion({
   previewTarget,
   messageScroll,
   activity = null,
+  contextWindow = null,
   actionsDisabled,
   interactionSending = false,
   error,
@@ -127,6 +131,9 @@ export function InteractionRegion({
       }}
     />
   );
+  const contextWindowLabel = contextWindow
+    ? `${t("contextWindow")}: ${formatContextWindowDetail(contextWindow)}`
+    : null;
   const dock = (
     <section className="interaction-region" aria-label={t("sessionInteraction")}>
       <div className="interaction-toolbar">
@@ -153,6 +160,31 @@ export function InteractionRegion({
           </svg>
           <span>{t("inputArea")}</span>
         </button>
+        {contextWindow && contextWindowLabel ? (
+          <span
+            className="context-window-indicator"
+            title={contextWindowLabel}
+            aria-label={contextWindowLabel}
+          >
+            <svg
+              className="context-window-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m12 3 9 4.5-9 4.5-9-4.5Z" />
+              <path d="m3 12 9 4.5 9-4.5" />
+              <path d="m3 16.5 9 4.5 9-4.5" />
+            </svg>
+            <span>{formatContextWindowCompact(contextWindow)}</span>
+          </span>
+        ) : null}
         {activity === "working" || activity === "idle" ? (
           <span className={`terminal-activity terminal-activity-${activity}`} role="status">
             <span className="terminal-activity-dot" aria-hidden="true" />

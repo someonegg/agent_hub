@@ -1,4 +1,8 @@
-import type { TimelineItem, UserInputQuestion } from "../../../shared/domain.js";
+import type {
+  SessionContextWindow,
+  TimelineItem,
+  UserInputQuestion,
+} from "../../../shared/domain.js";
 import type { DomainDiagnostic } from "../../domain/session-domain.js";
 import { normalizeSessionTitle, truncateText } from "../../domain/session-text.js";
 import { type DecodedRecord, isObject as object } from "../shared/jsonl-decoder.js";
@@ -27,6 +31,7 @@ export interface ClaudeState extends ClaudeIdentityState {
   readonly decoderDiagnostics: readonly DomainDiagnostic[];
   readonly normalizerDiagnostics: readonly DomainDiagnostic[];
   readonly pendingBindingReply: ClaudeBindingReplyState | null;
+  readonly contextWindow: SessionContextWindow | null;
 }
 
 /** Decoder codes are renamed to adapter-neutral session diagnostics. */
@@ -57,6 +62,7 @@ export function createClaudeState(nativeId: string): ClaudeState {
     updatedAt: null,
     identityConflict: false,
     pendingBindingReply: null,
+    contextWindow: null,
   };
 }
 
@@ -130,6 +136,10 @@ export function appendClaudeRecords(
       continue;
     const conversation = resolveConversationRow(row, queuedUser);
     if (!conversation) continue;
+    if (conversation.role === "assistant") {
+      const usage = parseClaudeContextWindow(conversation.message.usage);
+      if (usage) state.contextWindow = usage;
+    }
     const { role, timestamp } = conversation;
     let blocks: unknown[] = [];
     if (typeof conversation.content === "string")
@@ -322,4 +332,17 @@ function evaluateBindingReplyRow(
     text = unpunctuated.slice(1, -1).trim();
   }
   return /^ok[.!]?$/i.test(text) ? { action: "suppress" } : { action: "release" };
+}
+
+function tokenCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+}
+
+function parseClaudeContextWindow(usage: unknown): SessionContextWindow | null {
+  if (!object(usage)) return null;
+  const currentTokens =
+    tokenCount(usage.input_tokens) +
+    tokenCount(usage.cache_creation_input_tokens) +
+    tokenCount(usage.cache_read_input_tokens);
+  return currentTokens > 0 ? { currentTokens, maxTokens: null } : null;
 }

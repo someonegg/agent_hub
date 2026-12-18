@@ -1,4 +1,5 @@
 import type { InteractionActivity } from "../../shared/api-contract";
+import type { SessionContextWindow } from "../../shared/domain";
 
 import { ApiClientError } from "../api/client";
 import { useSessionInteraction } from "../state/use-session-interaction";
@@ -11,6 +12,7 @@ interface SessionInteractionProps {
   messageScroll?: HTMLElement | null;
   managementBusy?: boolean;
   activity?: InteractionActivity;
+  contextWindow?: SessionContextWindow | null;
   sessionId: string;
   messagesReady?: boolean;
   hasMoreMessages?: boolean;
@@ -28,6 +30,7 @@ function SessionInteractionPanel({
   messageScroll,
   managementBusy,
   activity = null,
+  contextWindow = null,
   sessionId,
   messagesReady,
   hasMoreMessages,
@@ -61,6 +64,7 @@ function SessionInteractionPanel({
       previewTarget={previewTarget}
       messageScroll={messageScroll}
       activity={activity}
+      contextWindow={contextWindow}
       actionsDisabled={!!managementBusy}
       interactionSending={controller.pendingOperation === "send"}
       error={controller.error}

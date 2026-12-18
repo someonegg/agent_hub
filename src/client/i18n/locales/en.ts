@@ -14,6 +14,9 @@ export const messages = {
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",
   task: "Task",
+  contextWindow: "Context window",
+  contextTokens: "{{count}} tokens",
+  contextTokensWithLimit: "{{current}} / {{max}} tokens ({{percent}}%)",
   resumeUnavailable: "This session cannot be resumed.",
 
   enter: "Enter",

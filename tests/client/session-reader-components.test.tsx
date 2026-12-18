@@ -527,16 +527,29 @@ describe("session reader components", () => {
   });
 });
 
-it("only displays task metadata inside session information when configured", async () => {
-  const header = (taskName?: string) => (
-    <SessionHeader session={{ ...firstPage.session, taskName }} />
-  );
+it("only displays optional task and context window metadata inside session information when available", async () => {
+  const header = (
+    overrides: Partial<Pick<typeof firstPage.session, "taskName" | "contextWindow">> = {},
+  ) => <SessionHeader session={{ ...firstPage.session, ...overrides }} />;
   const view = render(header());
   expect(screen.queryByText("Task")).not.toBeInTheDocument();
-  view.rerender(header("Cross-project release"));
+  expect(screen.queryByText(/Context window/)).not.toBeInTheDocument();
+
+  view.rerender(
+    header({
+      taskName: "Cross-project release",
+      contextWindow: { currentTokens: 28500, maxTokens: 258400 },
+    }),
+  );
   expect(screen.getByText("Cross-project release")).not.toBeVisible();
   await userEvent.click(screen.getByText("Session information"));
   expect(screen.getByText("Cross-project release")).toBeVisible();
-  view.rerender(header());
+  expect(screen.getByText("28,500 / 258,400 tokens (11%)")).toBeVisible();
+
+  view.rerender(header({ contextWindow: { currentTokens: 17258, maxTokens: null } }));
   expect(screen.queryByText("Cross-project release")).not.toBeInTheDocument();
+  expect(screen.getByText("17,258 tokens")).toBeVisible();
+
+  view.rerender(header());
+  expect(screen.queryByText("17,258 tokens")).not.toBeInTheDocument();
 });

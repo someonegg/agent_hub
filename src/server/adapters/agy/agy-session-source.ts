@@ -268,6 +268,7 @@ function materializeAgySession(
       workingDirectory: state.workingDirectory,
       projectDirectory: state.project,
       taskName: state.taskName,
+      contextWindow: state.contextWindow,
       createdAt: state.createdAt,
       updatedAt: state.updatedAt,
       archived,

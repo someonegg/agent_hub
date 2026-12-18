@@ -11,6 +11,7 @@ export const docsSession = {
   },
   workingDirectory: "/projects/atlas-dashboard",
   projectDirectory: "/projects/atlas-dashboard",
+  contextWindow: { currentTokens: 28500, maxTokens: 258400 },
   createdAt: docsTimestamp,
   updatedAt: docsTimestamp,
   status: "live",

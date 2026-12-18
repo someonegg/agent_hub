@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SessionApiMapper } from "../../src/server/api/session-api-mapper.js";
+import { createUpdateRevision } from "../../src/server/updates/update-revision.js";
 import { domainSession } from "../helpers/session-fixtures.js";
 
 const session = domainSession({
@@ -90,5 +91,25 @@ describe("session API mapping", () => {
     expect(liveRevision).not.toBe(baseline);
     expect(mapper.list([{ ...session, archived: true }], live).revision).toBe(liveRevision);
     expect(mapper.list([session], new Map()).revision).toBe(baseline);
+  });
+
+  it("maps contextWindow on session details only and excludes it from update revisions", () => {
+    const mapper = new SessionApiMapper();
+    const withContext = {
+      ...session,
+      contextWindow: { currentTokens: 28500, maxTokens: 258400 },
+    };
+    expect(mapper.list([withContext]).sessions[0]).not.toHaveProperty("contextWindow");
+    const detailA = mapper.sessionDetail(withContext);
+    expect(detailA.contextWindow).toEqual({ currentTokens: 28500, maxTokens: 258400 });
+
+    const detailB = mapper.sessionDetail({
+      ...session,
+      contextWindow: { currentTokens: 42000, maxTokens: 258400 },
+    });
+    const interaction = { supported: false as const, attachCommand: null };
+    expect(createUpdateRevision(detailA, interaction, 3)).toBe(
+      createUpdateRevision(detailB, interaction, 3),
+    );
   });
 });

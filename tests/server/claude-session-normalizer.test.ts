@@ -20,7 +20,12 @@ const append = (state: ClaudeState, ...rows: Record<string, unknown>[]) =>
 const message = (
   role: "user" | "assistant",
   content: unknown,
-  metadata: { id?: string; stop_reason?: string | null; model?: string } = {},
+  metadata: {
+    id?: string;
+    stop_reason?: string | null;
+    model?: string;
+    usage?: Record<string, unknown>;
+  } = {},
 ) => ({
   type: role,
   message: { role, content, ...metadata },
@@ -381,5 +386,40 @@ describe("Claude incremental allocation", () => {
       expect(append(partial, ...rows.slice(split))).toEqual(full);
       expect([...partial.questions]).toEqual(snapshot);
     }
+  });
+
+  it("tracks main-chain contextWindow from assistant usage while ignoring sidechains and empty usage", () => {
+    const first = append(
+      createClaudeState(id),
+      message("assistant", [{ type: "text", text: "Hello" }], {
+        usage: {
+          input_tokens: 1200,
+          cache_creation_input_tokens: 3000,
+          cache_read_input_tokens: 8000,
+          output_tokens: 50,
+        },
+      }),
+      {
+        type: "assistant",
+        isSidechain: true,
+        message: {
+          role: "assistant",
+          content: "Sidechain",
+          usage: { input_tokens: 999999 },
+        },
+      },
+      message("assistant", [{ type: "text", text: "No input usage" }], {
+        usage: { output_tokens: 25 },
+      }),
+    );
+    expect(first.contextWindow).toEqual({ currentTokens: 12200, maxTokens: null });
+
+    const second = append(
+      first,
+      message("assistant", [{ type: "tool_use", id: "t1", name: "Read", input: {} }], {
+        usage: { input_tokens: 400, cache_read_input_tokens: 15000 },
+      }),
+    );
+    expect(second.contextWindow).toEqual({ currentTokens: 15400, maxTokens: null });
   });
 });

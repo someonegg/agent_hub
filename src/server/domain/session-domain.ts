@@ -1,4 +1,4 @@
-import type { TimelineItem } from "../../shared/domain.js";
+import type { SessionContextWindow, TimelineItem } from "../../shared/domain.js";
 import type { InteractionKey } from "../../shared/interaction.js";
 
 export type DomainSessionId = string;
@@ -94,6 +94,7 @@ export interface DomainSession {
   readonly workingDirectory: string | null;
   readonly projectDirectory: string | null;
   taskName?: string | null;
+  readonly contextWindow?: SessionContextWindow | null;
   readonly createdAt: string | null;
   readonly updatedAt: string | null;
   readonly archived: boolean;

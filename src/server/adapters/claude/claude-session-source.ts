@@ -249,6 +249,7 @@ function materializeClaudeSession(
       workingDirectory: state.cwd,
       projectDirectory,
       taskName: state.taskName,
+      contextWindow: state.contextWindow,
       createdAt: state.createdAt,
       updatedAt: state.updatedAt,
       archived,

@@ -137,3 +137,73 @@ it("correlates questions across append batches while ignoring ordinary tool even
     answers: [{ questionId: "choice", answers: ["Selected"] }],
   });
 });
+
+it("tracks Codex contextWindow incrementally from task_started and token_count events", () => {
+  const origin = {
+    sourceType: "codex" as const,
+    agent: "codex",
+    runtimeName: "Codex",
+    runtimeVersion: null,
+  };
+  const normalizer = new DefaultSessionNormalizer();
+  const afterStart = normalizer.append(
+    normalizer.create(descriptor),
+    [
+      record(1, {
+        type: "event_msg",
+        payload: { type: "task_started", model_context_window: 258400 },
+      }),
+      // Legacy total_token_usage without last_token_usage must not be used as current context.
+      record(2, {
+        type: "event_msg",
+        payload: {
+          type: "token_count",
+          info: { total_token_usage: { input_tokens: 99999, total_tokens: 99999 } },
+        },
+      }),
+    ],
+    [],
+  );
+  expect(afterStart.contextWindow).toBeNull();
+
+  const afterFirst = normalizer.append(
+    afterStart,
+    [
+      record(3, {
+        type: "event_msg",
+        payload: {
+          type: "token_count",
+          info: {
+            total_token_usage: { input_tokens: 50000, total_tokens: 51000 },
+            last_token_usage: { input_tokens: 15041, cached_input_tokens: 12000 },
+          },
+        },
+      }),
+    ],
+    [],
+  );
+  expect(afterFirst.contextWindow).toEqual({ currentTokens: 15041, maxTokens: 258400 });
+
+  const afterCompact = normalizer.append(
+    afterFirst,
+    [
+      record(4, {
+        type: "event_msg",
+        payload: {
+          type: "token_count",
+          info: {
+            last_token_usage: { input_tokens: 8200 },
+            model_context_window: 272000,
+          },
+        },
+      }),
+    ],
+    [],
+  );
+  expect(
+    normalizer.materialize(afterCompact, sessionMetadata(), origin).session.contextWindow,
+  ).toEqual({
+    currentTokens: 8200,
+    maxTokens: 272000,
+  });
+});
