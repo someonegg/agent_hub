@@ -20,7 +20,6 @@ interface SessionPageProps {
   sessionDetail?: SessionDetailResponse | null;
   loadedOrdinalAtRequest?: number;
   onResetSessionWatch?: () => void;
-  topbarStatusTarget?: HTMLElement | null;
   onNavigate?: (id: string | null) => void;
   onCatalogChanged?: () => void;
   onUpdatedAt?: (id: string, updatedAt: string | null) => void;
@@ -33,7 +32,6 @@ export function SessionPage({
   onResetSessionWatch,
   cache,
   agents = [],
-  topbarStatusTarget = null,
   onNavigate,
   onCatalogChanged,
   onUpdatedAt,
@@ -102,7 +100,6 @@ export function SessionPage({
                   ?.management
               }
               key={sessionId}
-              statusTarget={topbarStatusTarget}
               interaction={reader.context.interaction}
               controller={operation}
               onHandoffBusyChange={setHandoffBusy}

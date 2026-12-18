@@ -25,6 +25,8 @@ export const messages: Record<keyof typeof english, string> = {
 
   answered: "已回答",
   archiveSession: "封存工作階段",
+  archiveSessionConfirmation: "封存此工作階段？封存後無法再恢復工作階段。",
+  archiveSessionLabel: "封存工作階段？",
   archived: "已封存",
   archiving: "正在封存",
   assistant: "助手",
@@ -52,6 +54,7 @@ export const messages: Record<keyof typeof english, string> = {
   nativeLaunchDefault: "沿用原生預設值",
   closeResumeSession: "關閉恢復工作階段",
 
+  confirmArchive: "確認封存",
   confirmDelete: "確認刪除",
   deletingHistory: "正在刪除歷史",
   confirmingDelete: "正在確認刪除結果",

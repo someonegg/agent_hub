@@ -120,7 +120,6 @@ function SessionHub({
     () => browserStorage.getItem("ahub.sidebar-collapsed") === "true",
   );
   const [createDirectory, setCreateDirectory] = useState<string | null>(null);
-  const [topbarStatusTarget, setTopbarStatusTarget] = useState<HTMLDivElement | null>(null);
   function toggleSidebar() {
     const collapsed = !sidebarCollapsed;
     setSidebarCollapsed(collapsed);
@@ -176,7 +175,6 @@ function SessionHub({
         onCreate={(directory) => setCreateDirectory(directory ?? "")}
       />
       <div className="hub-content">
-        {sessionId ? <div className="hub-topbar-status" ref={setTopbarStatusTarget} /> : null}
         {sessionId ? (
           <SessionPage
             cache={cache}
@@ -186,7 +184,6 @@ function SessionHub({
             loadedOrdinalAtRequest={watchedSession?.loadedOrdinalAtRequest}
             onResetSessionWatch={catalog.resetWatchedSession}
             agents={agents}
-            topbarStatusTarget={topbarStatusTarget}
             onNavigate={navigate}
             onCatalogChanged={catalog.refresh}
             onUpdatedAt={catalog.reportUpdatedAt}

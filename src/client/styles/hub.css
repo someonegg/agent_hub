@@ -347,25 +347,6 @@ body:has(.hub) {
   flex-shrink: 0;
   white-space: nowrap;
 }
-.hub-topbar-status {
-  flex-shrink: 0;
-  padding: 0.75rem var(--content-inline-padding);
-  border-bottom: 1px solid var(--mist);
-  background: var(--surface);
-}
-.hub-topbar-status:not(:has(.operation-status, [role="alert"])) {
-  display: none;
-}
-.hub-topbar-status .session-operation-details {
-  max-width: var(--reader-max-width);
-}
-.hub-topbar-status .operation-status,
-.hub-topbar-status .interaction-error {
-  margin-top: 0;
-}
-.hub-topbar-status .session-operation-details > :not(:first-child) {
-  margin-top: 0.5rem;
-}
 @media (width < 768px) {
   .hub {
     display: block;
@@ -378,9 +359,6 @@ body:has(.hub) {
   }
   .hub:not(.has-session) .hub-content {
     display: none;
-  }
-  .hub-topbar-status {
-    padding-block: 0.6rem;
   }
   .hub-brand-icon .hub-back {
     display: grid;
@@ -445,14 +423,7 @@ body:has(.hub) {
   .hub.sidebar-collapsed .message-scroll {
     scrollbar-gutter: stable both-edges;
   }
-  .hub.sidebar-collapsed
-    :is(
-      .reader,
-      .interaction-region,
-      .scroll-nav-region,
-      .terminal-preview,
-      .hub-topbar-status .session-operation-details
-    ) {
+  .hub.sidebar-collapsed :is(.reader, .interaction-region, .scroll-nav-region, .terminal-preview) {
     margin-inline: auto;
   }
 }

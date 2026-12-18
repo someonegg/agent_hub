@@ -24,6 +24,8 @@ export const messages = {
 
   answered: "Answered",
   archiveSession: "Archive session",
+  archiveSessionConfirmation: "Archive this session? Archived sessions cannot be resumed.",
+  archiveSessionLabel: "Archive session?",
   archived: "Archived",
   archiving: "Archiving",
   assistant: "Assistant",
@@ -51,6 +53,7 @@ export const messages = {
   nativeLaunchDefault: "Use native default",
   closeResumeSession: "Close resume session",
 
+  confirmArchive: "Confirm archive",
   confirmDelete: "Confirm delete",
   deletingHistory: "Deleting history",
   confirmingDelete: "Confirming deletion",

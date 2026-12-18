@@ -95,6 +95,9 @@ export function useSessionScroll({
     let height = messageScroll.scrollHeight;
     let viewportHeight = messageScroll.clientHeight;
     let scrollTop = messageScroll.scrollTop;
+    const readHeaderHeight = () =>
+      reader.current?.querySelector(".reader-header")?.getBoundingClientRect().height ?? 0;
+    let headerHeight = readHeaderHeight();
     const flushScrollPosition = () => {
       scrollSaveFrame.current = null;
       if (restoredSession.current !== sessionId || !shouldSavePosition.current) return;
@@ -124,17 +127,23 @@ export function useSessionScroll({
         : new ResizeObserver(() => {
             const nextHeight = messageScroll.scrollHeight;
             const nextViewportHeight = messageScroll.clientHeight;
+            const nextHeaderHeight = readHeaderHeight();
+            const headerGrowth = nextHeaderHeight - headerHeight;
+            // scrollHeight rounds to whole pixels, while the header can grow by fractional pixels.
+            const grewBeyondHeader =
+              nextHeight - height > (headerGrowth > 0 ? headerGrowth + 1 : 0);
             if (nextViewportHeight !== viewportHeight) {
               const gap = Math.max(0, height - viewportHeight - scrollTop);
               const top = Math.max(0, nextHeight - nextViewportHeight - gap);
               if (top !== messageScroll.scrollTop) {
                 setScrollTopInstant(messageScroll, top, "resize");
               }
-            } else if (nextHeight > height && followRef.current && !hasMore) {
+            } else if (grewBeyondHeader && followRef.current && !hasMore) {
               setScrollTopInstant(messageScroll, nextHeight, "resize");
             }
             height = nextHeight;
             viewportHeight = nextViewportHeight;
+            headerHeight = nextHeaderHeight;
             scrollTop = messageScroll.scrollTop;
           });
     if (reader.current) observer?.observe(reader.current);

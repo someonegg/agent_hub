@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { HubOperation, InteractionResponse, SessionAgent } from "../../shared/api-contract";
@@ -16,7 +15,6 @@ interface ManageSessionProps {
   management?: SessionAgent["management"];
   interaction?: InteractionResponse | null;
   session: SessionDetail;
-  statusTarget?: HTMLElement | null;
   controller: OperationController;
   onHandoffBusyChange?: (busy: boolean) => void;
 }
@@ -31,12 +29,12 @@ export function ManageSession({
   management,
   interaction,
   session,
-  statusTarget,
   controller,
   onHandoffBusyChange,
 }: ManageSessionProps) {
   useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
@@ -67,6 +65,8 @@ export function ManageSession({
     };
   }, []);
   useLayoutEffect(() => {
+    setArchiveOpen(false);
+    setDeleteOpen(false);
     setResumeOpen(false);
     setHandoffBusy(false);
     setHandoffError(null);
@@ -97,13 +97,7 @@ export function ManageSession({
       }
     }
   };
-  const deleteDialog = useRef<HTMLDialogElement>(null);
-  const closeDeleteDialog = () => setDeleteOpen(false);
   const closeResumeDialog = useCallback(() => setResumeOpen(false), []);
-  useEffect(() => {
-    if (deleteOpen) deleteDialog.current?.showModal();
-    else deleteDialog.current?.close();
-  }, [deleteOpen]);
   const menu = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const actionMenu = useRef<HTMLDivElement>(null);
@@ -118,7 +112,11 @@ export function ManageSession({
     void controller.start(request);
   };
   const isLive = !!liveInteraction(interaction);
+  const showArchive = management?.archive !== false && session.status !== "archived";
   const showResume = session.status !== "archived" && !isLive;
+  useLayoutEffect(() => {
+    if (!showArchive) setArchiveOpen(false);
+  }, [showArchive]);
   useLayoutEffect(() => {
     if (!showResume) closeResumeDialog();
   }, [showResume, closeResumeDialog]);
@@ -192,13 +190,13 @@ export function ManageSession({
       </button>
       {menuOpen ? (
         <div className="session-action-menu" id={menuId} ref={actionMenu}>
-          {management?.archive !== false && session.status !== "archived" ? (
+          {showArchive ? (
             <button
               type="button"
               disabled={busy}
               onClick={() => {
                 closeMenu();
-                startOperation(() => api.archiveSession(session.id));
+                setArchiveOpen(true);
               }}
             >
               {t("archiveSession")}
@@ -278,46 +276,83 @@ export function ManageSession({
       </div>
     ) : null;
   return (
-    <>
-      {statusTarget && operationDetails ? createPortal(operationDetails, statusTarget) : null}
-      <div className="session-management">
-        {menuControls}
-        <dialog
-          ref={deleteDialog}
-          className="create-session"
-          aria-label={t("deleteSession")}
-          onCancel={closeDeleteDialog}
-          onClose={closeDeleteDialog}
-        >
-          <h2>{t("deleteSessionLabel")}</h2>
-          <p>{t("deleteSessionConfirmation")}</p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (busy) return;
-              closeDeleteDialog();
-              startOperation(() => api.deleteSession(session.id));
-            }}
-          >
-            <button type="button" autoFocus onClick={closeDeleteDialog}>
-              {t("cancel")}
-            </button>
-            <button type="submit" disabled={busy}>
-              {t("confirmDelete")}
-            </button>
-          </form>
-        </dialog>
-        {showResume ? (
-          <ResumeSessionDialog
-            open={resumeOpen}
-            session={session}
-            controller={controller}
-            onClose={closeResumeDialog}
-            onStart={() => setHandoffError(null)}
-          />
-        ) : null}
-        {statusTarget ? null : operationDetails}
-      </div>
-    </>
+    <div className="session-management">
+      {menuControls}
+      {showArchive ? (
+        <SessionConfirmation
+          action="archive"
+          open={archiveOpen}
+          busy={busy}
+          onClose={() => setArchiveOpen(false)}
+          onConfirm={() => startOperation(() => api.archiveSession(session.id))}
+        />
+      ) : null}
+      <SessionConfirmation
+        action="delete"
+        open={deleteOpen}
+        busy={busy}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => startOperation(() => api.deleteSession(session.id))}
+      />
+      {showResume ? (
+        <ResumeSessionDialog
+          open={resumeOpen}
+          session={session}
+          controller={controller}
+          onClose={closeResumeDialog}
+          onStart={() => setHandoffError(null)}
+        />
+      ) : null}
+      {operationDetails}
+    </div>
+  );
+}
+
+function SessionConfirmation({
+  action,
+  open,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  action: "archive" | "delete";
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
+
+  const archive = action === "archive";
+  return (
+    <dialog
+      ref={dialog}
+      className="create-session"
+      aria-label={t(archive ? "archiveSession" : "deleteSession")}
+      onCancel={onClose}
+      onClose={onClose}
+    >
+      <h2>{t(archive ? "archiveSessionLabel" : "deleteSessionLabel")}</h2>
+      <p>{t(archive ? "archiveSessionConfirmation" : "deleteSessionConfirmation")}</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy) return;
+          onClose();
+          onConfirm();
+        }}
+      >
+        <button type="button" autoFocus onClick={onClose}>
+          {t("cancel")}
+        </button>
+        <button type="submit" disabled={busy}>
+          {t(archive ? "confirmArchive" : "confirmDelete")}
+        </button>
+      </form>
+    </dialog>
   );
 }
