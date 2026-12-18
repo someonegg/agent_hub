@@ -57,7 +57,7 @@ Run additional checks for the affected area:
 | --------------------------------- | ----------------------------------------------------------------- |
 | `npm run test:package`            | Packaging or release validation                                   |
 | `npm run test:integration:tmux`   | Native tmux interaction changes                                   |
-| `npm run test:integration:codex`  | Native Codex lifecycle changes                                    |
+| `npm run test:integration:codex`  | Native Codex lifecycle changes (requires `codex`, tmux and Git)   |
 | `npm run test:integration:claude` | Native Claude lifecycle changes (requires `claude`, tmux and Git) |
 | `npm run test:integration:agy`    | Native Antigravity lifecycle changes (requires tmux and Git)      |
 | `npm run test:hosting`            | Hosting/diff changes and desktop/mobile diff screenshots          |

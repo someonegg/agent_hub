@@ -2,9 +2,10 @@
 
 ## Runtime binding and ownership
 
-On create and resume, Agent Hub reads `.ahub-env` from the agent's configuration
-directory and passes literal values through tmux. Missing, unreadable, or malformed
-files are ignored in full. Agent Hub's configuration and binding variables take precedence.
+When invoking runtime CLI commands (create, resume, archive, and delete), Agent
+Hub reads `.ahub-env` from the agent's configuration directory and passes literal
+values to the process. Missing, unreadable, or malformed files are ignored in
+full. Agent Hub's configuration and binding variables take precedence.
 
 ### Binding format and ownership
 

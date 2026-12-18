@@ -49,5 +49,7 @@ export function httpFailure(
       error.code,
       "Message cursor out of range. Run inspect without --after or --before to read the latest messages.",
     );
+  if (error?.code === "message_not_submitted")
+    return new CommandError(error.code, error.message ?? `HTTP ${status}`);
   return new CommandError("request_failed", error?.message ?? `HTTP ${status}`);
 }

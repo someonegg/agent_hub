@@ -112,8 +112,9 @@ unless `--all` is given; `inspect` paginates with `--after <ordinal>` or
 stop when a task finishes).
 
 `create` supports `--agent`, `--cwd` (keeps project association), `--worktree`,
-`--task`, and `--permission-mode <default|auto|yolo>` (or `--yolo`). `resume`
-retains the original Agent and accepts permission mode flags.
+`--task`, `--permission-mode <default|auto|yolo>` (or `--yolo`), `--model <name>`,
+and `--effort <low|medium|high|xhigh|max>`. `resume` retains the original Agent
+and accepts permission mode, model, and effort flags.
 
 `send` and `keys` require a connected, idle terminal by default. `--force` skips
 the idle check and allows `send` messages starting with `/`. Use `keys <id> clearInput`

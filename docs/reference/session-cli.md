@@ -2,11 +2,12 @@
 
 ## Output contract
 
-Business commands default to human-readable stdout; diagnostics use stderr.
-`--json` emits one compact result or `{ "error": { "code", "message" } }` plus
-newline; help stays text. Argument/validation/dispatch errors use `invalid_arguments`;
-other resource failures use `command_failed`. Session connection errors use
-`query_failed`; local validation fails before requests.
+Business commands write to stdout; human-readable diagnostics use stderr.
+`--json` writes one compact result or `{ "error": { "code", "message" } }` plus
+newline to stdout; help stays text. Local validation fails before requests with
+`invalid_arguments`; transport errors use `query_failed`, definite HTTP errors
+map to `request_failed` (preserving `ordinal_out_of_range` and
+`message_not_submitted`), and uncertain mutations use `operation_result_unknown`.
 
 ## Client behavior and timeouts
 
@@ -79,9 +80,10 @@ overall deadline; stopping observation does not stop the session.
 
 The first result prints unconditionally; later results require new visible items
 or changed session/interaction state excluding `updatedAt`. JSON is NDJSON using
-the inspect shape with each page's incremental items. Nonadvancing pagination,
-API/network errors, or request timeouts exit `1`. Ctrl+C cancels reads/timers
-and exits normally.
+the inspect shape with each page's incremental items. On `ordinal_out_of_range`,
+`inspect` resets the cursor and retries once before failing. Nonadvancing
+pagination, API/network errors, or request timeouts exit `1`. Ctrl+C cancels
+reads/timers and exits normally.
 
 ## Input policy
 

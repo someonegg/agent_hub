@@ -77,16 +77,21 @@ describe("interaction HTTP API", () => {
     expect(interaction.sendMessage).not.toHaveBeenCalled();
   });
 
-  it.each(["GET", "HEAD"])("requires WebSocket for terminal preview (%s)", async (method) => {
+  it("requires WebSocket for terminal preview on GET and HEAD", async () => {
     const { base } = await start();
-    const response = await fetch(`${base}/api/v1/sessions/${SESSION_ID}/terminal-preview`, {
-      method,
-    });
-    expect(response.status).toBe(426);
-    expect(response.headers.get("upgrade")).toBe("websocket");
-    expect(response.headers.get("cache-control")).toBe("private, no-store");
-    if (method === "HEAD") expect(await response.text()).toBe("");
-    else expect(await response.json()).toMatchObject({ error: { code: "websocket_required" } });
+    for (const method of ["GET", "HEAD"] as const) {
+      const response = await fetch(`${base}/api/v1/sessions/${SESSION_ID}/terminal-preview`, {
+        method,
+      });
+      expect(response.status, method).toBe(426);
+      expect(response.headers.get("upgrade"), method).toBe("websocket");
+      expect(response.headers.get("cache-control"), method).toBe("private, no-store");
+      if (method === "HEAD") expect(await response.text(), method).toBe("");
+      else
+        expect(await response.json(), method).toMatchObject({
+          error: { code: "websocket_required" },
+        });
+    }
   });
 
   it("allows POST only on the declared interaction routes", async () => {

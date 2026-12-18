@@ -1,6 +1,6 @@
 # Multi-node routing and TLS
 
-A standalone Node serves `/api/v1` and optional [hosting](files-and-hosting.md#optional-hosting). Single-machine
+A standalone Node serves `/api/v1`, `/uploads/...`, and optional [hosting](files-and-hosting.md#optional-hosting). Single-machine
 mode also serves the Web UI. A Hub configured with `--node id=origin` serves
 the UI and proxies requests to its Nodes. IDs are case-sensitive and use ASCII
 letters, digits, and hyphens. Origins must be HTTP or HTTPS with no credentials,
@@ -14,7 +14,7 @@ query, fragment, or path beyond the root.
 | `/api/nodes/<id>/v1/…`                                       | Proxies `/api/v1/…`, including terminal WebSocket upgrades.                            |
 | `/app/nodes/<id>/…`                                          | Serves the Node workspace (catalog and session reader).                                |
 | `/nodes/<id>/web/…`                                          | Proxies `/web/…` and rewrites `/web/` redirects under `/nodes/<id>`.                   |
-| `/nodes/<id>/files/<uuid>`                                   | Proxies `/files/<uuid>` downloads with the Node's sandbox CSP intact.                  |
+| `/nodes/<id>/files/<uuid>`                                   | Proxies `/files/<uuid>` downloads and `?inline=1` previews with the Node's CSP.        |
 | `/nodes/<id>/files/<uuid>/view`                              | Serves the preview page; status mirrors `HEAD /api/v1/files/<uuid>` on the Node.       |
 | `/nodes/<id>/diffs/<uuid>`                                   | Serves the diff viewer; status mirrors `HEAD /api/v1/diffs/<uuid>` on the Node.        |
 | `/nodes/<id>/uploads/<sessionId>`                            | Serves the Node's upload history for a session.                                        |

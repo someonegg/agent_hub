@@ -18,6 +18,7 @@ import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
 import { resolvePathOption } from "../config.js";
 import { normalizeMessage } from "../interaction/message.js";
 import { CommandError, commandFailure } from "./command-error.js";
+import { createInterruptController, parseOriginUrl, parseTimeoutSeconds } from "./common.js";
 import { output, outputFailure } from "./output.js";
 import { recoverMessageQuery, SessionClient } from "./session-client.js";
 import { followInspect } from "./session-follow.js";
@@ -161,19 +162,8 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
   if (command === "create" || command === "resume") defaultSeconds = values.worktree ? 120 : 60;
   else if (["exit", "archive", "delete"].includes(command)) defaultSeconds = 45;
   else if (values.follow) defaultSeconds = 30;
-  const seconds = values.timeout === undefined ? defaultSeconds : Number(values.timeout);
-  if (!Number.isFinite(seconds) || seconds <= 0 || seconds * 1000 > 2_147_483_647)
-    throw new CommandError(
-      "invalid_arguments",
-      "timeout must be a positive number of seconds within the supported range",
-    );
-  const base = validateArguments(
-    () => new URL(values.url ?? environmentUrl ?? "http://127.0.0.1:4173"),
-  );
-  if (base.protocol !== "http:" && base.protocol !== "https:")
-    throw new CommandError("invalid_arguments", "Only HTTP and HTTPS URLs are supported");
-  if (base.username || base.password || base.search || base.hash || base.pathname !== "/")
-    throw new CommandError("invalid_arguments", "URL must contain only an HTTP or HTTPS origin");
+  const seconds = parseTimeoutSeconds(values.timeout, defaultSeconds);
+  const base = parseOriginUrl(values.url, environmentUrl);
 
   if (values.count !== undefined && !values.follow)
     throw new CommandError("invalid_arguments", "--count requires --follow");
@@ -225,10 +215,7 @@ export async function runSessionCommand(args: string[]): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let following = false;
   let launchDiagnostics: { sessionId: string | null; tmux: TmuxTarget | null } | undefined;
-  const abort = new AbortController();
-  const interrupt = () => abort.abort();
-  process.once("SIGINT", interrupt);
-  process.once("SIGTERM", interrupt);
+  const { abort, dispose } = createInterruptController();
   try {
     const parsed = parseSessionArguments(args, process.env.AGENT_HUB_URL);
     const { values } = parsed;
@@ -349,8 +336,7 @@ export async function runSessionCommand(args: string[]): Promise<void> {
     outputFailure(failure, json);
   } finally {
     clearTimeout(timer);
-    process.removeListener("SIGINT", interrupt);
-    process.removeListener("SIGTERM", interrupt);
+    dispose();
   }
 }
 

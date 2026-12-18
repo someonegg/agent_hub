@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 
 import type { SessionListResponse } from "../../shared/api-contract.js";
 import { CommandError, commandFailure } from "./command-error.js";
+import { createInterruptController, parseOriginUrl, parseTimeoutSeconds } from "./common.js";
 import { formatTable, output, outputFailure } from "./output.js";
 import { SessionClient } from "./session-client.js";
 
@@ -27,16 +28,11 @@ export function parseCatalogArguments(args: string[], environmentUrl?: string) {
     if (values.help || positionals.length === 0) return { help: true as const, values };
     if (positionals[0] !== "list" || positionals.length !== 1)
       throw new Error("Expected list with no positional arguments");
-    const seconds = values.timeout === undefined ? 15 : Number(values.timeout);
-    if (!Number.isFinite(seconds) || seconds <= 0 || seconds * 1000 > 2_147_483_647)
-      throw new Error("timeout must be a positive number of seconds within the supported range");
-    const base = new URL(values.url ?? environmentUrl ?? "http://127.0.0.1:4173");
-    if (base.protocol !== "http:" && base.protocol !== "https:")
-      throw new Error("Only HTTP and HTTPS URLs are supported");
-    if (base.username || base.password || base.search || base.hash || base.pathname !== "/")
-      throw new Error("URL must contain only an HTTP or HTTPS origin");
+    const seconds = parseTimeoutSeconds(values.timeout, 15);
+    const base = parseOriginUrl(values.url, environmentUrl);
     return { help: false as const, values, seconds, base };
   } catch (error) {
+    if (error instanceof CommandError) throw error;
     throw new CommandError(
       "invalid_arguments",
       error instanceof Error ? error.message : String(error),
@@ -50,10 +46,7 @@ const compare = (left: string, right: string) => (left < right ? -1 : left > rig
 export async function runCatalogCommand(kind: "project" | "agent", args: string[]): Promise<void> {
   let json = args.includes("--json");
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const abort = new AbortController();
-  const interrupt = () => abort.abort();
-  process.once("SIGINT", interrupt);
-  process.once("SIGTERM", interrupt);
+  const { abort, dispose } = createInterruptController();
   try {
     const parsed = parseCatalogArguments(args, process.env.AGENT_HUB_URL);
     json = parsed.values.json ?? false;
@@ -61,7 +54,7 @@ export async function runCatalogCommand(kind: "project" | "agent", args: string[
       console.log(catalogHelp(kind));
       return;
     }
-    timer = setTimeout(interrupt, parsed.seconds * 1000);
+    timer = setTimeout(() => abort.abort(), parsed.seconds * 1000);
     const client = new SessionClient(parsed.base, abort.signal);
     const list = await client.request<SessionListResponse>("/api/v1/sessions");
     if (kind === "project") {
@@ -97,7 +90,6 @@ export async function runCatalogCommand(kind: "project" | "agent", args: string[
     outputFailure(commandFailure(error, false), json);
   } finally {
     clearTimeout(timer);
-    process.removeListener("SIGINT", interrupt);
-    process.removeListener("SIGTERM", interrupt);
+    dispose();
   }
 }

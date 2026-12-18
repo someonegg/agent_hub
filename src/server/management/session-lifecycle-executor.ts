@@ -57,7 +57,6 @@ export class SessionLifecycleExecutor {
       if (!manager.isValidNativeId(nativeId))
         throw new Error("Session has no valid native identity");
       await this.#startExit(entry, sessionId, { type, nativeId });
-      if (this.control.pending(entry)) await this.control.observe(entry);
     } catch (error) {
       this.control.error(entry, error);
     }
@@ -123,18 +122,18 @@ export class SessionLifecycleExecutor {
     if (!target) {
       if (next === null) this.control.finish(entry, "succeeded", null);
       else await this.#nativeOperation(entry, next);
-      return;
+    } else {
+      const task = this.#exit.start(sessionId, target, this.managers.get(entry.agent), () => {
+        this.control.timeout(entry);
+        if (!this.control.pending(entry)) throw new Error("Exit operation is no longer active");
+      });
+      this.control.transition(
+        entry,
+        { kind: "exiting", task, next },
+        this.now() + (this.waitMs.exit ?? this.waitMs.archive),
+      );
     }
-    const task = this.#exit.start(sessionId, target, this.managers.get(entry.agent), () => {
-      this.control.timeout(entry);
-      if (!this.control.pending(entry)) throw new Error("Exit operation is no longer active");
-    });
-    this.control.transition(
-      entry,
-      { kind: "exiting", task, next },
-      this.now() + (this.waitMs.exit ?? this.waitMs.archive),
-    );
-    await this.control.observe(entry);
+    if (this.control.pending(entry)) await this.control.observe(entry);
   }
 
   async #nativeOperation(entry: OperationEntry, { type, nativeId }: SessionHistoryOperation) {

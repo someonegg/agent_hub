@@ -185,7 +185,9 @@ describe("session interaction policy", () => {
     expect(tmux.sendMessage).toHaveBeenCalledWith(binding, "hello", expect.any(Function), {
       clearInput: ["C-e", "C-u"],
     });
-    expect(tmux.sendMessage).toHaveBeenCalledWith(binding, "! bind", expect.any(Function));
+    expect(tmux.sendMessage).toHaveBeenCalledWith(binding, "! bind", expect.any(Function), {
+      clearInput: ["C-e", "C-u"],
+    });
     expect(tmux.sendKeys).toHaveBeenCalledWith(
       binding,
       [

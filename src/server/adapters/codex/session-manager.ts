@@ -75,8 +75,9 @@ export class CodexSessionManager implements SessionManager {
   }
   async #command(args: string[]) {
     if (!this.isValidNativeId(args[1]!)) throw new Error("Session has no valid native UUID");
+    const environment = await readLaunchEnvironment(this.configDirectory);
     await execute(this.command, args, {
-      env: { ...process.env, CODEX_HOME: this.configDirectory },
+      env: { ...process.env, ...environment, CODEX_HOME: this.configDirectory },
       timeout: 25_000,
       maxBuffer: 64 * 1024,
     });

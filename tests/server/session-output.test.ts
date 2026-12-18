@@ -137,12 +137,11 @@ it("maps terminal fields explicitly", () => {
   ).toEqual({ content: "screen", truncated: false, capturedAt: "now" });
 });
 
-it.each([
-  ["assistant", "response", "plan", true],
-  ["assistant", "update", "plan", false],
-] as const)(
-  "adds hints only to assistant response Plans (%s %s %s)",
-  (role, phase, itemType, hinted) => {
+it("adds hints only to assistant response Plans", () => {
+  for (const [role, phase, itemType, hinted] of [
+    ["assistant", "response", "plan", true],
+    ["assistant", "update", "plan", false],
+  ] as const) {
     const mapped = mapInspect({
       ...base,
       items: [
@@ -157,13 +156,13 @@ it.each([
       ],
     });
     const item = mapped.items[0]!;
-    expect("inputHint" in item).toBe(hinted);
+    expect("inputHint" in item, `${role} ${phase}`).toBe(hinted);
     const text = formatResult("inspect", mapped);
-    expect(text).toContain("完整计划\n1. 实施\n2. 验证");
-    expect(text.includes("session terminal child")).toBe(hinted);
-    expect(mapped.total).toBe(44);
-  },
-);
+    expect(text, `${role} ${phase}`).toContain("完整计划\n1. 实施\n2. 验证");
+    expect(text.includes("session terminal child"), `${role} ${phase}`).toBe(hinted);
+    expect(mapped.total, `${role} ${phase}`).toBe(44);
+  }
+});
 
 it("aligns complete session list columns, including empty projects and long opaque IDs", () => {
   const row = {

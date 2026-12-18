@@ -251,11 +251,15 @@ export class SessionInteractionService {
 
   async handoffPaneBinding(sessionId: string): Promise<void> {
     this.#assertAvailable(sessionId);
-    const { binding, bindingCommand } = await this.#prepare(sessionId);
+    const { binding, bindingCommand, keyBindings } = await this.#prepare(sessionId);
     this.#assertInputAllowed(sessionId, binding);
     const command = typeof bindingCommand === "string" ? bindingCommand : bindingCommand(binding);
     const guard = this.#inputGuard(sessionId, binding, false);
-    await this.#perform(() => this.tmux.sendMessage(binding, normalizeMessage(command), guard));
+    await this.#perform(() =>
+      this.tmux.sendMessage(binding, normalizeMessage(command), guard, {
+        clearInput: keyBindings.clearInput,
+      }),
+    );
   }
 
   async sendKeys(

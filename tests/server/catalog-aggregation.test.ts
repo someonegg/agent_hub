@@ -51,9 +51,8 @@ describe("catalog source aggregation", () => {
     expect(snapshot.sessions.size).toBe(2);
   });
 
-  it.each(["production", undefined])(
-    "trusts source identities with NODE_ENV=%s",
-    async (environment) => {
+  it("trusts source identities regardless of NODE_ENV", async () => {
+    for (const environment of ["production", undefined] as const) {
       vi.stubEnv("NODE_ENV", environment);
       try {
         const entry = sourceEntry("same", "Session");
@@ -63,8 +62,8 @@ describe("catalog source aggregation", () => {
       } finally {
         vi.unstubAllEnvs();
       }
-    },
-  );
+    }
+  });
 
   it("rejects duplicate source instances and propagates source invariant failures", async () => {
     const source = {

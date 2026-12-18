@@ -67,8 +67,8 @@ HTTP session IDs use `[A-Za-z0-9_-]{20,100}`, distinct from native IDs.
 
 An Agent owns configuration, Skills, memory, and model settings. Codex, Claude
 Code, and Antigravity are Runtimes. Catalog agents expose `nickname`, `runtimeName`,
-and management capabilities. Session origins expose `agent`, `runtimeName`, and
-nullable `runtimeVersion`. They omit `formatVersion`.
+and management capabilities. Session origins expose `agent`, `runtimeName`,
+`sourceType`, and nullable `runtimeVersion`. They omit `formatVersion`.
 
 Public nicknames route requests; configured absolute paths namespace identities.
 Renaming/reordering preserves session IDs; moving agent directories changes them.

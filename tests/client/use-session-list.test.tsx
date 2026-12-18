@@ -12,7 +12,7 @@ import { firstPage, listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fix
 
 const flush = async () => {
   await act(async () => {
-    for (let i = 0; i < 15; i++) await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
   });
 };
 function deferred<T>() {

@@ -181,6 +181,10 @@ export function loadConfig(args: readonly string[] = process.argv.slice(2)): Com
     tls = { enabled: false };
   }
 
+  const localHost = nonEmptyOption("local-host", values["local-host"]);
+  if (localHost !== undefined && values["local-port"] === undefined) {
+    throw new Error("--local-host requires --local-port");
+  }
   const homeDirectory = resolveHomeDirectory(values["home-dir"]);
 
   return {
@@ -188,7 +192,7 @@ export function loadConfig(args: readonly string[] = process.argv.slice(2)): Com
     config: {
       ...(mode ? { mode } : {}),
       host,
-      localHost: nonEmptyOption("local-host", values["local-host"]) ?? LOOPBACK_HOST,
+      localHost: localHost ?? LOOPBACK_HOST,
       port: parsePort(values.port),
       ...(values["local-port"] !== undefined
         ? { localPort: parsePort(values["local-port"], "local-port") }

@@ -59,6 +59,11 @@ try {
     ),
   );
   assert.deepEqual(Object.keys(installedManifest.bin).sort(), ["agent-hub", "ahub-cli"]);
+  const runtimeDeps = Object.keys(installedManifest.dependencies ?? {});
+  assert(
+    !runtimeDeps.some((dep) => dep.startsWith("@types/") || /^(react|katex|i18next)/.test(dep)),
+    `Unexpected build/client runtime dependencies: ${runtimeDeps.join(", ")}`,
+  );
   for (const [binary, args] of [
     [serverBinary, ["--version"]],
     [cli, ["version"]],

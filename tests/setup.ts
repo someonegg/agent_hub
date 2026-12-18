@@ -26,6 +26,10 @@ if (typeof window !== "undefined") {
       configurable: true,
       value: false,
     });
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
     window.history.replaceState(null, "", "/");
   });
 }
