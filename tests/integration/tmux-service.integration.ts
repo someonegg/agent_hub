@@ -120,7 +120,7 @@ describe("tmux interaction integration", () => {
       });
       expect(binding.sessionName).toBe(sessionName);
       await service.sendKeys(binding, [
-        { keys: ["Up", "Down", "Left", "Right", "BTab"], delayMs: 0 },
+        { keys: ["Up", "Down", "Left", "Right", "Space"], delayMs: 0 },
       ]);
       const preview = await waitForPreview(service, binding, "TAIL-世界");
       expect(preview.truncated).toBe(false);

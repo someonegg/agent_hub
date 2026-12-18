@@ -125,7 +125,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .terminal-key-enter,
-.terminal-key-BTab {
+.terminal-key-space {
   font-size: var(--text-small);
   font-weight: var(--weight-semibold);
 }

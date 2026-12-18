@@ -202,7 +202,7 @@ describe("tmux interaction transport", () => {
     });
     const message = service.sendMessage(binding, "hello");
     await loading;
-    const keys = service.sendKeys(binding, [{ keys: ["BTab"], delayMs: 0 }]);
+    const keys = service.sendKeys(binding, [{ keys: ["Space"], delayMs: 0 }]);
     expect(runner.calls.filter((call) => call.args[0] === "list-sessions")).toHaveLength(2);
     releaseLoad();
     await Promise.all([message, keys]);

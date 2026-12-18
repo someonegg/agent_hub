@@ -17,7 +17,7 @@ export const DEFAULT_KEY_BINDINGS = {
   left: ["Left"],
   right: ["Right"],
   clearInput: ["C-e", "C-u"],
-  BTab: ["BTab"],
+  space: ["Space"],
   "0": ["0"],
   "1": ["1"],
   "2": ["2"],

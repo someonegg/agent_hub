@@ -144,7 +144,7 @@ export const messages: Record<keyof typeof english, string> = {
 
   pages: "网页",
   pendingAttachments: "待发送附件",
-  BTab: "BTab",
+  space: "Space",
   planContentUnavailable: "计划内容不可用。",
   previewUnavailable: "预览不可用",
   previewUnavailableDownloadTheFileBelow: "预览不可用，请在下方下载文件。",

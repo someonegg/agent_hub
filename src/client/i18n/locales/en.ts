@@ -145,7 +145,7 @@ export const messages = {
 
   pages: "Pages",
   pendingAttachments: "Pending attachments",
-  BTab: "BTab",
+  space: "Space",
   planContentUnavailable: "Plan content unavailable.",
   previewUnavailable: "Preview unavailable",
   previewUnavailableDownloadTheFileBelow: "Preview unavailable. Download the file below.",
