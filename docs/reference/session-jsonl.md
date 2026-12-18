@@ -83,8 +83,9 @@ one; execution uses the latest valid `cwd` (see the
 
 Titles prefer the latest nonempty `custom-title`, then first ordinary user text;
 otherwise the title is `Untitled session`, matching Codex. Explicit titles use
-the first nonempty trimmed line (up to 80 characters); user titles share Markdown
-heading extraction.
+the first nonempty trimmed line (up to 80 characters); user titles skip leading
+Markdown lists when later content exists (falling back to the full message
+otherwise) and share Markdown heading extraction.
 
 The timeline and first-user title fallback unwrap native `<pasted_content>`
 only when it wraps the entire user text block. Embedded wrappers stay intact.
