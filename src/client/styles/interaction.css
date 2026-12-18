@@ -4,57 +4,6 @@
   margin: 0;
   padding: var(--space-small) 0 max(var(--space-small), env(safe-area-inset-bottom));
 }
-.interaction-recovery-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-.interaction-status {
-  flex: 0 0 auto;
-  padding: 0.18rem 0.38rem;
-  color: var(--ink-soft);
-  background: var(--panel-surface);
-  border: 1px solid var(--notice-border);
-  font-size: var(--text-status);
-  font-weight: var(--weight-medium);
-  letter-spacing: normal;
-  line-height: 1;
-  text-transform: none;
-  border-radius: 999px;
-}
-.interaction-status-warning {
-  color: var(--warning-ink);
-  background: var(--warning-surface);
-  border-color: var(--warning-border);
-}
-@media (width <= 480px) {
-  .interaction-recovery-bar {
-    align-items: center;
-    gap: 0.3rem;
-  }
-}
-.interaction-management-trigger {
-  min-height: var(--control-height);
-  padding: 0.25rem 0.6rem;
-  border: 1px solid var(--mist);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ink-soft);
-  font-size: var(--text-control);
-  line-height: var(--leading-tight);
-  cursor: pointer;
-}
-.interaction-management-actions {
-  margin-left: auto;
-}
-.resume-reason {
-  max-width: 40ch;
-  line-height: 1.4;
-  text-align: left;
-  color: var(--ink-soft);
-  font-size: var(--text-small);
-}
 .interaction-toolbar {
   display: flex;
   align-items: center;
@@ -106,18 +55,6 @@
 .interaction-region-content {
   display: grid;
   gap: 0.5rem;
-}
-.interaction-region .operation-status {
-  margin: 0;
-  padding: 0.5rem 0.7rem;
-  border: 0;
-  font-size: var(--text-small);
-}
-.interaction-region .operation-status summary {
-  cursor: pointer;
-}
-.interaction-region .operation-status details > :last-child {
-  margin-bottom: 0;
 }
 @media (width < 768px) {
   .interaction-toolbar {

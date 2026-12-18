@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { SessionMessagesResponse } from "../../shared/api-contract";
 
 import { t } from "../i18n";
+import { liveInteraction } from "../state/live-interaction";
 import { hasMoreMessages } from "../state/use-session-reader";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
@@ -19,11 +20,8 @@ import { useSessionScroll } from "./use-session-scroll";
 import { useVisualViewportSync } from "./use-visual-viewport-sync";
 
 interface SessionReaderProps {
-  recoveryActions?: ReactNode;
-  operationStatus?: ReactNode;
   managementBusy?: boolean;
   management?: ReactNode;
-  onNavigate?: (sessionId: string) => void;
   readingPosition?: ReadingPosition | null;
   onReadingPositionChange?: (position: ReadingPosition) => void;
   context: SessionMessagesResponse;
@@ -36,11 +34,8 @@ interface SessionReaderProps {
 }
 
 export function SessionReader({
-  recoveryActions,
-  operationStatus,
   managementBusy,
   management,
-  onNavigate,
   readingPosition = null,
   onReadingPositionChange,
   context,
@@ -69,6 +64,7 @@ export function SessionReader({
   });
   useVisualViewportSync(reader);
   const { items, interaction } = context;
+  const live = liveInteraction(interaction);
   const turns = useMemo(
     () => buildSessionTurns(items, context.session.id),
     [items, context.session.id],
@@ -164,17 +160,13 @@ export function SessionReader({
         <div ref={setPreviewTarget} className="terminal-preview-layer" />
       </div>
       <div ref={setDockTarget} className="interaction-dock" />
-      {context.session.status !== "archived" && dockTarget && previewTarget ? (
+      {context.session.status !== "archived" && live && dockTarget && previewTarget ? (
         <SessionInteraction
-          key={context.session.id}
           dockTarget={dockTarget}
           previewTarget={previewTarget}
           messageScroll={messageScroll}
-          recoveryActions={recoveryActions}
-          operationStatus={operationStatus}
           managementBusy={managementBusy}
-          interaction={interaction}
-          onNavigate={onNavigate}
+          activity={live.activity}
           sessionId={context.session.id}
           messagesReady={!readerLoading}
           hasMoreMessages={hasMore}

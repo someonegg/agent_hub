@@ -17,6 +17,7 @@ import {
   CreateSession,
   ManageSession as ControlledManageSession,
 } from "../../src/client/components/HubManagement";
+import { SessionReader } from "../../src/client/components/SessionReader";
 import { workspaceHome } from "../../src/client/node-path";
 import { SessionPage } from "../../src/client/SessionPage";
 import { browserStorage } from "../../src/client/state/browser-storage";
@@ -42,7 +43,7 @@ function ManageSession({
       else window.location.assign(workspaceHome());
     } else onChanged();
   });
-  return <ControlledManageSession {...props} controller={controller} showStatus />;
+  return <ControlledManageSession {...props} controller={controller} />;
 }
 
 const pending: HubOperation = {
@@ -218,7 +219,7 @@ describe("hub management", () => {
         document.querySelectorAll(".session-action-menu button"),
         (button) => button.textContent,
       ),
-    ).toEqual(["Archive session", "Delete session", "Handoff", "Exit session"]);
+    ).toEqual(["Archive session", "Delete session", "Handoff binding", "Exit session"]);
     view.rerender(renderControls(connected, true));
     expect(screen.getByRole("button", { name: "Exit session" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Archive session" })).toBeDisabled();
@@ -243,7 +244,7 @@ describe("hub management", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Session management" }));
     expect(document.querySelector(".session-action-menu")?.textContent).toBe(
-      "Archive sessionDelete session",
+      "Archive sessionDelete sessionResume session",
     );
     fireEvent.click(screen.getByRole("button", { name: "Archive session" }));
     expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
@@ -448,7 +449,7 @@ describe("hub management", () => {
     }
   });
 
-  it("offers Handoff only when connected, tracks busy state, and reports errors", async () => {
+  it("offers Handoff binding only when connected, tracks busy state, and reports errors", async () => {
     let finish!: () => void;
     const handoff = vi.spyOn(api, "handoffPaneBinding").mockImplementationOnce(
       () =>
@@ -468,7 +469,7 @@ describe("hub management", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    expect(screen.queryByRole("button", { name: "Handoff" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Handoff binding" })).not.toBeInTheDocument();
 
     view.rerender(
       <ManageSession
@@ -478,7 +479,7 @@ describe("hub management", () => {
         onHandoffBusyChange={onHandoffBusyChange}
       />,
     );
-    const handoffButton = screen.getByRole("button", { name: "Handoff" });
+    const handoffButton = screen.getByRole("button", { name: "Handoff binding" });
     expect(handoffButton).toHaveAttribute(
       "title",
       "Hand off this pane’s binding to the active agent session.",
@@ -487,7 +488,7 @@ describe("hub management", () => {
     expect(handoff).toHaveBeenCalledExactlyOnceWith(SESSION_ID);
     expect(onHandoffBusyChange).toHaveBeenLastCalledWith(true);
     fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    expect(screen.getByRole("button", { name: "Handoff" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Handoff binding" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Exit session" })).toBeDisabled();
 
     await act(async () => finish());
@@ -495,7 +496,7 @@ describe("hub management", () => {
     expect(onHandoffBusyChange).toHaveBeenLastCalledWith(false);
 
     handoff.mockRejectedValueOnce(new Error("handoff failed"));
-    fireEvent.click(screen.getByRole("button", { name: "Handoff" }));
+    fireEvent.click(screen.getByRole("button", { name: "Handoff binding" }));
     await flush();
     expect(screen.getByRole("alert")).toHaveTextContent("handoff failed");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss interaction error" }));
@@ -541,7 +542,7 @@ describe("hub management", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    fireEvent.click(screen.getByRole("button", { name: "Handoff" }));
+    fireEvent.click(screen.getByRole("button", { name: "Handoff binding" }));
     expect(onHandoffBusyChange).toHaveBeenLastCalledWith(true);
 
     view.rerender(
@@ -557,8 +558,8 @@ describe("hub management", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Session management" }));
-    expect(screen.getByRole("button", { name: "Handoff" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Handoff" }));
+    expect(screen.getByRole("button", { name: "Handoff binding" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Handoff binding" }));
     expect(onHandoffBusyChange).toHaveBeenLastCalledWith(true);
 
     view.unmount();
@@ -595,7 +596,7 @@ describe("hub management", () => {
       expect(popup.style.left).toBe("auto");
       expect(popup.style.right).toBe("0px");
 
-      fireEvent.click(screen.getByRole("button", { name: "Handoff" }));
+      fireEvent.click(screen.getByRole("button", { name: "Handoff binding" }));
       await flush();
       expect(within(statusTarget).getByRole("alert")).toHaveTextContent("portal handoff failed");
       expect(
@@ -899,10 +900,7 @@ it("preserves query errors while hidden and resumes only retryable statuses", as
   }
 });
 
-it("offers auto and yolo resume dialogs and shares operation occupancy with the management menu", async () => {
-  const { ResumeSession, OperationStatus } = await import(
-    "../../src/client/components/HubManagement"
-  );
+it("offers auto and yolo resume dialogs from the session menu and shares operation occupancy", async () => {
   for (const mode of ["auto", "yolo"] as const) {
     try {
       const create = vi
@@ -911,16 +909,10 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
         .mockRejectedValueOnce(new Error("network failure"))
         .mockResolvedValue({ ...pending, mode: "resume", sessionId: SESSION_ID });
       const session = { ...baseSession, resume: { allowed: true, reason: null } };
-      function Harness() {
-        const controller = useHubOperation(session.id, vi.fn());
-        return (
-          <>
-            <ResumeSession session={session} controller={controller} />
-            <ControlledManageSession session={session} controller={controller} />
-            <OperationStatus controller={controller} />
-          </>
-        );
-      }
+      const openResume = () => {
+        fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+        fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
+      };
       const setLaunchOptions = (permissionMode: string, model: string, effort: string) => {
         fireEvent.change(screen.getByRole("combobox", { name: "Permission mode" }), {
           target: { value: permissionMode },
@@ -932,8 +924,8 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
           target: { value: effort },
         });
       };
-      render(<Harness />);
-      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      render(<ManageSession session={session} onChanged={vi.fn()} />);
+      openResume();
       expect(screen.getByRole("dialog", { name: "Resume session" })).toBeVisible();
       expect(screen.getByRole("heading", { name: "Resume session" })).toHaveFocus();
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
@@ -946,7 +938,7 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
       act(() => updatePreferences({ permissionMode: "default" }));
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue(mode);
       fireEvent.click(screen.getByRole("button", { name: "Close resume session" }));
-      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      openResume();
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
       expect(screen.getByRole("textbox", { name: "Model" })).toHaveValue("");
       expect(screen.getByRole("combobox", { name: "Reasoning effort" })).toHaveValue("");
@@ -961,7 +953,7 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
         requestId: expect.any(String),
       });
       const requestId = create.mock.calls[0]![0].requestId;
-      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      openResume();
       expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
       expect(screen.getByRole("textbox", { name: "Model" })).toHaveValue("");
       expect(screen.getByRole("combobox", { name: "Reasoning effort" })).toHaveValue("");
@@ -975,7 +967,7 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
         effort: "high",
         requestId,
       });
-      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      openResume();
       fireEvent.click(screen.getByRole("button", { name: "Resume session" }));
       await flush();
       expect(create).toHaveBeenLastCalledWith({
@@ -984,9 +976,9 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
         requestId: expect.any(String),
       });
       expect(create.mock.calls[2]![0].requestId).not.toBe(requestId);
-      expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
       fireEvent.click(screen.getByRole("button", { name: "Session management" }));
       expect(screen.getByRole("button", { name: "Archive session" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Resume session" })).toBeDisabled();
       expect(screen.getByText("resume · pending")).toBeInTheDocument();
     } finally {
       cleanup();
@@ -994,6 +986,53 @@ it("offers auto and yolo resume dialogs and shares operation occupancy with the 
       sessionStorage.clear();
       vi.restoreAllMocks();
     }
+  }
+});
+
+it("disables Resume with reason when unavailable, hides it for live or archived sessions", () => {
+  const unavailable = {
+    ...baseSession,
+    resume: { allowed: false, reason: "Working directory unavailable" },
+  };
+  const view = render(<ManageSession session={unavailable} onChanged={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+  const resumeButton = screen.getByRole("button", { name: "Resume session" });
+  expect(resumeButton).toBeDisabled();
+  expect(resumeButton).toHaveAttribute("title", "Working directory unavailable");
+  view.rerender(
+    <ManageSession
+      session={{ ...baseSession, status: "live" }}
+      interaction={connectedInteraction}
+      onChanged={vi.fn()}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "Resume session" })).not.toBeInTheDocument();
+  view.rerender(
+    <ManageSession session={{ ...baseSession, status: "archived" }} onChanged={vi.fn()} />,
+  );
+  expect(screen.queryByRole("button", { name: "Resume session" })).not.toBeInTheDocument();
+});
+
+it("omits interaction controls when the terminal is not connected", () => {
+  for (const state of ["disconnected", "unbound", "superseded"] as const) {
+    const reader = render(
+      <SessionReader
+        context={{
+          ...firstPage,
+          interaction: {
+            ...connectedInteraction,
+            state,
+            supersededBySessionId: state === "superseded" ? "replacement" : null,
+          },
+        }}
+        readerLoading={false}
+        readerBusy={false}
+        onLoadMore={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Session interaction" })).not.toBeInTheDocument();
+    expect(reader.container.querySelector(".interaction-dock")?.childElementCount).toBe(0);
+    reader.unmount();
   }
 });
 

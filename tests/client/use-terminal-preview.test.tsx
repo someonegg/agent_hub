@@ -23,7 +23,7 @@ const latest = () => MockWebSocket.instances.at(-1)!;
 beforeEach(installMockWebSocket);
 
 it("starts folded, waits only for the first frame, and applies consecutive updates on one socket", () => {
-  const { result, unmount } = renderHook(() => useTerminalPreview("a", true));
+  const { result, unmount } = renderHook(() => useTerminalPreview("a"));
   expect(MockWebSocket.instances).toHaveLength(0);
   act(() => result.current.onTogglePreview());
   expect(String(latest().url)).toBe("ws://localhost:3000/api/v1/sessions/a/terminal-preview");
@@ -52,13 +52,10 @@ it("starts folded, waits only for the first frame, and applies consecutive updat
   expect(latest().close).toHaveBeenCalledOnce();
 });
 
-it("closes on hiding and collapse, preserves the last frame, and isolates old sockets and sessions", () => {
+it("closes on hiding and collapse, preserves the last frame, and isolates old sockets", () => {
   let visible: DocumentVisibilityState = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible);
-  const { result, rerender, unmount } = renderHook(
-    ({ id, connected }) => useTerminalPreview(id, connected),
-    { initialProps: { id: "a", connected: true } },
-  );
+  const { result, unmount } = renderHook(() => useTerminalPreview("a"));
   act(() => result.current.onTogglePreview());
   const first = latest();
   act(() => first.message(frame));
@@ -79,24 +76,13 @@ it("closes on hiding and collapse, preserves the last frame, and isolates old so
   expect(result.current.previewBusy).toBe(true);
   act(() => latest().message({ ...frame, revision: "fresh", content: "fresh" }));
   expect(result.current.preview?.content).toBe("fresh");
-  rerender({ id: "b", connected: true });
-  expect(result.current.previewExpanded).toBe(false);
-  expect(result.current.preview).toBeNull();
-  act(() => latest().message(frame));
-  expect(result.current.preview).toBeNull();
-  act(() => result.current.onTogglePreview());
-  act(() => latest().message(frame));
-  rerender({ id: "b", connected: false });
-  expect(latest().close).toHaveBeenCalledOnce();
-  expect(result.current.preview).toBeNull();
-  expect(result.current.previewExpanded).toBe(false);
   unmount();
 });
 
 it("backs off failures, resets after a valid first frame, stops terminal errors, and cancels retry timers", async () => {
   vi.useFakeTimers();
   vi.spyOn(Math, "random").mockReturnValue(0.5);
-  const { result, unmount } = renderHook(() => useTerminalPreview("a", true));
+  const { result, unmount } = renderHook(() => useTerminalPreview("a"));
   act(() => result.current.onTogglePreview());
   act(() => latest().disconnect());
   expect(result.current.previewBusy).toBe(true);
@@ -144,7 +130,7 @@ it.each([
 ])("keeps the display and recovers a full baseline after malformed updates: %j", async (bad) => {
   vi.useFakeTimers();
   vi.spyOn(Math, "random").mockReturnValue(0.5);
-  const { result, unmount } = renderHook(() => useTerminalPreview("a", true));
+  const { result, unmount } = renderHook(() => useTerminalPreview("a"));
   act(() => result.current.onTogglePreview());
   act(() => latest().message(frame));
   act(() => latest().message(bad));
@@ -159,7 +145,7 @@ it.each([
 it("rejects an initial delta even if the previous connection left a matching display", async () => {
   vi.useFakeTimers();
   vi.spyOn(Math, "random").mockReturnValue(0.5);
-  const { result, unmount } = renderHook(() => useTerminalPreview("a", true));
+  const { result, unmount } = renderHook(() => useTerminalPreview("a"));
   act(() => result.current.onTogglePreview());
   act(() => latest().message(frame));
   act(() => latest().disconnect());
@@ -180,18 +166,7 @@ it("rejects an initial delta even if the previous connection left a matching dis
 });
 
 it("connects the terminal toggle to the socket lifecycle", () => {
-  const { unmount } = render(
-    <SessionInteraction
-      sessionId="a"
-      interaction={{
-        supported: true,
-        activity: "unknown",
-        supersededBySessionId: null,
-        state: "connected",
-        attachCommand: null,
-      }}
-    />,
-  );
+  const { unmount } = render(<SessionInteraction sessionId="a" activity="unknown" />);
   expect(MockWebSocket.instances).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
   act(() => latest().message(frame));
@@ -201,20 +176,26 @@ it("connects the terminal toggle to the socket lifecycle", () => {
   unmount();
 });
 
-it("auto-expands once per key, waits for connection, and resets across sessions", () => {
-  const { result, rerender, unmount } = renderHook(
-    ({ id, connected, key }) => useTerminalPreview(id, connected, key),
-    { initialProps: { id: "a", connected: false, key: "one" } },
+it("auto-expands once per key and resets across sessions", () => {
+  const panel = (id: string, key: string | null) => (
+    <SessionInteraction sessionId={id} previewAutoExpandKey={key} />
   );
-  expect(result.current.previewExpanded).toBe(false);
-  rerender({ id: "a", connected: true, key: "one" });
-  expect(result.current.previewExpanded).toBe(true);
-  act(() => result.current.onTogglePreview());
-  rerender({ id: "a", connected: true, key: "one" });
-  expect(result.current.previewExpanded).toBe(false);
-  rerender({ id: "a", connected: true, key: "two" });
-  expect(result.current.previewExpanded).toBe(true);
-  rerender({ id: "b", connected: true, key: "two" });
+  const { rerender, unmount } = render(panel("a", "one"));
+  const toggle = () => screen.getByRole("button", { name: "Terminal" });
+  expect(toggle()).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(toggle());
+  rerender(panel("a", "one"));
+  expect(toggle()).toHaveAttribute("aria-expanded", "false");
+  rerender(panel("a", "two"));
+  const previous = latest();
+  act(() => previous.message(frame));
+  expect(screen.getByLabelText("Terminal content")).toHaveTextContent("output");
+  rerender(panel("b", null));
+  expect(previous.close).toHaveBeenCalledOnce();
+  expect(toggle()).toHaveAttribute("aria-expanded", "false");
+  rerender(panel("b", "two"));
+  act(() => previous.message(frame));
+  expect(screen.queryByText("output")).not.toBeInTheDocument();
   expect(MockWebSocket.instances).toHaveLength(3);
   expect(latest().close).not.toHaveBeenCalled();
   unmount();
@@ -222,18 +203,7 @@ it("auto-expands once per key, waits for connection, and resets across sessions"
 
 it.each([false, true])("shows one stream notice and recovers (retryable=%s)", async (retryable) => {
   vi.useFakeTimers();
-  const { unmount } = render(
-    <SessionInteraction
-      sessionId="a"
-      interaction={{
-        supported: true,
-        activity: null,
-        state: "connected",
-        supersededBySessionId: null,
-        attachCommand: null,
-      }}
-    />,
-  );
+  const { unmount } = render(<SessionInteraction sessionId="a" />);
   fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
   const old = latest();
   act(() => old.message(frame));

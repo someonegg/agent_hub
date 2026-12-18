@@ -210,48 +210,6 @@ describe("unified hub", () => {
       }
     }
   });
-  it("expands the destination project when following the bound-session link", async () => {
-    vi.mocked(api.sessions)
-      .mockReset()
-      .mockResolvedValueOnce({
-        ...catalog,
-        sessions: [
-          ...catalog.sessions,
-          { ...listBody.sessions[0]!, id: OTHER_SESSION_ID, projectDirectory: "/destination" },
-        ],
-        projects: [...catalog.projects, { directory: "/destination" }],
-      });
-    window.history.replaceState(null, "", `/app/sessions/${SESSION_ID}`);
-    vi.mocked(api.messages).mockImplementation(async (id, query) =>
-      query.wait
-        ? new Promise(() => {})
-        : {
-            ...firstPage,
-            session: { ...baseSession, id },
-            interaction: {
-              supported: true,
-              state: "superseded",
-              activity: null,
-              supersededBySessionId: OTHER_SESSION_ID,
-              attachCommand: null,
-            },
-          },
-    );
-    render(<App />);
-    await flush();
-    fireEvent.click(screen.getByRole("button", { name: /^reader.*1/ }));
-    expect(screen.getByRole("button", { name: /^reader.*1/ })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
-    fireEvent.click(screen.getByRole("link", { name: "Go to bound session" }));
-    await flush();
-    expect(window.location.pathname).toBe(`/app/sessions/${OTHER_SESSION_ID}`);
-    expect(screen.getByRole("button", { name: /^destination.*1/ })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-  });
 
   it("opens no session on the home page, toggles archived records, and retains navigation through history", async () => {
     render(<App />);

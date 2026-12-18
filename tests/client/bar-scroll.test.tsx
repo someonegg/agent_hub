@@ -175,7 +175,6 @@ describe("bar scroll edge button", () => {
     });
     const { container } = render(<ScrollEdgeButton scrollTarget={scroll} />);
     expect(observed).toContain(scroll);
-    expect(container.querySelector(".scroll-edge-button")).toBeNull();
     expect(container.firstChild).toBeNull();
 
     const resizeTo = (scrollHeight: number) => {
@@ -203,7 +202,6 @@ describe("bar scroll edge button", () => {
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: "smooth" });
 
     resizeTo(650);
-    expect(container.querySelector(".scroll-edge-button")).toBeNull();
     expect(container.firstChild).toBeNull();
   });
 });

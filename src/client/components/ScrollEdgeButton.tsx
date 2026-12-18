@@ -147,6 +147,7 @@ export function ScrollEdgeButton({
         turnSyncFrame.current = null;
       }
       clearTimeout(scrollActiveTimer);
+      setScrollActive(false);
       observer?.disconnect();
       scrollTarget.removeEventListener("scroll", onScroll);
       scrollTarget.removeEventListener("wheel", onUserScrollIntent);

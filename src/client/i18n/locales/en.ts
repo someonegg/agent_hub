@@ -55,8 +55,6 @@ export const messages = {
   deletingHistory: "Deleting history",
   confirmingDelete: "Confirming deletion",
   confirmingArchive: "Confirming archive",
-  connected: "Connected",
-  connectionUnknown: "Connection unknown",
   copied: "Copied",
   copyCode: "Copy code",
   copyCommand: "Copy command",
@@ -84,7 +82,6 @@ export const messages = {
   fileNotFoundOrAlreadyCleanedUp: "File not found or already cleaned up.",
   unableToLoadFile: "Unable to load file.",
 
-  disconnected: "Disconnected",
   dismiss: "Dismiss",
   dismissInteractionError: "Dismiss interaction error",
   dismissTerminalPreviewError: "Dismiss terminal error",
@@ -101,10 +98,9 @@ export const messages = {
   filesMustBeAtMost20MiB: "Files must be at most 20 MiB",
   filterByAgent: "Filter by agent",
   foldersAreNotSupported: "Folders are not supported",
-  goToBoundSession: "Go to bound session",
   handOffThisPaneSBindingToTheActiveAgentSession:
     "Hand off this pane’s binding to the active agent session.",
-  handoff: "Handoff",
+  handoff: "Handoff binding",
   hide: "Hide",
 
   agent: "Agent",
@@ -159,14 +155,12 @@ export const messages = {
   publishedPages: "Published pages",
   publishedSnapshots: "Published snapshots",
 
-  reconnectBeforeAttachingFiles: "Reconnect before attaching files",
   reconnecting: "Reconnecting…",
   recordedAnswer: "Recorded answer",
   recordedAnswers: "Recorded answers",
   refresh: "Refresh",
 
   requestDetailsUnavailable: "Request details unavailable.",
-  resume: "Resume",
   resumeSession: "Resume session",
   automaticallyRetrying: "Automatically retrying…",
   retry: "Retry",
@@ -199,7 +193,6 @@ export const messages = {
   someContentCouldNotBeFullyParsedCheckTheOriginalTextBelow:
     "Some content could not be fully parsed. Check the original text below.",
   startingAgent: "Starting agent",
-  superseded: "Superseded",
   takePhoto: "Take photo",
   inputArea: "Input",
   collapseTerminalPreview: "Collapse terminal",
@@ -228,7 +221,6 @@ export const messages = {
   unableToPreviewMedia:
     "Unable to play this media file in the browser. Download the file to view it.",
   unavailable: "Unavailable",
-  unbound: "Unbound",
   unknownProject: "Unknown project",
   up: "Up",
   uploadFailed: "Upload failed",

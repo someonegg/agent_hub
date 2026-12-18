@@ -1,36 +1,23 @@
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
 
 interface AttachmentMenuProps {
-  interactionAvailable: boolean;
   actionsDisabled: boolean;
   interactionSending?: boolean;
   uploadProgress: string | null;
   onFiles: (files: File[]) => void;
   onError: (error: LocalizedError) => void;
-  // Keep inputs mounted across connection changes to validate late picker results.
-  children: (actions: ReactNode) => ReactNode;
 }
 
 export function AttachmentMenu({
-  interactionAvailable,
   actionsDisabled,
   interactionSending = false,
   uploadProgress,
   onFiles,
   onError,
-  children,
 }: AttachmentMenuProps) {
   useTranslation();
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
@@ -123,18 +110,14 @@ export function AttachmentMenu({
     };
   }, [attachmentsOpen]);
   useEffect(() => {
-    if (actionsDisabled || !interactionAvailable) setAttachmentsOpen(false);
-  }, [actionsDisabled, interactionAvailable]);
+    if (actionsDisabled) setAttachmentsOpen(false);
+  }, [actionsDisabled]);
   const chooseFiles = (input: HTMLInputElement) => {
     const files = Array.from(input.files ?? []);
     input.value = "";
     if (!files.length) return;
-    if (!interactionAvailable || actionsDisabled || interactionSending) {
-      onError(
-        new LocalizedError(
-          !interactionAvailable ? "reconnectBeforeAttachingFiles" : "sessionIsBusyTryAgainLater",
-        ),
-      );
+    if (actionsDisabled || interactionSending) {
+      onError(new LocalizedError("sessionIsBusyTryAgainLater"));
       return;
     }
     onFiles(files);
@@ -152,71 +135,67 @@ export function AttachmentMenu({
           onChange={(event) => chooseFiles(event.currentTarget)}
         />
       ))}
-      {children(
-        <>
-          <button
-            ref={attachmentButton}
-            type="button"
-            className="interaction-attach"
-            aria-label={t("attachFiles")}
-            aria-haspopup="menu"
-            aria-expanded={attachmentsOpen}
-            aria-controls={attachmentsOpen ? attachmentMenuId : undefined}
-            onClick={() => {
-              if (attachmentsOpen) closeAttachments();
-              else openAttachments();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                openAttachments();
-              }
-            }}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+      <button
+        ref={attachmentButton}
+        type="button"
+        className="interaction-attach"
+        aria-label={t("attachFiles")}
+        aria-haspopup="menu"
+        aria-expanded={attachmentsOpen}
+        aria-controls={attachmentsOpen ? attachmentMenuId : undefined}
+        onClick={() => {
+          if (attachmentsOpen) closeAttachments();
+          else openAttachments();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            openAttachments();
+          }
+        }}
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M16 5h6M19 2v6" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path d="m3 16 5-5 10 10m-5-5 3-3 5 5" />
+        </svg>
+      </button>
+      {attachmentsOpen ? (
+        <div
+          ref={attachmentMenu}
+          id={attachmentMenuId}
+          role="menu"
+          aria-label={t("attachFiles")}
+          className="interaction-attachment-menu"
+          onKeyDown={onAttachmentMenuKeyDown}
+        >
+          {attachmentPickers.map(({ label, input }) => (
+            <button
+              key={input === photoInput ? "photo" : input === imagesInput ? "images" : "files"}
+              type="button"
+              role="menuitem"
+              disabled={actionsDisabled || !!uploadProgress}
+              onClick={() => {
+                if (interactionSending) return;
+                input.current?.click();
+                closeAttachments();
+              }}
             >
-              <path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M16 5h6M19 2v6" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="m3 16 5-5 10 10m-5-5 3-3 5 5" />
-            </svg>
-          </button>
-          {attachmentsOpen ? (
-            <div
-              ref={attachmentMenu}
-              id={attachmentMenuId}
-              role="menu"
-              aria-label={t("attachFiles")}
-              className="interaction-attachment-menu"
-              onKeyDown={onAttachmentMenuKeyDown}
-            >
-              {attachmentPickers.map(({ label, input }) => (
-                <button
-                  key={input === photoInput ? "photo" : input === imagesInput ? "images" : "files"}
-                  type="button"
-                  role="menuitem"
-                  disabled={!interactionAvailable || actionsDisabled || !!uploadProgress}
-                  onClick={() => {
-                    if (interactionSending) return;
-                    input.current?.click();
-                    closeAttachments();
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </>,
-      )}
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

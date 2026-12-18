@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { InteractionResponse } from "../../src/shared/api-contract";
+import type { InteractionActivity } from "../../src/shared/api-contract";
 import type { UploadAttachment } from "../../src/shared/uploads";
 
 import { InteractionRegion } from "../../src/client/components/InteractionRegion";
@@ -28,20 +28,10 @@ beforeEach(() => {
   });
 });
 
-function interaction(state: "unbound" | "disconnected" | "connected"): InteractionResponse {
-  return {
-    supported: true,
-    activity: null,
-    supersededBySessionId: null,
-    attachCommand: null,
-    state,
-  };
-}
-
-function props(value: InteractionResponse | null) {
+function props(activity: InteractionActivity = null) {
   return {
     sessionId: "session-a",
-    interaction: value,
+    activity,
     actionsDisabled: false,
     error: null,
     onDismissError: vi.fn(),
@@ -79,7 +69,7 @@ function StatefulInteractionRegion(
 
 describe("interaction region", () => {
   it("preserves focus and timeline scroll on manual and automatic expansion, including before output arrives", async () => {
-    const handlers = props(interaction("connected"));
+    const handlers = props();
     const user = userEvent.setup();
     const { container } = render(
       <>
@@ -134,41 +124,8 @@ describe("interaction region", () => {
     expect(toggle).toHaveFocus();
   });
 
-  it("retains the region and draft through every unavailable state", () => {
-    const handlers = props(interaction("connected"));
-    const view = render(<StatefulInteractionRegion {...handlers} />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Message to agent" }), {
-      target: { value: "draft" },
-    });
-    const states: Array<InteractionResponse | null> = [
-      interaction("disconnected"),
-      {
-        supported: true,
-        activity: null,
-        supersededBySessionId: null,
-        state: "unknown",
-        attachCommand: null,
-      },
-      interaction("unbound"),
-      null,
-      { supported: false, attachCommand: null },
-    ];
-    for (const state of states) {
-      view.rerender(<StatefulInteractionRegion {...handlers} interaction={state} />);
-      expect(screen.getByRole("region", { name: "Session interaction" })).toBeVisible();
-      expect(screen.queryByRole("button", { name: "Terminal" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Input" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Terminal" })).not.toBeInTheDocument();
-    }
-    expect(handlers.onSendMessage).not.toHaveBeenCalled();
-    view.rerender(<StatefulInteractionRegion {...handlers} />);
-    expect(screen.getByRole("textbox", { name: "Message to agent" })).toBeEnabled();
-    expect(screen.getByRole("textbox", { name: "Message to agent" })).toHaveValue("draft");
-  });
-
   it("dispatches interaction controls and keeps the composer editable while actions are busy", async () => {
-    const handlers = props(interaction("connected"));
+    const handlers = props();
     const user = userEvent.setup();
     const { rerender } = render(<StatefulInteractionRegion {...handlers} />);
     expect(screen.getByRole("textbox")).toBeEnabled();
@@ -213,7 +170,7 @@ describe("interaction region", () => {
 
   it("sends the six terminal keys from the rectangular terminal keypad", async () => {
     const handlers = {
-      ...props(interaction("connected")),
+      ...props(),
       preview: {
         content: "output",
         truncated: false,
@@ -274,7 +231,7 @@ it("sends slash commands with matching preview expansion and preserves composer 
   for (const [message, expands] of cases) {
     try {
       const user = userEvent.setup();
-      const handlers = props(interaction("connected"));
+      const handlers = props();
       render(<StatefulInteractionRegion {...handlers} />);
       const textarea = screen.getByRole("textbox");
       const toggle = screen.getByRole("button", { name: "Terminal" });
@@ -302,7 +259,7 @@ it("sends slash commands with matching preview expansion and preserves composer 
 
 it("keeps an expanded preview open and preserves edits made during delivery", async () => {
   let resolve!: () => void;
-  const handlers = props(interaction("connected"));
+  const handlers = props();
   handlers.onSendMessage.mockImplementationOnce(
     () =>
       new Promise<void>((done) => {
@@ -330,59 +287,8 @@ it("keeps an expanded preview open and preserves edits made during delivery", as
   expect(toggle).toHaveAttribute("aria-expanded", "true");
 });
 
-it("shows takeover beside the status, preserves drafts, and navigates to the replacement", () => {
-  const handlers = props(interaction("connected"));
-  const onNavigate = vi.fn();
-  const view = render(<StatefulInteractionRegion {...handlers} onNavigate={onNavigate} />);
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft" } });
-  view.rerender(
-    <StatefulInteractionRegion
-      {...handlers}
-      onNavigate={onNavigate}
-      interaction={{
-        supported: true,
-        activity: null,
-        state: "superseded",
-        supersededBySessionId: "replacement",
-        attachCommand: null,
-      }}
-    />,
-  );
-  const status = screen.getByText("Superseded");
-  expect(
-    screen.queryByText("This pane is bound to another session. Your draft is preserved."),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByText(/Connection unavailable/)).not.toBeInTheDocument();
-  const link = screen.getByRole("link", { name: "Go to bound session" });
-  expect(link.parentElement).toBe(status.parentElement);
-  expect(link).toHaveAttribute("href", "/app/sessions/replacement");
-  fireEvent.click(link);
-  expect(onNavigate).toHaveBeenCalledWith("replacement");
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  for (const name of ["Send", "BTab"])
-    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-  view.rerender(<StatefulInteractionRegion {...props(interaction("connected"))} />);
-  expect(screen.getByRole("textbox")).toHaveValue("draft");
-});
-
-it("shows the takeover even on first load, with no link when its session is missing", () => {
-  render(
-    <StatefulInteractionRegion
-      {...props({
-        supported: true,
-        activity: null,
-        state: "superseded",
-        supersededBySessionId: null,
-        attachCommand: null,
-      })}
-    />,
-  );
-  expect(screen.getByText("Superseded")).toBeVisible();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
-});
-
 it("collapses the preview with its close button even while busy and restores toggle focus", () => {
-  const handlers = props(interaction("connected"));
+  const handlers = props();
   render(<InteractionRegion {...handlers} previewExpanded actionsDisabled />);
   const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
   body.focus();
@@ -393,7 +299,7 @@ it("collapses the preview with its close button even while busy and restores tog
 });
 
 it("ignores composer Escape while preserving preview, focus and draft", async () => {
-  const handlers = props(interaction("connected"));
+  const handlers = props();
   const user = userEvent.setup();
   render(
     <StatefulInteractionRegion
@@ -416,7 +322,7 @@ it("ignores composer Escape while preserving preview, focus and draft", async ()
 });
 
 it("sends interrupt from Escape in the preview but not while actions are disabled", () => {
-  const handlers = props(interaction("connected"));
+  const handlers = props();
   const view = render(<InteractionRegion {...handlers} previewExpanded />);
   const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
   expect(fireEvent.keyDown(body, { key: "Escape" })).toBe(false);
@@ -428,7 +334,7 @@ it("sends interrupt from Escape in the preview but not while actions are disable
 });
 
 it("preserves editing and unrelated keyboard actions and blocks sends while busy or folded", () => {
-  const handlers = props(interaction("connected"));
+  const handlers = props();
   const view = render(<InteractionRegion {...handlers} previewExpanded />);
   const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
   for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey", "isComposing"]) {
@@ -452,11 +358,6 @@ it("preserves editing and unrelated keyboard actions and blocks sends while busy
   expect(fireEvent.keyDown(body, { key: "Escape" })).toBe(false);
   expect(fireEvent.keyDown(body, { key: "1" })).toBe(false);
   expect(handlers.onSendKeys).not.toHaveBeenCalled();
-  view.rerender(
-    <InteractionRegion {...handlers} previewExpanded interaction={interaction("disconnected")} />,
-  );
-  fireEvent.keyDown(body, { key: "Enter" });
-  expect(handlers.onSendKeys).not.toHaveBeenCalled();
   view.rerender(<InteractionRegion {...handlers} previewExpanded={false} />);
   expect(screen.queryByRole("group", { name: "Terminal controls" })).toBeNull();
 });
@@ -474,7 +375,7 @@ describe("composer uploads", () => {
           }),
       )
       .mockResolvedValueOnce(uploadResult("/tmp/two.txt"));
-    const handlers = props(interaction("connected"));
+    const handlers = props();
     render(<StatefulInteractionRegion {...handlers} />);
     const input = screen.getByRole("textbox") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "before replace after" } });
@@ -530,7 +431,7 @@ describe("composer uploads", () => {
       .spyOn(api, "upload")
       .mockResolvedValueOnce(uploadResult("/tmp/one.txt"))
       .mockRejectedValueOnce(new Error("Disk full"));
-    render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+    render(<StatefulInteractionRegion {...props()} />);
     const input = screen.getByRole("textbox");
     fireEvent.drop(input, {
       dataTransfer: { files: [1, 2, 3].map((n) => new File(["x"], `${n}.txt`)), items: [] },
@@ -552,14 +453,14 @@ describe("composer uploads", () => {
           finish = resolve;
         }),
     );
-    const view = render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+    const view = render(<StatefulInteractionRegion {...props()} />);
     fireEvent.paste(screen.getByRole("textbox"), {
       clipboardData: { files: [new File(["x"], "a.txt")] },
     });
     const signal = upload.mock.calls[0]![1];
     view.unmount();
     expect(signal.aborted).toBe(true);
-    render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+    render(<StatefulInteractionRegion {...props()} />);
     await act(async () => finish(uploadResult("/tmp/old.txt")));
     expect(screen.getByRole("textbox")).toHaveValue("");
     upload.mockRestore();
@@ -569,7 +470,7 @@ describe("composer uploads", () => {
     const { api } = await import("../../src/client/api/client");
     const upload = vi.spyOn(api, "upload");
     try {
-      render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+      render(<StatefulInteractionRegion {...props()} />);
       const input = screen.getByRole("textbox");
       expect(
         fireEvent.paste(input, { clipboardData: { files: [], getData: () => "/local/file.txt" } }),
@@ -604,7 +505,7 @@ it("adds a MIME extension to clipboard images and refuses new uploads while busy
         finish = resolve;
       }),
   );
-  render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+  render(<StatefulInteractionRegion {...props()} />);
   const input = screen.getByRole("textbox");
   const clipboard = {
     clipboardData: { files: [new File(["pixels"], "clipboard", { type: "image/png" })] },
@@ -620,7 +521,7 @@ it("adds a MIME extension to clipboard images and refuses new uploads while busy
 describe("image attachments", () => {
   it("navigates the menu, dismisses it and restores focus", async () => {
     const user = userEvent.setup();
-    render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+    render(<StatefulInteractionRegion {...props()} />);
     const trigger = screen.getByRole("button", { name: "Attach files" });
     await user.click(trigger);
     expect(screen.queryByRole("menuitem", { name: "Upload history" })).not.toBeInTheDocument();
@@ -650,7 +551,7 @@ describe("image attachments", () => {
       .mockResolvedValueOnce(uploadResult("/tmp/photo space-2.jpg"))
       .mockResolvedValueOnce(uploadResult("/tmp/photo space-3.jpg"));
     const user = userEvent.setup();
-    const handlers = props(interaction("connected"));
+    const handlers = props();
     render(<StatefulInteractionRegion {...handlers} />);
     const composer = screen.getByRole("textbox") as HTMLTextAreaElement;
     const camera = screen.getByLabelText("Take photo") as HTMLInputElement;
@@ -707,21 +608,16 @@ describe("image attachments", () => {
     upload.mockRestore();
   });
 
-  it("rejects picker returns while busy or disconnected and disables attachments", async () => {
+  it("rejects picker returns while busy and disables attachments", async () => {
     const { api } = await import("../../src/client/api/client");
     const upload = vi.spyOn(api, "upload");
-    const handlers = props(interaction("connected"));
+    const handlers = props();
     const view = render(<StatefulInteractionRegion {...handlers} />);
     const camera = screen.getByLabelText("Take photo");
     view.rerender(<StatefulInteractionRegion {...handlers} actionsDisabled />);
     expect(screen.getByRole("button", { name: "Attach files" })).not.toBeDisabled();
     fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg")] } });
     expect(screen.getByRole("alert")).toHaveTextContent("Session is busy");
-    view.rerender(
-      <StatefulInteractionRegion {...handlers} interaction={interaction("disconnected")} />,
-    );
-    fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg")] } });
-    expect(screen.getByRole("alert")).toHaveTextContent("Reconnect");
     expect(upload).not.toHaveBeenCalled();
     upload.mockRestore();
   });
@@ -729,9 +625,7 @@ describe("image attachments", () => {
   it("shares limits, failures, upload locking and session aborts with other upload sources", async () => {
     const { api } = await import("../../src/client/api/client");
     const upload = vi.spyOn(api, "upload").mockRejectedValueOnce(new Error("Storage unavailable"));
-    const view = render(
-      <StatefulInteractionRegion {...props(interaction("connected"))} key="first" />,
-    );
+    const view = render(<StatefulInteractionRegion {...props()} key="first" />);
     const camera = screen.getByLabelText("Take photo");
     const file = new File(["x"], "a.jpg");
     Object.defineProperty(file, "size", { value: 20 * 1024 * 1024 + 1 });
@@ -750,7 +644,7 @@ describe("image attachments", () => {
     fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg")] } });
     expect(screen.getByRole("button", { name: "Attach files" })).not.toBeDisabled();
     const signal = upload.mock.calls[1]![1];
-    view.rerender(<StatefulInteractionRegion {...props(interaction("connected"))} key="second" />);
+    view.rerender(<StatefulInteractionRegion {...props()} key="second" />);
     expect(signal.aborted).toBe(true);
     await act(async () => finish(uploadResult("/tmp/old.jpg")));
     expect(screen.getByRole("textbox")).toHaveValue("");
@@ -759,7 +653,7 @@ describe("image attachments", () => {
 });
 
 describe("session drafts", () => {
-  function session(id: string, handlers = props(interaction("connected"))) {
+  function session(id: string, handlers = props()) {
     return (
       <SessionDraftProvider>
         <StatefulInteractionRegion {...handlers} sessionId={id} key={id} />
@@ -787,7 +681,7 @@ describe("session drafts", () => {
     for (const edit of [false, true]) {
       try {
         let finish!: () => void;
-        const handlers = props(interaction("connected"));
+        const handlers = props();
         handlers.onSendMessage.mockImplementationOnce(
           () =>
             new Promise<void>((resolve) => {
@@ -819,7 +713,7 @@ describe("session drafts", () => {
 it("previews, removes and releases image resources, falling back for undecodable images", async () => {
   const { api } = await import("../../src/client/api/client");
   const upload = vi.spyOn(api, "upload").mockResolvedValue(uploadResult("/tmp/photo.png"));
-  const view = render(<StatefulInteractionRegion {...props(interaction("connected"))} />);
+  const view = render(<StatefulInteractionRegion {...props()} />);
   fireEvent.change(screen.getByLabelText("Take photo"), {
     target: { files: [new File(["pixels"], "photo.png", { type: "image/png" })] },
   });
@@ -842,7 +736,7 @@ it("retains attachment drafts across sessions and failed sends, enforces message
   const { MAX_INTERACTION_MESSAGE_BYTES } = await import("../../src/shared/api-contract");
   const upload = vi.spyOn(api, "upload").mockResolvedValue(uploadResult("/tmp/report.txt"));
   try {
-    const handlers = props(interaction("connected"));
+    const handlers = props();
     handlers.onSendMessage.mockRejectedValueOnce(new Error("Disconnected"));
     const session = (id: string) => (
       <SessionDraftProvider>
@@ -871,7 +765,7 @@ it("retains attachment drafts across sessions and failed sends, enforces message
     cleanup();
     sessionStorage.clear();
 
-    const limitHandlers = props(interaction("connected"));
+    const limitHandlers = props();
     render(<StatefulInteractionRegion {...limitHandlers} />);
     fireEvent.change(screen.getByLabelText("Choose files"), {
       target: { files: [new File(["x"], "report.txt")] },
@@ -910,7 +804,7 @@ function uploadResult(path: string): UploadAttachment {
 it("preserves drafts and expanded preview across language changes and independent composer collapse", async () => {
   updatePreferences({ language: "en" });
   const user = userEvent.setup();
-  const callbacks = props(interaction("connected"));
+  const callbacks = props();
   render(
     <SessionDraftProvider>
       <StatefulInteractionRegion {...callbacks} />
@@ -945,7 +839,7 @@ it("keeps idle and working status visible and independent from the terminal prev
   for (const activity of ["idle", "working"] as const) {
     try {
       const user = userEvent.setup();
-      const handlers = props({ ...interaction("connected"), activity } as InteractionResponse);
+      const handlers = props(activity);
       render(<StatefulInteractionRegion {...handlers} />);
       const toggle = screen.getByRole("button", { name: "Terminal" });
       const status = screen.getByText(activity === "idle" ? "Idle" : "Working");
@@ -965,51 +859,12 @@ it("keeps idle and working status visible and independent from the terminal prev
   }
 });
 
-// Supported and unsupported connections exercise the two error-composition paths.
-it("preserves unbound and unavailable connection reasons alongside old operation errors", () => {
-  for (const state of ["unbound", "unavailable"] as const) {
-    try {
-      const value: InteractionResponse =
-        state === "unavailable"
-          ? { supported: false, attachCommand: null }
-          : {
-              supported: true,
-              state,
-              activity: null,
-              supersededBySessionId: null,
-              attachCommand: null,
-            };
-      render(
-        <InteractionRegion
-          {...props(value)}
-          error="old send failure"
-          previewError="old stream failure"
-          previewExpanded
-        />,
-      );
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Terminal" })).not.toBeInTheDocument();
-      expect(screen.queryByText("Error")).not.toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("old send failure");
-      expect(screen.queryByText("old stream failure")).not.toBeInTheDocument();
-      expect(document.querySelector(".interaction-status-warning")).toHaveTextContent(
-        {
-          unbound: "Unbound",
-          unavailable: "Unavailable",
-        }[state],
-      );
-    } finally {
-      cleanup();
-    }
-  }
-});
-
 describe("composer entry state", () => {
   function session(id: string, long = false, ready = true) {
     return (
       <SessionDraftProvider>
         <InteractionRegion
-          {...props(interaction("connected"))}
+          {...props()}
           key={id}
           sessionId={id}
           previewExpanded={false}
@@ -1120,7 +975,7 @@ describe("composer entry state", () => {
         .firstElementChild as HTMLElement;
       return render(
         <InteractionRegion
-          {...props(interaction("connected"))}
+          {...props()}
           messageScroll={messageScroll}
           previewExpanded={previewExpanded}
         />,

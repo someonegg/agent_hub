@@ -77,6 +77,7 @@ export interface TerminalResponse {
 }
 
 export type InteractionState = "unknown" | "unbound" | "disconnected" | "connected" | "superseded";
+export type InteractionActivity = "working" | "idle" | "unknown" | null;
 
 export type TmuxTarget = { socketPath: string; sessionName: string };
 
@@ -86,7 +87,7 @@ export type InteractionResponse =
       supported: true;
       tmux?: TmuxTarget | null;
       state: InteractionState;
-      activity: "working" | "idle" | "unknown" | null;
+      activity: InteractionActivity;
       supersededBySessionId: string | null;
       attachCommand: string | null;
     };

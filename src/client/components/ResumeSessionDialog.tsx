@@ -10,118 +10,100 @@ import { t } from "../i18n";
 import { usePreferences } from "../state/preferences";
 import { newRequestId, type OperationController } from "./OperationStatus";
 import { PermissionModeSelect } from "./PermissionModeSelect";
-import { RequestError } from "./RequestError";
 import { SessionLaunchFields } from "./SessionLaunchFields";
 
-export function ResumeSession({
+export function ResumeSessionDialog({
+  open,
   session,
   controller,
+  onClose,
   onStart,
 }: {
+  open: boolean;
   session: SessionDetail;
   controller: OperationController;
+  onClose: () => void;
   onStart?: () => void;
 }) {
   useTranslation();
   const preferences = usePreferences();
-  const [open, setOpen] = useState(false);
-  const [permissionMode, setPermissionMode] = useState<PermissionMode>("default");
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>(preferences.permissionMode);
   const [model, setModel] = useState("");
   const [effort, setEffort] = useState<SessionEffort | "">("");
+  const defaultPermissionMode = useRef(preferences.permissionMode);
+  defaultPermissionMode.current = preferences.permissionMode;
+  const submitDisabled = controller.busy || !session.resume.allowed;
   const request = useRef<{ fingerprint: string; id: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (open) {
+      setPermissionMode(defaultPermissionMode.current);
+      setModel("");
+      setEffort("");
       dialog.current?.showModal?.();
       dialog.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     } else dialog.current?.close?.();
   }, [open]);
   useEffect(() => {
     if (controller.operation && controller.operation.status !== "pending") request.current = null;
-    if (controller.operation?.status === "succeeded") setOpen(false);
-  }, [controller.operation]);
+    if (controller.operation?.status === "succeeded") onClose();
+  }, [controller.operation, onClose]);
   return (
-    <>
-      {session.resume.allowed ? (
-        <button
-          type="button"
-          className="interaction-management-trigger"
-          disabled={controller.busy}
-          onClick={() => {
-            setPermissionMode(preferences.permissionMode);
-            setModel("");
-            setEffort("");
-            setOpen(true);
-          }}
-        >
-          {t("resume")}
-        </button>
-      ) : (
-        <span className="resume-reason">
-          <RequestError error={session.resume.reason} summary="resumeUnavailable" />
-        </span>
-      )}
-      <dialog
-        ref={dialog}
-        className="create-session"
-        aria-label={t("resumeSession")}
-        onCancel={() => setOpen(false)}
+    <dialog
+      ref={dialog}
+      className="create-session"
+      aria-label={t("resumeSession")}
+      onCancel={onClose}
+      onClose={onClose}
+    >
+      <button
+        type="button"
+        className="dialog-close"
+        aria-label={t("closeResumeSession")}
+        onClick={onClose}
       >
-        <button
-          type="button"
-          className="dialog-close"
-          aria-label={t("closeResumeSession")}
-          onClick={() => setOpen(false)}
-        >
-          ×
-        </button>
-        <h2 tabIndex={-1}>{t("resumeSession")}</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const trimmedModel = preferences.showModelOptions ? model.trim() : "";
-            const selectedEffort = preferences.showModelOptions ? effort : "";
-            const fingerprint = JSON.stringify([
-              session.id,
-              permissionMode,
-              trimmedModel,
-              selectedEffort,
-            ]);
-            if (request.current?.fingerprint !== fingerprint)
-              request.current = { fingerprint, id: newRequestId() };
-            const requestId = request.current.id;
-            onStart?.();
-            void controller.start(() =>
-              api.createSession({
-                resumeSessionId: session.id,
-                ...(trimmedModel ? { model: trimmedModel } : {}),
-                ...(selectedEffort ? { effort: selectedEffort } : {}),
-                permissionMode,
-                requestId,
-              }),
-            );
-            setOpen(false);
-          }}
-        >
-          {preferences.showModelOptions && (
-            <SessionLaunchFields
-              model={model}
-              effort={effort}
-              disabled={controller.busy}
-              onModel={setModel}
-              onEffort={setEffort}
-            />
-          )}
-          <PermissionModeSelect
-            value={permissionMode}
-            onChange={setPermissionMode}
+        ×
+      </button>
+      <h2 tabIndex={-1}>{t("resumeSession")}</h2>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (submitDisabled) return;
+          const trimmedModel = preferences.showModelOptions ? model.trim() : "";
+          const selectedEffort = preferences.showModelOptions ? effort : "";
+          const options = {
+            resumeSessionId: session.id,
+            ...(trimmedModel ? { model: trimmedModel } : {}),
+            ...(selectedEffort ? { effort: selectedEffort } : {}),
+            permissionMode,
+          };
+          const fingerprint = JSON.stringify(options);
+          if (request.current?.fingerprint !== fingerprint)
+            request.current = { fingerprint, id: newRequestId() };
+          const requestId = request.current.id;
+          onStart?.();
+          void controller.start(() => api.createSession({ ...options, requestId }));
+          onClose();
+        }}
+      >
+        {preferences.showModelOptions && (
+          <SessionLaunchFields
+            model={model}
+            effort={effort}
             disabled={controller.busy}
+            onModel={setModel}
+            onEffort={setEffort}
           />
-          <button type="submit" disabled={controller.busy || !session.resume.allowed}>
-            {t("resumeSession")}
-          </button>
-        </form>
-      </dialog>
-    </>
+        )}
+        <PermissionModeSelect
+          value={permissionMode}
+          onChange={setPermissionMode}
+          disabled={controller.busy}
+        />
+        <button type="submit" disabled={submitDisabled}>
+          {t("resumeSession")}
+        </button>
+      </form>
+    </dialog>
   );
 }

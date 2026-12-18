@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -6,9 +6,11 @@ import type { HubOperation, InteractionResponse, SessionAgent } from "../../shar
 import type { SessionDetail } from "../../shared/domain";
 
 import { api } from "../api/client";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
+import { liveInteraction } from "../state/live-interaction";
 import { type OperationController, OperationStatus } from "./OperationStatus";
 import { RequestError } from "./RequestError";
+import { ResumeSessionDialog } from "./ResumeSessionDialog";
 
 interface ManageSessionProps {
   management?: SessionAgent["management"];
@@ -16,9 +18,13 @@ interface ManageSessionProps {
   session: SessionDetail;
   statusTarget?: HTMLElement | null;
   controller: OperationController;
-  showStatus?: boolean;
-  onStart?: () => void;
   onHandoffBusyChange?: (busy: boolean) => void;
+}
+
+function resumeTitle({ allowed, reason }: SessionDetail["resume"]) {
+  if (allowed) return undefined;
+  if (!reason) return t("resumeUnavailable");
+  return locale() === "en-US" ? reason : `${t("resumeUnavailable")} (${reason})`;
 }
 
 export function ManageSession({
@@ -27,16 +33,12 @@ export function ManageSession({
   session,
   statusTarget,
   controller,
-  showStatus: showStatusProp,
-  onStart,
   onHandoffBusyChange,
 }: ManageSessionProps) {
   useTranslation();
-  const showStatus =
-    showStatusProp ??
-    (controller.operation?.type === "archive" || controller.operation?.type === "delete");
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [resumeOpen, setResumeOpen] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffError, setHandoffError] = useState<unknown>(null);
   const handoffInFlight = useRef(false);
@@ -65,6 +67,7 @@ export function ManageSession({
     };
   }, []);
   useLayoutEffect(() => {
+    setResumeOpen(false);
     setHandoffBusy(false);
     setHandoffError(null);
     return () => {
@@ -96,6 +99,7 @@ export function ManageSession({
   };
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const closeDeleteDialog = () => setDeleteOpen(false);
+  const closeResumeDialog = useCallback(() => setResumeOpen(false), []);
   useEffect(() => {
     if (deleteOpen) deleteDialog.current?.showModal();
     else deleteDialog.current?.close();
@@ -111,9 +115,13 @@ export function ManageSession({
   };
   const startOperation = (request: () => Promise<HubOperation>) => {
     setHandoffError(null);
-    onStart?.();
     void controller.start(request);
   };
+  const isLive = !!liveInteraction(interaction);
+  const showResume = session.status !== "archived" && !isLive;
+  useLayoutEffect(() => {
+    if (!showResume) closeResumeDialog();
+  }, [showResume, closeResumeDialog]);
   useLayoutEffect(() => {
     if (!menuOpen) return;
     const position = () => {
@@ -206,7 +214,7 @@ export function ManageSession({
           >
             {t("deleteSession")}
           </button>
-          {interaction?.supported && interaction.state === "connected" ? (
+          {isLive ? (
             <>
               <button
                 type="button"
@@ -231,14 +239,28 @@ export function ManageSession({
               </button>
             </>
           ) : null}
+          {showResume ? (
+            <button
+              type="button"
+              disabled={busy || !session.resume.allowed}
+              title={resumeTitle(session.resume)}
+              onClick={() => {
+                closeMenu();
+                setResumeOpen(true);
+              }}
+            >
+              {t("resumeSession")}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
   );
+  const hasOperationStatus = controller.operation !== null || controller.error !== null;
   const operationDetails =
-    showStatus || handoffError ? (
+    hasOperationStatus || handoffError ? (
       <div className="session-operation-details">
-        {showStatus ? <OperationStatus controller={controller} /> : null}
+        {hasOperationStatus ? <OperationStatus controller={controller} /> : null}
         {handoffError ? (
           <div className="interaction-error" role="alert">
             <span>
@@ -285,6 +307,15 @@ export function ManageSession({
             </button>
           </form>
         </dialog>
+        {showResume ? (
+          <ResumeSessionDialog
+            open={resumeOpen}
+            session={session}
+            controller={controller}
+            onClose={closeResumeDialog}
+            onStart={() => setHandoffError(null)}
+          />
+        ) : null}
         {statusTarget ? null : operationDetails}
       </div>
     </>

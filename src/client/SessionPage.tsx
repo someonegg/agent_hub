@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { SessionAgent, SessionDetailResponse } from "../shared/api-contract";
 
 import { ErrorState } from "./components/ErrorState";
-import { ManageSession, OperationStatus, ResumeSession } from "./components/HubManagement";
+import { ManageSession } from "./components/HubManagement";
 import { InternalLink } from "./components/InternalLink";
 import { SessionReader } from "./components/SessionReader";
 import { t } from "./i18n";
@@ -47,7 +47,6 @@ export function SessionPage({
     loadedOrdinalAtRequest,
     onResetSessionWatch,
   );
-  const [managementOperation, setManagementOperation] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
   const deleted = useRef(false);
   const missing = useRef(reader.missing);
@@ -72,9 +71,6 @@ export function SessionPage({
     },
     [cache, sessionId],
   );
-  const showManagementStatus = operation.operation
-    ? operation.operation.type === "archive" || operation.operation.type === "delete"
-    : managementOperation;
   const sessionTitle = reader.context === null ? null : reader.context.session.title;
 
   const displayedId = reader.context?.session.id;
@@ -99,22 +95,6 @@ export function SessionPage({
       {reader.context ? (
         <SessionReader
           managementBusy={operation.busy || handoffBusy}
-          operationStatus={
-            !showManagementStatus ? <OperationStatus controller={operation} compact /> : null
-          }
-          recoveryActions={
-            !(
-              reader.context.interaction?.supported &&
-              reader.context.interaction.state === "connected"
-            ) ? (
-              <ResumeSession
-                key={sessionId}
-                session={reader.context.session}
-                controller={operation}
-                onStart={() => setManagementOperation(false)}
-              />
-            ) : null
-          }
           management={
             <ManageSession
               management={
@@ -125,14 +105,11 @@ export function SessionPage({
               statusTarget={topbarStatusTarget}
               interaction={reader.context.interaction}
               controller={operation}
-              showStatus={showManagementStatus}
-              onStart={() => setManagementOperation(true)}
               onHandoffBusyChange={setHandoffBusy}
               session={reader.context.session}
             />
           }
           context={reader.context}
-          onNavigate={onNavigate}
           readingPosition={cache?.readingPosition(sessionId) ?? null}
           onReadingPositionChange={handleReadingPositionChange}
           tailing={reader.tailing}

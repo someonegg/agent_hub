@@ -37,13 +37,7 @@ export function newRequestId(): string {
 
 export type OperationController = ReturnType<typeof useHubOperation>;
 
-export function OperationStatus({
-  controller,
-  compact = false,
-}: {
-  controller: OperationController;
-  compact?: boolean;
-}) {
+export function OperationStatus({ controller }: { controller: OperationController }) {
   useTranslation();
   const op = controller.operation;
   const [dismissed, setDismissed] = useState<HubOperation | null>(null);
@@ -60,17 +54,31 @@ export function OperationStatus({
             {t(op.mode === "resume" ? "operationResume" : OPERATION_LABELS[op.type])} ·{" "}
             {t(STATUS_LABELS[op.status])}
           </strong>
-          {compact && op.status === "pending" && op.phase ? (
-            <p>{t(PHASE_LABELS[op.phase])}</p>
+          {op.status === "pending" && op.type === "create" ? (
+            <p>
+              {op.attachCommand
+                ? t("noAgentSessionDetectedYetAttachToTmuxToCheckStartupProgress")
+                : t("startingAgent")}
+            </p>
           ) : null}
-          {compact ? (
-            <details>
-              <summary>{t("requestDetails")}</summary>
-              {renderDetails()}
-            </details>
-          ) : (
-            renderDetails()
-          )}
+          {op.status === "pending" && op.phase ? <p>{t(PHASE_LABELS[op.phase])}</p> : null}
+          {op.attachCommand ? <AttachCommand command={op.attachCommand} /> : null}
+          {op.status === "unknown" ? (
+            <p>
+              {t("trackingHasStoppedRefreshTheSessionListToCheckTheResult")}{" "}
+              {op.type === "create"
+                ? t("attachToTmuxBeforeTryingAgainCreatingAgainMayStartAnotherSession")
+                : t("checkTheCurrentStateBeforeTryingAgain")}
+            </p>
+          ) : null}
+          {op.error ? (
+            <p>
+              <RequestError error={op.error} />
+            </p>
+          ) : null}
+          <small>
+            {t("operation")} {op.operationId}
+          </small>
         </aside>
       ) : null}
       {controller.error ? (
@@ -89,38 +97,4 @@ export function OperationStatus({
       ) : null}
     </>
   );
-  function renderDetails() {
-    if (!op) return null;
-    return (
-      <>
-        {op.status === "pending" && op.type === "create" ? (
-          <p>
-            {op.attachCommand
-              ? t("noAgentSessionDetectedYetAttachToTmuxToCheckStartupProgress")
-              : t("startingAgent")}
-          </p>
-        ) : null}
-        {!compact && op.status === "pending" && op.phase ? (
-          <p>{t(PHASE_LABELS[op.phase])}</p>
-        ) : null}
-        {op.attachCommand ? <AttachCommand command={op.attachCommand} /> : null}
-        {op.status === "unknown" ? (
-          <p>
-            {t("trackingHasStoppedRefreshTheSessionListToCheckTheResult")}{" "}
-            {op.type === "create"
-              ? t("attachToTmuxBeforeTryingAgainCreatingAgainMayStartAnotherSession")
-              : t("checkTheCurrentStateBeforeTryingAgain")}
-          </p>
-        ) : null}
-        {op.error ? (
-          <p>
-            <RequestError error={op.error} />
-          </p>
-        ) : null}
-        <small>
-          {t("operation")} {op.operationId}
-        </small>
-      </>
-    );
-  }
 }

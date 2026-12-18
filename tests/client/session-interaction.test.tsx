@@ -28,17 +28,7 @@ it.each(["message_not_submitted", "interaction_failed"])(
     const optimistic = vi.fn(() => dismiss);
     render(
       <SessionDraftProvider>
-        <SessionInteraction
-          sessionId="session-a"
-          interaction={{
-            supported: true,
-            state: "connected",
-            activity: null,
-            supersededBySessionId: null,
-            attachCommand: null,
-          }}
-          onMessagePreview={optimistic}
-        />
+        <SessionInteraction sessionId="session-a" onMessagePreview={optimistic} />
       </SessionDraftProvider>,
     );
     const composer = screen.getByRole("textbox", { name: "Message to agent" });
@@ -76,19 +66,9 @@ it.each(["message", "keys", "interrupt"] as const)(
       sessionId: "session-a",
       uploadedAt: "now",
     });
-    const properties = {
-      sessionId: "session-a",
-      interaction: {
-        supported: true as const,
-        state: "connected" as const,
-        activity: null,
-        supersededBySessionId: null,
-        attachCommand: null,
-      },
-    };
     const { rerender } = render(
       <SessionDraftProvider>
-        <SessionInteraction {...properties} />
+        <SessionInteraction sessionId="session-a" />
       </SessionDraftProvider>,
     );
     const composer = screen.getByRole("textbox", { name: "Message to agent" });
@@ -119,14 +99,14 @@ it.each(["message", "keys", "interrupt"] as const)(
     expect(composer).toBeEnabled();
     rerender(
       <SessionDraftProvider>
-        <SessionInteraction {...properties} managementBusy />
+        <SessionInteraction sessionId="session-a" managementBusy />
       </SessionDraftProvider>,
     );
     expect(send).toHaveAttribute("aria-disabled", "true");
     expect(interrupt).toHaveAttribute("aria-disabled", "true");
     rerender(
       <SessionDraftProvider>
-        <SessionInteraction {...properties} />
+        <SessionInteraction sessionId="session-a" />
       </SessionDraftProvider>,
     );
     await act(async () => finish());
