@@ -27,13 +27,67 @@ export function getFarthestScrollEdge(element: HTMLElement | null | undefined): 
   return element.scrollTop >= maxScrollTop / 2 ? "top" : "bottom";
 }
 
+function smoothScrollBehavior(): ScrollBehavior {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
+
 export function scrollToEdge(element: HTMLElement | null | undefined, edge: ScrollEdge): void {
   if (!element) return;
-  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   element.scrollTo({
     top: edge === "top" ? 0 : element.scrollHeight,
-    behavior: reduceMotion ? "auto" : "smooth",
+    behavior: smoothScrollBehavior(),
   });
+}
+
+export function findCurrentTimelineOrdinal(
+  element: HTMLElement | null | undefined,
+  topMarginPx = 24,
+): number | null {
+  if (!element) return null;
+  const containerTop = element.getBoundingClientRect().top + topMarginPx;
+  const visible = findFirstVisibleTimelineItem(timelineElements(element), containerTop);
+  if (!visible) return null;
+  const ordinal = Number(visible.item.dataset.itemOrdinal);
+  return Number.isFinite(ordinal) ? ordinal : null;
+}
+
+const HIGHLIGHT_CLASS = "turn-jump-highlight";
+const HIGHLIGHT_DURATION_MS = 1100;
+const highlightTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+export function scrollToTimelineItem(
+  element: HTMLElement | null | undefined,
+  itemId: string,
+  topOffsetPx = 16,
+): boolean {
+  if (!element || !itemId) return false;
+  const target = findAnchorTarget(element, itemId, 0, false);
+  if (!target) return false;
+  const containerTop = element.getBoundingClientRect().top;
+  const targetTop = target.item.getBoundingClientRect().top;
+  const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+  const nextTop = Math.max(
+    0,
+    Math.min(maxScrollTop, element.scrollTop + (targetTop - containerTop) - topOffsetPx),
+  );
+  element.scrollTo({
+    top: nextTop,
+    behavior: smoothScrollBehavior(),
+  });
+
+  const existingTimer = highlightTimers.get(target.item);
+  if (existingTimer) clearTimeout(existingTimer);
+  target.item.classList.remove(HIGHLIGHT_CLASS);
+  void target.item.offsetWidth;
+  target.item.classList.add(HIGHLIGHT_CLASS);
+  highlightTimers.set(
+    target.item,
+    setTimeout(() => {
+      target.item.classList.remove(HIGHLIGHT_CLASS);
+      highlightTimers.delete(target.item);
+    }, HIGHLIGHT_DURATION_MS),
+  );
+  return true;
 }
 
 function targetAtEdge(top: number, range: number): ScrollEdge | null {

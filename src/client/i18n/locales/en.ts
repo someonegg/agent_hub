@@ -4,6 +4,12 @@ export const messages = {
   scrollNodesRight: "Scroll nodes right",
   scrollToTop: "Scroll to top",
   scrollToBottom: "Scroll to bottom",
+  turnNavigation: "Turn navigation",
+  openTurnNavigation: "Jump to turn ({{current}} of {{total}})",
+  turnList: "Conversation turns",
+  turnFallbackLabel: "Turn #{{number}}",
+  turnMessageCount: "{{count}} consecutive messages",
+  loadedTurnsHasMore: "Loaded {{count}} turns; scroll down to load more…",
 
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",

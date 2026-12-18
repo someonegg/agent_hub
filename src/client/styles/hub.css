@@ -449,6 +449,7 @@ body:has(.hub) {
     :is(
       .reader,
       .interaction-region,
+      .scroll-nav-region,
       .terminal-preview,
       .hub-topbar-status .session-operation-details
     ) {

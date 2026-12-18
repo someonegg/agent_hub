@@ -5,6 +5,12 @@ export const messages: Record<keyof typeof english, string> = {
   scrollNodesRight: "向右捲動節點標籤",
   scrollToTop: "捲動到頂部",
   scrollToBottom: "捲動到底部",
+  turnNavigation: "輪次導覽",
+  openTurnNavigation: "跳轉輪次（第 {{current}} / {{total}} 輪）",
+  turnList: "對話輪次列表",
+  turnFallbackLabel: "第 {{number}} 輪",
+  turnMessageCount: "包含 {{count}} 則連續使用者訊息",
+  loadedTurnsHasMore: "已載入 {{count}} 輪，向下捲動載入更多…",
 
   collapseSidebar: "收合側欄",
   expandSidebar: "展開側欄",
