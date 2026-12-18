@@ -189,7 +189,7 @@ describe("interaction region", () => {
     expect([...keypad.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
       "Enter",
       "↑",
-      "BTab",
+      "Space",
       "←",
       "↓",
       "→",
@@ -201,13 +201,13 @@ describe("interaction region", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
 
-    for (const name of ["Enter", "Up", "BTab", "Left", "Down", "Right"]) {
+    for (const name of ["Enter", "Up", "Space", "Left", "Down", "Right"]) {
       await user.click(screen.getByRole("button", { name }));
     }
     expect(handlers.onSendKeys.mock.calls).toEqual([
       [["enter"]],
       [["up"]],
-      [["BTab"]],
+      [["space"]],
       [["left"]],
       [["down"]],
       [["right"]],
@@ -216,7 +216,7 @@ describe("interaction region", () => {
     rerender(<StatefulInteractionRegion {...handlers} actionsDisabled />);
     handlers.onSendKeys.mockClear();
     handlers.onExpandPreview.mockClear();
-    for (const name of ["Enter", "Up", "BTab", "Left", "Down", "Right"]) {
+    for (const name of ["Enter", "Up", "Space", "Left", "Down", "Right"]) {
       const button = screen.getByRole("button", { name });
       expect(button).toBeEnabled();
       expect(button).toHaveAttribute("aria-disabled", "true");
@@ -397,18 +397,18 @@ describe("composer uploads", () => {
       expect(button).toHaveFocus();
     }
     fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
-    for (const name of ["Interrupt", "Enter", "Up", "BTab", "Left", "Down", "Right"]) {
+    for (const name of ["Interrupt", "Enter", "Up", "Space", "Left", "Down", "Right"]) {
       const button = screen.getByRole("button", { name });
       expect(button).toBeEnabled();
       expect(button).toHaveAttribute("aria-disabled", "false");
       fireEvent.click(button);
     }
     const previewBody = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
-    for (const key of ["Enter", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"])
+    for (const key of ["Enter", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"])
       fireEvent.keyDown(previewBody, { key });
     fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
     expect(handlers.onSendMessage).not.toHaveBeenCalled();
-    expect(handlers.onSendKeys).toHaveBeenCalledTimes(12);
+    expect(handlers.onSendKeys).toHaveBeenCalledTimes(13);
     expect(screen.getByText("Uploading 1/2…")).toBeInTheDocument();
     await act(async () => finish(uploadResult("/tmp/space dir/one.png")));
     expect(input.value).toBe("before replace after");

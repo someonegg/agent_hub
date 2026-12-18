@@ -22,9 +22,9 @@ describe("session interaction state", () => {
     const sendKeys = vi.spyOn(api, "sendKeys").mockResolvedValue(undefined);
     const { result } = renderHook(() => useSessionInteraction("session-a"));
 
-    await act(async () => result.current.sendTerminalKeys(["interrupt", "BTab", "left"]));
+    await act(async () => result.current.sendTerminalKeys(["interrupt", "space", "left"]));
 
-    expect(sendKeys).toHaveBeenCalledWith("session-a", ["interrupt", "BTab", "left"]);
+    expect(sendKeys).toHaveBeenCalledWith("session-a", ["interrupt", "space", "left"]);
     expect(result.current.pendingOperation).toBeNull();
     expect(result.current.error).toBeNull();
   });

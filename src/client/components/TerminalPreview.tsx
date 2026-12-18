@@ -254,6 +254,7 @@ const PREVIEW_KEYS: Readonly<Record<string, InteractionKey | undefined>> = {
   "7": "7",
   "8": "8",
   "9": "9",
+  " ": "space",
   Escape: "interrupt",
   Enter: "enter",
   ArrowUp: "up",
@@ -263,13 +264,13 @@ const PREVIEW_KEYS: Readonly<Record<string, InteractionKey | undefined>> = {
 };
 
 const TERMINAL_CONTROL_KEYS: ReadonlyArray<{
-  readonly key: Extract<InteractionKey, "up" | "down" | "left" | "right" | "enter" | "BTab">;
+  readonly key: Extract<InteractionKey, "up" | "down" | "left" | "right" | "enter" | "space">;
   readonly label: PlainMessageKey;
   readonly glyph: string;
 }> = [
   { key: "enter", label: "enter", glyph: "Enter" },
   { key: "up", label: "up", glyph: "↑" },
-  { key: "BTab", label: "BTab", glyph: "BTab" },
+  { key: "space", label: "space", glyph: "Space" },
   { key: "left", label: "left", glyph: "←" },
   { key: "down", label: "down", glyph: "↓" },
   { key: "right", label: "right", glyph: "→" },

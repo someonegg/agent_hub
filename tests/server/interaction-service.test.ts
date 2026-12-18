@@ -159,7 +159,7 @@ describe("session interaction policy", () => {
       "right",
       "clearInput",
       "interrupt",
-      "BTab",
+      "space",
       "0",
       "1",
       "2",
@@ -197,7 +197,7 @@ describe("session interaction policy", () => {
         })),
         { keys: ["C-e", "C-u"], delayMs: 0 },
         ...codexInterruptSteps(),
-        { keys: ["BTab"], delayMs: 0 },
+        { keys: ["Space"], delayMs: 0 },
         ...(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const).map((key) => ({
           keys: [key],
           delayMs: 0,

@@ -63,7 +63,7 @@ export type TmuxKey =
   | "C-c"
   | "C-e"
   | "C-u"
-  | "BTab"
+  | "Space"
   | "End"
   | "Escape";
 
