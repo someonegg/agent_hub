@@ -264,10 +264,12 @@ describe("session turn indexing and navigation", () => {
       makeMessage(7, "user", "Check ~/config.json, *.ts, scroll_position, *em*, and ~~old~~"),
       makeMessage(8, "assistant", "Reply two"),
       makeMessage(9, "user", uploadLine),
+      makeMessage(10, "assistant", "Reply three"),
+      makeMessage(11, "user", `${"a".repeat(78)}😀tail`),
     ];
 
     const turns = buildSessionTurns(items, sessionId);
-    expect(turns).toHaveLength(3);
+    expect(turns).toHaveLength(4);
     expect(turns[0]).toMatchObject({
       index: 0,
       number: 1,
@@ -292,6 +294,14 @@ describe("session turn indexing and navigation", () => {
       summary: "[screen.png]",
       messageCount: 1,
     });
+    expect(turns[3]).toMatchObject({
+      index: 3,
+      number: 4,
+      anchorId: "m-11",
+      startOrdinal: 11,
+      summary: `${"a".repeat(78)}…`,
+      messageCount: 1,
+    });
 
     for (const [ordinal, expected] of [
       [1, 0],
@@ -300,7 +310,8 @@ describe("session turn indexing and navigation", () => {
       [6, 1],
       [8, 1],
       [9, 2],
-      [99, 2],
+      [11, 3],
+      [99, 3],
     ] as const) {
       expect(findTurnIndexByOrdinal(turns, ordinal), String(ordinal)).toBe(expected);
     }
