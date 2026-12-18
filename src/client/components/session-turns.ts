@@ -58,7 +58,11 @@ function extractPlainText(
 
 function truncateSummary(text: string): string {
   if (text.length <= MAX_SUMMARY_LENGTH) return text;
-  return `${text.slice(0, MAX_SUMMARY_LENGTH - 1).trimEnd()}…`;
+  let end = MAX_SUMMARY_LENGTH - 1;
+  const previous = text.charCodeAt(end - 1);
+  const next = text.charCodeAt(end);
+  if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) end -= 1;
+  return `${text.slice(0, end).trimEnd()}…`;
 }
 
 export function buildSessionTurns(

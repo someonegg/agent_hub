@@ -323,8 +323,8 @@ function SessionConfirmation({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (open) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (open) dialog.current?.showModal?.();
+    else dialog.current?.close?.();
   }, [open]);
 
   const archive = action === "archive";
