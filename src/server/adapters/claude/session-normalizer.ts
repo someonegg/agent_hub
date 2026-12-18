@@ -15,7 +15,7 @@ import {
   isClaudeContextInjectionBlock,
   unwrapClaudePastedContent,
 } from "./user-content.js";
-import { normalizeQuestionResponse, normalizeQuestions } from "./user-input-normalizer.js";
+import { normalizeQuestionResponse, parseClaudeQuestions } from "./user-input-normalizer.js";
 
 type ObjectValue = Record<string, unknown>;
 const string = (value: unknown): string | null => (typeof value === "string" ? value : null);
@@ -28,6 +28,7 @@ export interface ClaudeState extends ClaudeIdentityState {
   readonly timeline: readonly TimelineItem[];
   readonly diagnostics: readonly DomainDiagnostic[];
   readonly questions: ReadonlyMap<string, readonly UserInputQuestion[]>;
+  readonly questionMultiSelect: ReadonlyMap<string, readonly boolean[]>;
   readonly decoderDiagnostics: readonly DomainDiagnostic[];
   readonly normalizerDiagnostics: readonly DomainDiagnostic[];
   readonly pendingBindingReply: ClaudeBindingReplyState | null;
@@ -47,6 +48,7 @@ export function createClaudeState(nativeId: string): ClaudeState {
     timeline: [],
     diagnostics: [],
     questions: new Map(),
+    questionMultiSelect: new Map(),
     decoderDiagnostics: [],
     normalizerDiagnostics: [],
     line: 0,
@@ -86,6 +88,13 @@ export function appendClaudeRecords(
   const mutableQuestions = () => {
     if (pendingQuestions === previous.questions) pendingQuestions = new Map(previous.questions);
     return pendingQuestions as Map<string, readonly UserInputQuestion[]>;
+  };
+  let pendingQuestionMultiSelect = previous.questionMultiSelect;
+  const mutableQuestionMultiSelect = () => {
+    if (pendingQuestionMultiSelect === previous.questionMultiSelect) {
+      pendingQuestionMultiSelect = new Map(previous.questionMultiSelect);
+    }
+    return pendingQuestionMultiSelect as Map<string, readonly boolean[]>;
   };
   type NewItem<T = TimelineItem> = T extends TimelineItem ? Omit<T, "id" | "ordinal"> : never;
   const emit = (item: NewItem) => {
@@ -210,8 +219,13 @@ export function appendClaudeRecords(
           });
         }
         if (block.name === "AskUserQuestion" && callId && Array.isArray(block.input.questions)) {
-          const questions = normalizeQuestions(callId, block.input.questions);
+          const { questions, multiSelect } = parseClaudeQuestions(callId, block.input.questions);
           mutableQuestions().set(callId, questions);
+          if (multiSelect.some(Boolean)) {
+            mutableQuestionMultiSelect().set(callId, multiSelect);
+          } else if (pendingQuestionMultiSelect.has(callId)) {
+            mutableQuestionMultiSelect().delete(callId);
+          }
           emit({ kind: "user_input", stage: "request", callId, questions, timestamp });
         }
       }
@@ -224,9 +238,19 @@ export function appendClaudeRecords(
         const questions = pendingQuestions.get(callId);
         if (!questions) continue;
         emit(
-          normalizeQuestionResponse(callId, questions, block.content, row.toolUseResult, timestamp),
+          normalizeQuestionResponse(
+            callId,
+            questions,
+            block.content,
+            row.toolUseResult,
+            timestamp,
+            pendingQuestionMultiSelect.get(callId),
+          ),
         );
         mutableQuestions().delete(callId);
+        if (pendingQuestionMultiSelect.has(callId)) {
+          mutableQuestionMultiSelect().delete(callId);
+        }
       }
     }
     flush();
@@ -235,6 +259,7 @@ export function appendClaudeRecords(
     ...state,
     timeline: newItems.length ? [...previous.timeline, ...newItems] : previous.timeline,
     questions: pendingQuestions,
+    questionMultiSelect: pendingQuestionMultiSelect,
     decoderDiagnostics: diagnostics,
     normalizerDiagnostics: state.diagnostics,
     diagnostics: [...diagnostics, ...state.diagnostics].slice(0, MAX_SESSION_DIAGNOSTICS),

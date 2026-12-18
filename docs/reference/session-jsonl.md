@@ -52,7 +52,14 @@ their size or mtime changes.
 User messages use the text inside `<USER_REQUEST>` when present. The first
 visible user message supplies the title. Assistant messages come from
 `PLANNER_RESPONSE` content and use phase `update` with tool calls or `response`
-otherwise. Thinking, `SYSTEM_MESSAGE`, and tool records are skipped.
+otherwise. Thinking, `SYSTEM_MESSAGE`, and ordinary tool records are skipped.
+
+`ask_question` tool calls in `PLANNER_RESPONSE` emit `user_input` requests and
+pair in `tool_calls` order with subsequent `MODEL` `GENERIC` records; a new
+`PLANNER_RESPONSE` or explicit `USER_INPUT` clears stale pending entries.
+Non-`DONE` or all-skipped results map to `aborted`, unparseable outputs map to
+`unavailable` (summary capped at 256 UTF-16 code units), and multi-select
+answers split on `, ` while preserving option labels containing `, `.
 
 ## Claude Code
 
@@ -70,8 +77,10 @@ Assistant phase uses only that row's `message.stop_reason`: `tool_use` → `upda
 produces an assistant plan response; external plan files are never read.
 `AskUserQuestion` emits independent request/result items keyed by tool call ID,
 with question IDs `<callId>:<index>`. Structured answers take precedence; explicit
-rejection is `aborted`, uninterpretable results are `unavailable`. No approval UI,
-permission-mode, annotations or multi-select domain fields are synthesized.
+rejection is `aborted`, uninterpretable results are `unavailable`, and
+multi-select string answers split on `, ` while preserving option labels
+containing `, `. No approval UI, permission-mode, annotations or multi-select
+domain fields are synthesized.
 
 Identity checks prefer the transcript’s `sessionId` and fall back to `session_id`
 when it is absent. Claude can retain the earlier `session_id` after `/clear` in a

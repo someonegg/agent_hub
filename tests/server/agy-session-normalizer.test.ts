@@ -36,6 +36,14 @@ const system = () => ({
   ordinal: ++ordinal,
   value: { source: "SYSTEM", type: "SYSTEM_MESSAGE", content: "restarted" },
 });
+const generic = (
+  content: string | undefined,
+  extra: Record<string, unknown> = {},
+  at = "2026-01-01T00:00:03Z",
+) => ({
+  ordinal: ++ordinal,
+  value: { source: "MODEL", type: "GENERIC", status: "DONE", created_at: at, content, ...extra },
+});
 
 it("preserves user request closing tags embedded in a line", () => {
   const markdown = "</USER_REQUEST> at the start\nQuoted </USER_REQUEST> inside a line";
@@ -141,4 +149,227 @@ it("tracks Agy contextWindow from PLANNER_RESPONSE input and cache read tokens",
     model(undefined, { input_tokens: 2969, cache_read_tokens: 17256, tool_calls: [{}] }),
   ]);
   expect(second.contextWindow).toEqual({ currentTokens: 20225, maxTokens: null });
+});
+
+it("parses ask_question requests and responses across single-select, multi-select, custom, and empty answers", () => {
+  const rawQuestions = [
+    {
+      question: "Pick one",
+      options: ["Alpha, Beta", "Gamma"],
+      is_multi_select: false,
+    },
+    {
+      question: "Pick many",
+      options: ["Lint", "Test", "Build"],
+      is_multi_select: true,
+    },
+    {
+      question: "Optional note",
+      options: ["Skip me"],
+      is_multi_select: false,
+    },
+    {
+      question: "Literal comma option",
+      options: ["A, B", "C"],
+      is_multi_select: true,
+    },
+  ];
+  const responseBody = [
+    "Created At: 2026-01-01T00:00:02Z",
+    "Completed At: 2026-01-01T00:00:05Z",
+    "Duration: 3s",
+    "A1: Alpha, Beta",
+    "A2: Lint, Build, Custom note",
+    "A3: User Skipped",
+    "A4: A, B, C",
+    "A99: Ignored out-of-range",
+  ].join("\n");
+
+  for (const [format, questionsArg] of [
+    ["array", rawQuestions],
+    ["json string", JSON.stringify(rawQuestions)],
+  ] as const) {
+    ordinal = 0;
+    const waiting = appendAgyRecords(createAgyState(nativeId), [
+      user("Run checks"),
+      model("Need input", {
+        step_index: 5,
+        tool_calls: [{ name: "ask_question", args: { questions: questionsArg } }],
+      }),
+    ]);
+    expect(waiting.pendingToolCalls, format).toHaveLength(1);
+    expect(waiting.timeline, format).toMatchObject([
+      { kind: "message", role: "user", markdown: "Run checks" },
+      { kind: "message", role: "assistant", phase: "update", markdown: "Need input" },
+      {
+        kind: "user_input",
+        stage: "request",
+        callId: "agy:5:0",
+        questions: [
+          {
+            id: "agy:5:0:0",
+            header: "",
+            question: "Pick one",
+            options: [
+              { label: "Alpha, Beta", description: "" },
+              { label: "Gamma", description: "" },
+            ],
+          },
+          {
+            id: "agy:5:0:1",
+            header: "",
+            question: "Pick many",
+            options: [
+              { label: "Lint", description: "" },
+              { label: "Test", description: "" },
+              { label: "Build", description: "" },
+            ],
+          },
+          {
+            id: "agy:5:0:2",
+            header: "",
+            question: "Optional note",
+            options: [{ label: "Skip me", description: "" }],
+          },
+          {
+            id: "agy:5:0:3",
+            header: "",
+            question: "Literal comma option",
+            options: [
+              { label: "A, B", description: "" },
+              { label: "C", description: "" },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const snapshotPending = [...waiting.pendingToolCalls];
+    const answered = appendAgyRecords(waiting, [generic(responseBody)]);
+    expect(waiting.pendingToolCalls, format).toEqual(snapshotPending);
+    expect(answered.pendingToolCalls, format).toEqual([]);
+    expect(answered.timeline[3], format).toMatchObject({
+      kind: "user_input",
+      stage: "response",
+      callId: "agy:5:0",
+      outcome: "answered",
+      answers: [
+        { questionId: "agy:5:0:0", answers: ["Alpha, Beta"] },
+        { questionId: "agy:5:0:1", answers: ["Lint", "Build", "Custom note"] },
+        { questionId: "agy:5:0:2", answers: [] },
+        { questionId: "agy:5:0:3", answers: ["A, B", "C"] },
+      ],
+    });
+  }
+});
+
+it("handles aborted, unavailable, and literal User Skipped option outcomes for ask_question", () => {
+  const askRow = (options: string[]) =>
+    model(undefined, {
+      step_index: 3,
+      tool_calls: [
+        { name: "ask_question", args: { questions: [{ question: "Proceed?", options }] } },
+      ],
+    });
+
+  const cases = [
+    {
+      name: "all questions User Skipped",
+      options: ["Yes", "No"],
+      response: generic("Created At: 2026-01-01T00:00:02Z\nA1: User Skipped"),
+      expected: { outcome: "aborted" },
+    },
+    {
+      name: "non-DONE status",
+      options: ["Yes", "No"],
+      response: generic("A1: Yes", { status: "CANCELLED" }),
+      expected: { outcome: "aborted" },
+    },
+    {
+      name: "literal User Skipped option is kept as answered",
+      options: ["User Skipped", "Continue"],
+      response: generic("A1: User Skipped"),
+      expected: {
+        outcome: "answered",
+        answers: [{ questionId: "agy:3:0:0", answers: ["User Skipped"] }],
+      },
+    },
+    {
+      name: "unparseable output falls back to unavailable with truncated summary",
+      options: ["Yes", "No"],
+      response: generic(`Duration: 1s\n${"x".repeat(400)}`),
+      expected: { outcome: "unavailable", summary: "x".repeat(256) },
+    },
+  ];
+
+  for (const { name, options, response, expected } of cases) {
+    ordinal = 0;
+    const state = appendAgyRecords(createAgyState(nativeId), [askRow(options), response]);
+    expect(state.timeline[1], name).toMatchObject({
+      kind: "user_input",
+      stage: "response",
+      callId: "agy:3:0",
+      ...expected,
+    });
+  }
+});
+
+it("aligns ask_question with parallel tool calls and clears stale pending calls on new user input", () => {
+  ordinal = 0;
+  const parallel = appendAgyRecords(createAgyState(nativeId), [
+    model(undefined, {
+      tool_calls: [
+        { name: "read_file", args: { Path: "/a" } },
+        {
+          name: "ask_question",
+          args: { questions: [{ question: "Target?", options: ["Prod", "Dev"] }] },
+        },
+        { name: "run_command", args: { CommandLine: "ls" } },
+      ],
+    }),
+    generic("file contents"),
+    generic("A1: Dev"),
+    generic("command output"),
+  ]);
+  expect(parallel.pendingToolCalls).toEqual([]);
+  expect(parallel.timeline).toMatchObject([
+    { kind: "user_input", stage: "request", callId: "agy:1:1" },
+    {
+      kind: "user_input",
+      stage: "response",
+      callId: "agy:1:1",
+      outcome: "answered",
+      answers: [{ questionId: "agy:1:1:0", answers: ["Dev"] }],
+    },
+  ]);
+
+  // Ordinary tool turns without ask_question keep pendingToolCalls empty.
+  ordinal = 0;
+  const ordinary = appendAgyRecords(createAgyState(nativeId), [
+    model(undefined, { tool_calls: [{ name: "read_file", args: { Path: "/a" } }] }),
+  ]);
+  expect(ordinary.pendingToolCalls).toEqual([]);
+
+  // A new explicit user input or a text-only PLANNER_RESPONSE clears leftover pending calls.
+  for (const [label, resetRow] of [
+    ["new user input", () => user("Actually cancel that")],
+    ["text-only PLANNER_RESPONSE", () => model("Moving on")],
+  ] as const) {
+    ordinal = 0;
+    const interrupted = appendAgyRecords(createAgyState(nativeId), [
+      model(undefined, {
+        step_index: 9,
+        tool_calls: [
+          { name: "ask_question", args: { questions: [{ question: "Stale?", options: ["Yes"] }] } },
+        ],
+      }),
+      resetRow(),
+      generic("A1: Yes"),
+    ]);
+    expect(interrupted.pendingToolCalls, label).toEqual([]);
+    expect(
+      interrupted.timeline.map((item) => item.kind),
+      label,
+    ).toEqual(["user_input", "message"]);
+  }
 });

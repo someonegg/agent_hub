@@ -1,7 +1,7 @@
-import type { MessageItem, SessionContextWindow, TimelineItem } from "../../../shared/domain.js";
+import type { SessionContextWindow, TimelineItem } from "../../../shared/domain.js";
 import type { DomainDiagnostic } from "../../domain/session-domain.js";
 import { truncateText } from "../../domain/session-text.js";
-import { type DecodedRecord } from "../shared/jsonl-decoder.js";
+import { type DecodedRecord, isObject } from "../shared/jsonl-decoder.js";
 import { MAX_MESSAGE_CHARS, MAX_SESSION_DIAGNOSTICS } from "../shared/limits.js";
 import {
   isAgyUserInput,
@@ -9,6 +9,11 @@ import {
   type ParsedAgyBindingRecord,
 } from "./interaction.js";
 import { extractAgyUserRequest } from "./user-content.js";
+import {
+  normalizeAgyQuestionResponse,
+  parseAgyAskQuestion,
+  type PendingAgyQuestion,
+} from "./user-input-normalizer.js";
 
 export interface AgyState {
   readonly nativeId: string;
@@ -23,6 +28,7 @@ export interface AgyState {
   readonly createdAt: string | null;
   readonly updatedAt: string | null;
   readonly pendingBindingReply: boolean;
+  readonly pendingToolCalls: readonly (PendingAgyQuestion | null)[];
   readonly contextWindow: SessionContextWindow | null;
 }
 
@@ -49,6 +55,7 @@ export function createAgyState(nativeId: string): AgyState {
     createdAt: null,
     updatedAt: null,
     pendingBindingReply: false,
+    pendingToolCalls: [],
     contextWindow: null,
   };
 }
@@ -78,14 +85,14 @@ export function appendAgyRecords(
     return previous;
   const state = { ...previous };
   const newItems: TimelineItem[] = [];
-  const emit = (item: Omit<MessageItem, "id" | "ordinal">) => {
+  let pendingToolCalls = previous.pendingToolCalls;
+  type NewItem<T = TimelineItem> = T extends TimelineItem ? Omit<T, "id" | "ordinal"> : never;
+  const emit = (item: NewItem) => {
     const ordinal = previous.timeline.length + newItems.length + 1;
-    newItems.push({
-      ...item,
-      markdown: truncateText(item.markdown, MAX_MESSAGE_CHARS).text,
-      id: `${state.nativeId}:${ordinal}`,
-      ordinal,
-    });
+    if (item.kind === "message") {
+      item = { ...item, markdown: truncateText(item.markdown, MAX_MESSAGE_CHARS).text };
+    }
+    newItems.push({ ...item, id: `${state.nativeId}:${ordinal}`, ordinal } as TimelineItem);
   };
 
   for (const record of records) {
@@ -100,6 +107,7 @@ export function appendAgyRecords(
       state.updatedAt = timestamp;
     }
     if (isAgyUserInput(row)) {
+      if (pendingToolCalls.length > 0) pendingToolCalls = [];
       const binding = parseAgyBindingRecord(record);
       if (binding) {
         const { attempt } = binding.event;
@@ -120,29 +128,70 @@ export function appendAgyRecords(
       emit({ kind: "message", role: "user", phase: null, itemType: null, markdown, timestamp });
       continue;
     }
+    if (row.source === "MODEL" && row.type === "GENERIC") {
+      if (pendingToolCalls.length > 0) {
+        const [pending, ...rest] = pendingToolCalls;
+        pendingToolCalls = rest;
+        if (pending) {
+          emit(normalizeAgyQuestionResponse(pending, row, timestamp));
+        }
+      }
+      continue;
+    }
     if (row.source !== "MODEL" || row.type !== "PLANNER_RESPONSE") continue;
     const contextWindow = parseAgyContextWindow(row);
     if (contextWindow) state.contextWindow = contextWindow;
     const content = typeof row.content === "string" ? row.content : "";
-    const hasToolCalls = Array.isArray(row.tool_calls) && row.tool_calls.length > 0;
+    const toolCalls = Array.isArray(row.tool_calls) ? row.tool_calls : [];
+    const hasToolCalls = toolCalls.length > 0;
     if (state.pendingBindingReply) {
       if (!hasToolCalls && !content.trim()) continue;
       state.pendingBindingReply = false;
       if (!hasToolCalls && isBindingReply(content)) continue;
     }
-    if (!content.trim()) continue;
-    emit({
-      kind: "message",
-      role: "assistant",
-      phase: hasToolCalls ? "update" : "response",
-      itemType: null,
-      markdown: content,
-      timestamp,
-    });
+    if (content.trim()) {
+      emit({
+        kind: "message",
+        role: "assistant",
+        phase: hasToolCalls ? "update" : "response",
+        itemType: null,
+        markdown: content,
+        timestamp,
+      });
+    }
+    if (hasToolCalls) {
+      const stepIndex =
+        typeof row.step_index === "number" && Number.isInteger(row.step_index)
+          ? row.step_index
+          : null;
+      const queue: (PendingAgyQuestion | null)[] = [];
+      for (const [toolIndex, call] of toolCalls.entries()) {
+        if (isObject(call) && call.name === "ask_question") {
+          const callId = `agy:${stepIndex ?? ordinal}:${toolIndex}`;
+          const pending = parseAgyAskQuestion(callId, call.args);
+          if (pending) {
+            emit({
+              kind: "user_input",
+              stage: "request",
+              callId: pending.callId,
+              questions: pending.questions,
+              timestamp,
+            });
+            queue.push(pending);
+            continue;
+          }
+        }
+        queue.push(null);
+      }
+      pendingToolCalls = queue.some(Boolean) ? queue : [];
+    } else if (pendingToolCalls.length > 0) {
+      pendingToolCalls = [];
+    }
   }
   return {
     ...state,
     timeline: newItems.length ? [...previous.timeline, ...newItems] : previous.timeline,
+    pendingToolCalls,
     decoderDiagnostics: diagnostics,
     diagnostics: diagnostics.slice(0, MAX_SESSION_DIAGNOSTICS),
   };
