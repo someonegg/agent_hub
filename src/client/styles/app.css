@@ -4,5 +4,6 @@
 @import "./markdown.css";
 @import "./interaction.css";
 @import "./interaction-composer.css";
+@import "./scroll-nav.css";
 @import "./terminal-preview.css";
 @import "./management.css";

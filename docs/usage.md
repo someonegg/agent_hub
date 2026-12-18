@@ -23,6 +23,10 @@ Messages load from the beginning as you scroll and update automatically at the
 end. Toggle **Show archived sessions** in the sidebar to browse read-only
 archived sessions.
 
+Once a scrollable conversation has at least three loaded turns, use the list
+button beside the scroll arrow to jump to a loaded turn. Consecutive user
+messages count as one turn. Scroll down in the conversation to load more.
+
 ## Create and manage sessions
 
 Use **+** to start a session (choose **Other directory…** to enter an existing

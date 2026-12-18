@@ -32,6 +32,17 @@ body:has(.session-layout) {
   min-width: 0;
   overflow: hidden;
 }
+.scroll-nav-layer {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0 var(--content-inline-padding) var(--space-small);
+  pointer-events: none;
+}
+.scroll-nav-layer:empty {
+  display: none;
+}
 .terminal-preview-layer {
   position: absolute;
   z-index: 2;
@@ -93,7 +104,7 @@ body:has(.session-layout) {
 .reader {
   width: 100%;
   max-width: calc(var(--reader-max-width) + var(--content-inline-padding) * 2);
-  padding: var(--space-large) var(--content-inline-padding) var(--space-xl);
+  padding: var(--space-large) var(--content-inline-padding) 4rem;
 }
 .reader-header {
   display: flex;
@@ -230,7 +241,7 @@ body:has(.session-layout) {
 }
 @media (width < 768px) {
   .reader {
-    padding-block: 16px 12px;
+    padding-block: 16px 4rem;
   }
   .reader-header {
     display: block;

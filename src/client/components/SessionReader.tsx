@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SessionMessagesResponse } from "../../shared/api-contract";
@@ -10,6 +10,8 @@ import { ErrorState } from "./ErrorState";
 import { EventMark } from "./EventMark";
 import { isPlan, MessageItem } from "./MessageItem";
 import type { ReadingPosition } from "./scroll-position";
+import { ScrollEdgeButton } from "./ScrollEdgeButton";
+import { buildSessionTurns } from "./session-turns";
 import { SessionHeader } from "./SessionHeader";
 import { SessionInteraction } from "./SessionInteraction";
 import { Timeline } from "./Timeline";
@@ -67,6 +69,10 @@ export function SessionReader({
   });
   useVisualViewportSync(reader);
   const { items, interaction } = context;
+  const turns = useMemo(
+    () => buildSessionTurns(items, context.session.id),
+    [items, context.session.id],
+  );
   const [preview, setPreview] = useState<{
     sessionId: string;
     items: typeof items;
@@ -146,6 +152,14 @@ export function SessionReader({
               />
             ) : null}
           </div>
+        </div>
+        <div className="scroll-nav-layer">
+          <ScrollEdgeButton
+            key={context.session.id}
+            scrollTarget={messageScroll}
+            turns={turns}
+            hasMore={hasMore}
+          />
         </div>
         <div ref={setPreviewTarget} className="terminal-preview-layer" />
       </div>

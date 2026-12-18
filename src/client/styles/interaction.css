@@ -62,6 +62,7 @@
   min-height: var(--control-height);
 }
 .interaction-toolbar .terminal-preview-toggle {
+  margin-left: auto;
   color: var(--ink-soft);
   flex: 0 0 auto;
   flex-wrap: nowrap;
