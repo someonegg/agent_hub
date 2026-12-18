@@ -63,6 +63,7 @@
   --ink-soft: #52636a;
   --mist: #dce6e8;
   --current: #176b75;
+  --assistant: #1a7d89;
   --human: #c04d34;
   --signal: #f0a202;
   --title-font: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
@@ -88,6 +89,7 @@
   --mist: #dddeda;
   --current: #3e7563;
   --current-hover: #2c594a;
+  --assistant: #427d6a;
   --human: #b8532a;
   --signal: #f0a202;
   --hover-surface: #f5f6ee;
