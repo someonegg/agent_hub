@@ -1,5 +1,5 @@
 .trace-event {
-  --trace-color: var(--current);
+  --trace-color: var(--assistant);
   position: relative;
   display: block;
   min-width: 0;
@@ -28,7 +28,7 @@
   left: var(--space-medium);
 }
 .response .trace-mark {
-  background: var(--current);
+  background: var(--trace-color);
   transform: rotate(45deg) scale(0.78);
   border-radius: 0;
 }
@@ -65,7 +65,7 @@
   gap: var(--space-medium);
   width: 100%;
   padding: 0 0 var(--space-small);
-  color: var(--current);
+  color: var(--trace-color);
   background: transparent;
   border: 0;
   text-align: left;
