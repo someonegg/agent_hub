@@ -153,6 +153,9 @@ body:has(.session-layout) {
 .reader-controls .session-operation-details {
   grid-column: 1 / -1;
 }
+.reader-controls .operation-status {
+  margin-top: 0;
+}
 .timeline {
   padding: var(--space-large) 0 0;
   margin: 0;

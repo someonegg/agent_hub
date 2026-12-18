@@ -515,7 +515,7 @@ describe("SessionReader reading position integration", () => {
     );
   });
 
-  it("keeps following new output after restoring bottom mode", () => {
+  it("keeps following new output after restoring bottom mode, without jumping on header expansion", () => {
     let resizeCallback: ResizeObserverCallback | null = null;
     class MockResizeObserver {
       constructor(callback: ResizeObserverCallback) {
@@ -527,26 +527,32 @@ describe("SessionReader reading position integration", () => {
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
 
     let scrollHeight = 1000;
+    let headerHeight = 120;
     const scrollToSpy = vi.spyOn(HTMLElement.prototype, "scrollTo");
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return rect(0, this.classList.contains("reader-header") ? headerHeight : 0);
+    });
+    const resize = () => act(() => resizeCallback?.([], {} as ResizeObserver));
+
     withScrollMetrics(
       () => scrollHeight,
       500,
       () => {
         const view = render(readerElement({ readingPosition: { mode: "bottom" } }));
-
         scrollToSpy.mockClear();
-        // Same height should not trigger another scroll.
-        act(() => {
-          resizeCallback?.([], {} as ResizeObserver);
-        });
+        resize();
         expect(scrollToSpy).not.toHaveBeenCalled();
 
-        // Growing scrollHeight triggers instant scroll to bottom.
-        scrollHeight = 1400;
-        act(() => {
-          resizeCallback?.([], {} as ResizeObserver);
-        });
-        expect(scrollToSpy).toHaveBeenCalledWith({ top: 1400, behavior: "instant" });
+        headerHeight = 200;
+        scrollHeight = 1080;
+        resize();
+        expect(scrollToSpy).not.toHaveBeenCalled();
+
+        scrollHeight = 1480;
+        resize();
+        expect(scrollToSpy).toHaveBeenCalledWith({ top: 1480, behavior: "instant" });
         view.unmount();
       },
     );

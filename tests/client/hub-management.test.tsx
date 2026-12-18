@@ -1,13 +1,5 @@
 import type { ComponentProps } from "react";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { HubOperation, InteractionResponse } from "../../src/shared/api-contract";
@@ -248,6 +240,7 @@ describe("hub management", () => {
       "Archive sessionDelete sessionResume session",
     );
     fireEvent.click(screen.getByRole("button", { name: "Archive session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm archive" }));
     expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
     fireEvent.click(screen.getByRole("button", { name: "Create session" }));
     await flush();
@@ -367,11 +360,25 @@ describe("hub management", () => {
     expect(screen.getByRole("button", { name: "Archive session" })).toBeEnabled();
     view.rerender(<ManageSession session={session} onChanged={onChanged} />);
     fireEvent.click(screen.getByRole("button", { name: "Archive session" }));
+    expect(screen.getByRole("dialog", { name: "Archive session" })).toBeInTheDocument();
+    expect(archive).not.toHaveBeenCalled();
+    view.rerender(
+      <ManageSession session={{ ...session, status: "archived" as const }} onChanged={onChanged} />,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    view.rerender(<ManageSession session={session} onChanged={onChanged} />);
+    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(archive).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Session management" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm archive" }));
     await flush();
     expect(archive).toHaveBeenCalledOnce();
     expect(onChanged).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Archive session" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Session management" })).toHaveFocus();
     view.rerender(
       <ManageSession session={{ ...session, status: "archived" as const }} onChanged={onChanged} />,
     );
@@ -569,10 +576,8 @@ describe("hub management", () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  it("portals status details into statusTarget and flips the action menu away from the right viewport edge", async () => {
-    vi.spyOn(api, "handoffPaneBinding").mockRejectedValueOnce(new Error("portal handoff failed"));
-    const statusTarget = document.createElement("div");
-    document.body.append(statusTarget);
+  it("renders status details inline and flips the action menu away from the right viewport edge", async () => {
+    vi.spyOn(api, "handoffPaneBinding").mockRejectedValueOnce(new Error("inline handoff failed"));
     const originalWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 400 });
     const rectSpy = vi
@@ -585,12 +590,7 @@ describe("hub management", () => {
     try {
       const session = { ...baseSession, sourceId: "native", status: "live" as const };
       const { container } = render(
-        <ManageSession
-          session={session}
-          interaction={connectedInteraction}
-          statusTarget={statusTarget}
-          onChanged={vi.fn()}
-        />,
+        <ManageSession session={session} interaction={connectedInteraction} onChanged={vi.fn()} />,
       );
       fireEvent.click(screen.getByRole("button", { name: "Session management" }));
       const popup = container.querySelector<HTMLElement>(".session-action-menu")!;
@@ -599,14 +599,12 @@ describe("hub management", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Handoff binding" }));
       await flush();
-      expect(within(statusTarget).getByRole("alert")).toHaveTextContent("portal handoff failed");
-      expect(
-        document.querySelector(".session-management .session-operation-details"),
-      ).not.toBeInTheDocument();
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent("inline handoff failed");
+      expect(container.querySelector(".session-management")).toContainElement(alert);
     } finally {
       rectSpy.mockRestore();
       Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
-      statusTarget.remove();
     }
   });
 });

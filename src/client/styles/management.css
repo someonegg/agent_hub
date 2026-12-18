@@ -51,16 +51,23 @@
   cursor: pointer;
 }
 .operation-status {
+  display: grid;
+  gap: var(--space-xs);
   font-size: var(--text-control);
-  padding: 1rem;
+  line-height: var(--leading-ui);
+  padding: 0.65rem 0.85rem;
   margin-top: 0.8rem;
-  border-left: 3px solid currentColor;
+  border: 1px solid var(--mist);
   overflow-wrap: anywhere;
   background: var(--paper-deep);
   border-radius: var(--radius-panel);
 }
+.operation-status p {
+  margin: 0;
+}
 .operation-status small {
   display: block;
+  color: var(--ink-soft);
   font-size: var(--text-small);
 }
 .operation-status strong {
@@ -123,8 +130,10 @@
   font-size: var(--text-control);
   overflow-wrap: anywhere;
 }
+.session-operation-details > :not(:first-child) {
+  margin-top: var(--space-small);
+}
 .session-operation-details .interaction-error {
-  margin-top: 0.8rem;
   border-radius: var(--radius-panel);
 }
 .session-operation-details .interaction-error button {

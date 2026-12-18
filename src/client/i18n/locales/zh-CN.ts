@@ -25,6 +25,8 @@ export const messages: Record<keyof typeof english, string> = {
 
   answered: "已回答",
   archiveSession: "归档会话",
+  archiveSessionConfirmation: "归档此会话？归档后无法再恢复会话。",
+  archiveSessionLabel: "归档会话？",
   archived: "已归档",
   archiving: "正在归档",
   assistant: "助手",
@@ -52,6 +54,7 @@ export const messages: Record<keyof typeof english, string> = {
   nativeLaunchDefault: "沿用原生默认值",
   closeResumeSession: "关闭恢复会话",
 
+  confirmArchive: "确认归档",
   confirmDelete: "确认删除",
   deletingHistory: "正在删除历史",
   confirmingDelete: "正在确认删除结果",
