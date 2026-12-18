@@ -4,6 +4,7 @@ import type {
   TerminalResponse,
   TmuxTarget,
 } from "../../shared/api-contract.js";
+import type { SessionContextWindow } from "../../shared/domain.js";
 import { formatTable, formatTmux, singleLine } from "./output.js";
 
 export interface CliSessionList {
@@ -28,6 +29,7 @@ export interface CliSession {
   workingDirectory: string | null;
   projectDirectory: string | null;
   taskName?: string | null;
+  contextWindow?: SessionContextWindow | null;
   createdAt: string | null;
   updatedAt: string | null;
   resume: { allowed: boolean; reason: string | null };
@@ -127,6 +129,14 @@ export function mapInspect(value: SessionMessagesResponse): CliInspect {
       workingDirectory: s.workingDirectory,
       projectDirectory: s.projectDirectory,
       ...(s.taskName ? { taskName: s.taskName } : {}),
+      ...(s.contextWindow
+        ? {
+            contextWindow: {
+              currentTokens: s.contextWindow.currentTokens,
+              maxTokens: s.contextWindow.maxTokens,
+            },
+          }
+        : {}),
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
       resume: { allowed: s.resume.allowed, reason: s.resume.reason },

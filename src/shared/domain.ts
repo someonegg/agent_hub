@@ -25,6 +25,11 @@ export interface SessionSummary {
   updatedAt: string | null;
 }
 
+export interface SessionContextWindow {
+  readonly currentTokens: number;
+  readonly maxTokens: number | null;
+}
+
 export interface SessionDetail {
   resume: ResumeCapability;
   id: SessionId;
@@ -33,6 +38,7 @@ export interface SessionDetail {
   workingDirectory: string | null;
   projectDirectory: string | null;
   taskName?: string | null;
+  contextWindow?: SessionContextWindow | null;
   createdAt: string | null;
   updatedAt: string | null;
   status: SessionStatus;

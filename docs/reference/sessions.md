@@ -160,7 +160,7 @@ and runtime observations; pagination remains request-specific. Each response
 uses one runtime observation for status and interaction; interaction effects
 revalidate observations before acting.
 
-`revision` covers `session` except `updatedAt`, plus `interaction` and `total`;
+`revision` covers `session` (excluding `updatedAt` and `contextWindow`), `interaction`, and `total`;
 it does not validate history content. `after > total` and `before > total + 1`
 return `400 ordinal_out_of_range`.
 Terminal Preview has an independent revision protocol.

@@ -15,6 +15,9 @@ export const messages: Record<keyof typeof english, string> = {
   collapseSidebar: "收合側欄",
   expandSidebar: "展開側欄",
   task: "任務",
+  contextWindow: "上下文視窗",
+  contextTokens: "{{count}} tokens",
+  contextTokensWithLimit: "{{current}} / {{max}} tokens ({{percent}}%)",
   resumeUnavailable: "此工作階段無法恢復。",
 
   enter: "Enter",

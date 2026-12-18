@@ -16,7 +16,7 @@ export type UpdateRevisionFactory = (
 export type UpdateRevisionSession = SessionDetail;
 
 export const createUpdateRevision: UpdateRevisionFactory = (
-  { updatedAt, ...session },
+  { updatedAt, contextWindow, ...session },
   interaction,
   total,
 ) =>

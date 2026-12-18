@@ -79,7 +79,7 @@ disconnected periods. `--timeout` is per request (default 30 seconds), with no
 overall deadline; stopping observation does not stop the session.
 
 The first result prints unconditionally; later results require new visible items
-or changed session/interaction state excluding `updatedAt`. JSON is NDJSON using
+or changed session/interaction state excluding `updatedAt` and `contextWindow`. JSON is NDJSON using
 the inspect shape with each page's incremental items. On `ordinal_out_of_range`,
 `inspect` resets the cursor and retries once before failing. Nonadvancing
 pagination, API/network errors, or request timeouts exit `1`. Ctrl+C cancels

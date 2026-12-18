@@ -127,3 +127,18 @@ it("releases non-OK replies after a binding and falls back to the project as wor
   ]);
   expect(state.firstUser).toBeNull();
 });
+
+it("tracks Agy contextWindow from PLANNER_RESPONSE input and cache read tokens", () => {
+  ordinal = 0;
+  const first = appendAgyRecords(createAgyState(nativeId), [
+    user("Inspect repo"),
+    model("Working", { input_tokens: 5202, cache_read_tokens: 12056, output_tokens: 637 }),
+  ]);
+  expect(first.contextWindow).toEqual({ currentTokens: 17258, maxTokens: null });
+
+  const second = appendAgyRecords(first, [
+    // Tool-only planner response without visible content still updates contextWindow.
+    model(undefined, { input_tokens: 2969, cache_read_tokens: 17256, tool_calls: [{}] }),
+  ]);
+  expect(second.contextWindow).toEqual({ currentTokens: 20225, maxTokens: null });
+});

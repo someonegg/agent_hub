@@ -57,6 +57,7 @@ export class SessionApiMapper {
       workingDirectory: session.workingDirectory,
       projectDirectory: session.projectDirectory,
       ...(session.taskName ? { taskName: session.taskName } : {}),
+      ...(session.contextWindow ? { contextWindow: { ...session.contextWindow } } : {}),
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       status: session.archived ? ("archived" as const) : ("normal" as const),

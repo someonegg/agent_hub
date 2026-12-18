@@ -1,3 +1,4 @@
+import type { SessionContextWindow } from "../../../shared/domain.js";
 import type {
   DomainDiagnostic,
   DomainSession,
@@ -48,6 +49,8 @@ export interface SessionNormalizerState {
   readonly normalizerDiagnostics: readonly DomainDiagnostic[];
   readonly hasFirstUserMessage: boolean;
   readonly firstUserTitle: string | null;
+  readonly contextWindow: SessionContextWindow | null;
+  readonly contextWindowMaxTokens: number | null;
 }
 
 export class DefaultSessionNormalizer implements SessionNormalizer {
@@ -60,6 +63,8 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
       normalizerDiagnostics: [],
       hasFirstUserMessage: false,
       firstUserTitle: null,
+      contextWindow: null,
+      contextWindowMaxTokens: null,
     };
   }
 
@@ -80,13 +85,17 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
     const items: DomainTimelineRecord[] = [];
     const pendingUserInputRequests = new LazyMap(state.pendingUserInputRequests);
     const normalizerDiagnostics = [...state.normalizerDiagnostics];
+    const contextState = {
+      contextWindow: state.contextWindow,
+      maxTokens: state.contextWindowMaxTokens,
+    };
     const emit: EmitItem = (item) => {
       const ordinal = state.timeline.length + items.length + 1;
       const prefix = item.kind === "message" ? "message" : "user-input";
       items.push({ ...item, id: `${prefix}-${ordinal}`, ordinal });
     };
     for (const record of records) {
-      consumeRecord(record, emit, pendingUserInputRequests, normalizerDiagnostics);
+      consumeRecord(record, emit, pendingUserInputRequests, normalizerDiagnostics, contextState);
     }
 
     let hasFirstUserMessage = state.hasFirstUserMessage;
@@ -108,6 +117,8 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
       normalizerDiagnostics,
       hasFirstUserMessage,
       firstUserTitle: firstTitle,
+      contextWindow: contextState.contextWindow,
+      contextWindowMaxTokens: contextState.maxTokens,
     };
   }
 
@@ -127,6 +138,7 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
       title,
       workingDirectory: metadata.workingDirectory,
       projectDirectory: metadata.projectDirectory,
+      contextWindow: state.contextWindow,
       createdAt: metadata.createdAt,
       updatedAt: metadata.updatedAt,
       archived: metadata.archived,
@@ -186,11 +198,17 @@ class LazyMap<K, V> implements MapOperations<K, V> {
   }
 }
 
+interface ContextWindowTracker {
+  contextWindow: SessionContextWindow | null;
+  maxTokens: number | null;
+}
+
 function consumeRecord(
   record: DecodedRecord,
   emit: EmitItem,
   pendingUserInputRequests: MapOperations<string, UserInputRequest>,
   diagnostics: DomainDiagnostic[],
+  contextState: ContextWindowTracker,
 ): void {
   const timestamp = nonEmptyString(record.value.timestamp);
   const payload = record.value.payload;
@@ -213,9 +231,40 @@ function consumeRecord(
       record.ordinal,
     );
   } else if (record.value.type === "event_msg") {
+    consumeEventContextWindow(payload, contextState);
     const message = eventMessage(timestamp, payload);
     if (message) emit(message);
   }
+}
+
+function positiveTokenCount(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const count = Math.trunc(value);
+  return count > 0 ? count : null;
+}
+
+function consumeEventContextWindow(
+  payload: Record<string, unknown>,
+  contextState: ContextWindowTracker,
+): void {
+  if (payload.type === "task_started") {
+    const maxTokens = positiveTokenCount(payload.model_context_window);
+    if (maxTokens !== null) {
+      contextState.maxTokens = maxTokens;
+      if (contextState.contextWindow && contextState.contextWindow.maxTokens !== maxTokens) {
+        contextState.contextWindow = { ...contextState.contextWindow, maxTokens };
+      }
+    }
+    return;
+  }
+  if (payload.type !== "token_count" || !isObject(payload.info)) return;
+  const maxTokens = positiveTokenCount(payload.info.model_context_window) ?? contextState.maxTokens;
+  if (maxTokens !== null) contextState.maxTokens = maxTokens;
+  const lastUsage = payload.info.last_token_usage;
+  if (!isObject(lastUsage)) return;
+  const currentTokens = positiveTokenCount(lastUsage.input_tokens);
+  if (currentTokens === null) return;
+  contextState.contextWindow = { currentTokens, maxTokens };
 }
 
 function appendDiagnostic(diagnostics: DomainDiagnostic[], diagnostic: DomainDiagnostic): void {

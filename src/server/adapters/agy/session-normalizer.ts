@@ -1,4 +1,4 @@
-import type { MessageItem, TimelineItem } from "../../../shared/domain.js";
+import type { MessageItem, SessionContextWindow, TimelineItem } from "../../../shared/domain.js";
 import type { DomainDiagnostic } from "../../domain/session-domain.js";
 import { truncateText } from "../../domain/session-text.js";
 import { type DecodedRecord } from "../shared/jsonl-decoder.js";
@@ -23,6 +23,7 @@ export interface AgyState {
   readonly createdAt: string | null;
   readonly updatedAt: string | null;
   readonly pendingBindingReply: boolean;
+  readonly contextWindow: SessionContextWindow | null;
 }
 
 /** Decoder codes are renamed to adapter-neutral session diagnostics. */
@@ -48,6 +49,7 @@ export function createAgyState(nativeId: string): AgyState {
     createdAt: null,
     updatedAt: null,
     pendingBindingReply: false,
+    contextWindow: null,
   };
 }
 
@@ -119,6 +121,8 @@ export function appendAgyRecords(
       continue;
     }
     if (row.source !== "MODEL" || row.type !== "PLANNER_RESPONSE") continue;
+    const contextWindow = parseAgyContextWindow(row);
+    if (contextWindow) state.contextWindow = contextWindow;
     const content = typeof row.content === "string" ? row.content : "";
     const hasToolCalls = Array.isArray(row.tool_calls) && row.tool_calls.length > 0;
     if (state.pendingBindingReply) {
@@ -142,4 +146,13 @@ export function appendAgyRecords(
     decoderDiagnostics: diagnostics,
     diagnostics: diagnostics.slice(0, MAX_SESSION_DIAGNOSTICS),
   };
+}
+
+function tokenCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+}
+
+function parseAgyContextWindow(row: Record<string, unknown>): SessionContextWindow | null {
+  const currentTokens = tokenCount(row.input_tokens) + tokenCount(row.cache_read_tokens);
+  return currentTokens > 0 ? { currentTokens, maxTokens: null } : null;
 }

@@ -5,6 +5,7 @@ import type { SessionDetail } from "../../shared/domain";
 
 import { formatDate, t } from "../i18n";
 import { AttachCommand } from "./AttachCommand";
+import { formatContextWindowDetail } from "./context-window";
 import { StatusBadge } from "./StatusBadge";
 import { UploadHistoryLink } from "./UploadHistoryLink";
 
@@ -59,6 +60,12 @@ export function SessionHeader({ attachCommand, management, session }: SessionHea
               <p className="session-source-id">
                 {t("originalSessionID")} <code>{session.sourceId}</code>
               </p>
+              {session.contextWindow ? (
+                <p className="session-meta">
+                  {t("contextWindow")} ·{" "}
+                  <code>{formatContextWindowDetail(session.contextWindow)}</code>
+                </p>
+              ) : null}
               {attachCommand && openSessionId === session.id ? (
                 <AttachCommand key={attachCommand} command={attachCommand} />
               ) : null}

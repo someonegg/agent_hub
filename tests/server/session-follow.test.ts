@@ -38,7 +38,7 @@ afterEach(() => {
   request.mockReset();
 });
 
-it("continues after final replies without printing timestamp-only changes", async () => {
+it("continues after final replies without printing timestamp or contextWindow-only changes", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const item = {
     kind: "message",
@@ -52,7 +52,11 @@ it("continues after final replies without printing timestamp-only changes", asyn
   };
   request.mockResolvedValueOnce(page(1, { items: [item] })).mockResolvedValueOnce(
     page(1, {
-      session: { ...page(1).session, updatedAt: "2030-01-01T00:00:00Z" },
+      session: {
+        ...page(1).session,
+        updatedAt: "2030-01-01T00:00:00Z",
+        contextWindow: { currentTokens: 12000, maxTokens: 258400 },
+      },
     }),
   );
   await followInspect(options());

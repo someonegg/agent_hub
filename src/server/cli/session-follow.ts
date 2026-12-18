@@ -43,7 +43,7 @@ export async function followInspect(options: {
       }
       if (!observed) break;
       const result = mapInspect(observed);
-      const { updatedAt, ...sessionState } = result.session;
+      const { updatedAt, contextWindow, ...sessionState } = result.session;
       const state = JSON.stringify([sessionState, result.interaction]);
       if (!emitted || result.items.length > 0 || previousState !== state) {
         const text = formatResult("inspect", result, { emptyItemsText: "No new messages." });
