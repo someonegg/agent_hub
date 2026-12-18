@@ -1,15 +1,23 @@
 import type { TimelineItem, UserInputQuestion } from "../../../shared/domain.js";
+import { splitMultiSelectAnswer } from "../shared/user-input-answers.js";
 type ObjectValue = Record<string, unknown>;
 const object = (value: unknown): value is ObjectValue =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const string = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
-export function normalizeQuestions(
+export interface ParsedClaudeQuestions {
+  readonly questions: UserInputQuestion[];
+  readonly multiSelect: boolean[];
+}
+
+export function parseClaudeQuestions(
   callId: string,
   values: readonly unknown[],
-): UserInputQuestion[] {
-  return values.flatMap((value, index): UserInputQuestion[] => {
-    if (!object(value) || typeof value.question !== "string") return [];
+): ParsedClaudeQuestions {
+  const questions: UserInputQuestion[] = [];
+  const multiSelect: boolean[] = [];
+  for (const [index, value] of values.entries()) {
+    if (!object(value) || typeof value.question !== "string") continue;
     const options: Array<UserInputQuestion["options"][number]> = [];
     if (Array.isArray(value.options)) {
       for (const option of value.options) {
@@ -17,15 +25,22 @@ export function normalizeQuestions(
         options.push({ label: option.label, description: string(option.description) ?? "" });
       }
     }
-    return [
-      {
-        id: `${callId}:${index}`,
-        header: string(value.header) ?? "",
-        question: value.question,
-        options,
-      },
-    ];
-  });
+    questions.push({
+      id: `${callId}:${index}`,
+      header: string(value.header) ?? "",
+      question: value.question,
+      options,
+    });
+    multiSelect.push(value.multiSelect === true);
+  }
+  return { questions, multiSelect };
+}
+
+export function normalizeQuestions(
+  callId: string,
+  values: readonly unknown[],
+): UserInputQuestion[] {
+  return parseClaudeQuestions(callId, values).questions;
 }
 
 type NewResponse<T = Extract<TimelineItem, { kind: "user_input"; stage: "response" }>> =
@@ -37,6 +52,7 @@ export function normalizeQuestionResponse(
   content: unknown,
   toolUseResult: unknown,
   timestamp: string | null,
+  multiSelect?: readonly boolean[],
 ): NewResponse {
   let result: unknown = content;
   if (typeof result === "string") {
@@ -50,12 +66,15 @@ export function normalizeQuestionResponse(
   if (object(toolUseResult)) structured = toolUseResult;
   else if (object(result)) structured = result;
   const values = structured && object(structured.answers) ? structured.answers : null;
-  const answers = questions.map((q) => {
+  const answers = questions.map((q, index) => {
     const answer = values?.[q.question] ?? values?.[q.id];
     let answerValues: string[] = [];
-    if (typeof answer === "string") answerValues = [answer];
-    else if (Array.isArray(answer) && answer.every((v) => typeof v === "string"))
+    if (typeof answer === "string") {
+      answerValues =
+        multiSelect?.[index] === true ? splitMultiSelectAnswer(answer, q.options) : [answer];
+    } else if (Array.isArray(answer) && answer.every((v) => typeof v === "string")) {
       answerValues = [...answer];
+    }
     return { questionId: q.id, answers: answerValues };
   });
   const rejected =

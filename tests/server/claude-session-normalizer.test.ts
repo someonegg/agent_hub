@@ -422,4 +422,112 @@ describe("Claude incremental allocation", () => {
     );
     expect(second.contextWindow).toEqual({ currentTokens: 15400, maxTokens: null });
   });
+
+  it("splits comma-joined multiSelect answers while preserving single-select, literal commas, and snapshot immutability", () => {
+    const requested = append(
+      createClaudeState(id),
+      message("assistant", [
+        {
+          type: "tool_use",
+          name: "AskUserQuestion",
+          id: "multi-ask",
+          input: {
+            questions: [
+              {
+                question: "Checks?",
+                multiSelect: true,
+                options: [{ label: "Lint" }, { label: "Test" }, { label: "Build" }],
+              },
+              {
+                question: "Single with comma?",
+                multiSelect: false,
+                options: [{ label: "Alpha, Beta" }, { label: "Gamma" }],
+              },
+              {
+                question: "Multi with literal comma option?",
+                multiSelect: true,
+                options: [{ label: "One, Two" }, { label: "Three" }],
+              },
+              {
+                question: "Array form?",
+                multiSelect: true,
+                options: [{ label: "X" }, { label: "Y" }],
+              },
+            ],
+          },
+        },
+      ]),
+    );
+    const originalMultiSelect = requested.questionMultiSelect.get("multi-ask");
+    expect(originalMultiSelect).toEqual([true, false, true, true]);
+
+    const answered = append(
+      requested,
+      message("user", [
+        {
+          type: "tool_result",
+          tool_use_id: "multi-ask",
+          content: {
+            answers: {
+              "Checks?": "Lint, Build",
+              "Single with comma?": "Alpha, Beta",
+              "Multi with literal comma option?": "One, Two, Three",
+              "Array form?": ["X", "Y"],
+            },
+          },
+        },
+      ]),
+    );
+    expect(requested.questionMultiSelect.get("multi-ask")).toBe(originalMultiSelect);
+    expect(answered.questionMultiSelect.size).toBe(0);
+    expect(answered.timeline[1]).toMatchObject({
+      kind: "user_input",
+      stage: "response",
+      callId: "multi-ask",
+      outcome: "answered",
+      answers: [
+        { questionId: "multi-ask:0", answers: ["Lint", "Build"] },
+        { questionId: "multi-ask:1", answers: ["Alpha, Beta"] },
+        { questionId: "multi-ask:2", answers: ["One, Two", "Three"] },
+        { questionId: "multi-ask:3", answers: ["X", "Y"] },
+      ],
+    });
+
+    // Overwriting a duplicate callId from multiSelect to single-select clears stale multiSelect state.
+    const overridden = append(
+      requested,
+      message("assistant", [
+        {
+          type: "tool_use",
+          name: "AskUserQuestion",
+          id: "multi-ask",
+          input: {
+            questions: [
+              {
+                question: "Now single?",
+                multiSelect: false,
+                options: [{ label: "A" }, { label: "B" }],
+              },
+            ],
+          },
+        },
+      ]),
+      message("user", [
+        {
+          type: "tool_result",
+          tool_use_id: "multi-ask",
+          content: { answers: { "Now single?": "A, B" } },
+        },
+      ]),
+    );
+    expect(requested.questionMultiSelect.get("multi-ask")).toBe(originalMultiSelect);
+    expect(overridden.questionMultiSelect.size).toBe(0);
+    expect(overridden.timeline[2]).toMatchObject({
+      kind: "user_input",
+      stage: "response",
+      callId: "multi-ask",
+      outcome: "answered",
+      answers: [{ questionId: "multi-ask:0", answers: ["A, B"] }],
+    });
+  });
 });

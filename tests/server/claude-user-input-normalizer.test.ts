@@ -194,4 +194,30 @@ describe("normalizeQuestionResponse", () => {
     );
     expect(response).toMatchObject({ ...base, outcome: "unavailable" });
   });
+
+  it("preserves comma-containing option labels when splitting multi-select answers", () => {
+    const multiQuestions = normalizeQuestions("ask", [
+      {
+        question: "Pick?",
+        options: [{ label: "A" }, { label: "A, B" }, { label: "C" }],
+      },
+    ]);
+    for (const [raw, expected] of [
+      ["A, B", ["A, B"]],
+      ["A, B, C", ["A, B", "C"]],
+      ["C, A, B", ["C", "A, B"]],
+      ["A, B, A", ["A, B", "A"]],
+      ["A, B, Custom", ["A, B", "Custom"]],
+    ] as const) {
+      expect(
+        normalizeQuestionResponse("ask", multiQuestions, { answers: { "Pick?": raw } }, null, "T", [
+          true,
+        ]),
+        raw,
+      ).toMatchObject({
+        outcome: "answered",
+        answers: [{ questionId: "ask:0", answers: expected }],
+      });
+    }
+  });
 });
