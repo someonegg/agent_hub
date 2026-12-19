@@ -32,9 +32,9 @@ const model = (
   ordinal: ++ordinal,
   value: { source: "MODEL", type: "PLANNER_RESPONSE", created_at: at, content, ...extra },
 });
-const system = () => ({
+const system = (content = "restarted") => ({
   ordinal: ++ordinal,
-  value: { source: "SYSTEM", type: "SYSTEM_MESSAGE", content: "restarted" },
+  value: { source: "SYSTEM", type: "SYSTEM_MESSAGE", content },
 });
 const generic = (
   content: string | undefined,
@@ -372,4 +372,149 @@ it("aligns ask_question with parallel tool calls and clears stale pending calls 
       label,
     ).toEqual(["user_input", "message"]);
   }
+});
+
+it("keeps assistant messages as update while background tasks or subagents are pending", () => {
+  const assistantPhases = (timeline: ReturnType<typeof createAgyState>["timeline"]) =>
+    timeline.flatMap((item) =>
+      item.kind === "message" && item.role === "assistant" ? [[item.phase, item.markdown]] : [],
+    );
+  const taskId = `${nativeId}/task-10`;
+  const subagentId = "78f9f83b-d500-4a99-8225-928f5c6b6c78";
+  const secondSubagentId = "99f9f83b-d500-4a99-8225-928f5c6b6c99";
+
+  ordinal = 0;
+  let state = appendAgyRecords(createAgyState(nativeId), [
+    user("Run checks and review"),
+    model("Starting both", {
+      tool_calls: [
+        { name: "run_command", args: { CommandLine: '"npm test"' } },
+        { name: "invoke_subagent", args: { TypeName: '"research"' } },
+        { name: "invoke_subagent", args: { TypeName: '"research"' } },
+      ],
+    }),
+    generic(`Tool is running as a background task with task id: ${taskId}.`, { status: "RUNNING" }),
+    generic(`Created the following subagent:\n{\n  "conversationId": "${subagentId}"\n}`),
+    generic(`{"conversationId":"${secondSubagentId}"}`, { status: "ERROR" }),
+    model("Waiting for both to finish."),
+  ]);
+  expect(state.pendingAsync).toEqual([
+    { id: taskId, kind: "task" },
+    { id: subagentId, kind: "subagent" },
+  ]);
+
+  // Inline quoted [Message] text does not clear pending IDs; batched line-start headers clear all matches.
+  state = appendAgyRecords(state, [
+    system(
+      `<SYSTEM_MESSAGE>\n[Message] timestamp=2026-01-01T00:00:04Z sender=other priority=MESSAGE_PRIORITY_LOW content=quoted [Message] sender=${taskId}\n</SYSTEM_MESSAGE>`,
+    ),
+    model("Still waiting."),
+  ]);
+  expect(state.pendingAsync).toEqual([
+    { id: taskId, kind: "task" },
+    { id: subagentId, kind: "subagent" },
+  ]);
+
+  state = appendAgyRecords(state, [
+    system(
+      [
+        "<SYSTEM_MESSAGE>",
+        `[Message] timestamp=2026-01-01T00:00:05Z sender=${taskId} priority=MESSAGE_PRIORITY_HIGH content=done`,
+        `[Message] timestamp=2026-01-01T00:00:05Z sender=${subagentId} priority=MESSAGE_PRIORITY_HIGH content=reviewed`,
+        "</SYSTEM_MESSAGE>",
+      ].join("\n"),
+    ),
+    model("All done."),
+  ]);
+  expect(state.pendingAsync).toEqual([]);
+  expect(assistantPhases(state.timeline)).toEqual([
+    ["update", "Starting both"],
+    ["update", "Waiting for both to finish."],
+    ["update", "Still waiting."],
+    ["response", "All done."],
+  ]);
+
+  // Daemon commands do not keep the turn open as update (both boolean and JSON-encoded string args).
+  for (const isDaemon of [true, "true"] as const) {
+    ordinal = 0;
+    const daemonState = appendAgyRecords(createAgyState(nativeId), [
+      user("Start dev server"),
+      model(undefined, { tool_calls: [{ name: "run_command", args: { IsDaemon: isDaemon } }] }),
+      generic(`Tool is running as a background task with task id: ${taskId}`, {
+        status: "RUNNING",
+      }),
+      model("Dev server is up."),
+    ]);
+    expect(daemonState.pendingAsync, String(isDaemon)).toEqual([]);
+    expect(daemonState.timeline[1], String(isDaemon)).toMatchObject({
+      role: "assistant",
+      phase: "response",
+    });
+  }
+
+  // Selective/failed kills and kill_all update only matching entries; new USER_INPUT clears all stale entries.
+  for (const [label, conversationIdsArg] of [
+    ["json string", JSON.stringify([subagentId])],
+    ["array", [subagentId]],
+  ] as const) {
+    ordinal = 0;
+    const killed = appendAgyRecords(createAgyState(nativeId), [
+      user("Launch and cancel"),
+      model(undefined, {
+        tool_calls: [
+          { name: "run_command", args: { CommandLine: '"sleep 60"' } },
+          { name: "invoke_subagent", args: { TypeName: '"research"' } },
+          { name: "invoke_subagent", args: { TypeName: '"research"' } },
+        ],
+      }),
+      generic(`Tool is running as a background task with task id: ${taskId}`, {
+        status: "RUNNING",
+      }),
+      generic(`{"conversationId":"${subagentId}"}`),
+      generic(`{"conversationId":"${secondSubagentId}"}`),
+      model(undefined, {
+        tool_calls: [
+          {
+            name: "manage_subagents",
+            args: { Action: '"kill"', ConversationIds: conversationIdsArg },
+          },
+          { name: "manage_task", args: { Action: '"kill"', TaskId: `"${taskId}"` } },
+        ],
+      }),
+      generic("Killed first subagent"),
+      generic("Failed to kill task", { status: "ERROR" }),
+      model("Second subagent and task still running."),
+      model(undefined, {
+        tool_calls: [{ name: "manage_subagents", args: { Action: '"kill_all"' } }],
+      }),
+      generic("Killed remaining subagents"),
+      model("Task still running."),
+      model(undefined, {
+        tool_calls: [{ name: "manage_task", args: { Action: '"kill"', TaskId: `"${taskId}"` } }],
+      }),
+      generic("Killed task"),
+      model("Cancelled everything."),
+    ]);
+    expect(killed.pendingAsync, label).toEqual([]);
+    expect(assistantPhases(killed.timeline), label).toEqual([
+      ["update", "Second subagent and task still running."],
+      ["update", "Task still running."],
+      ["response", "Cancelled everything."],
+    ]);
+  }
+
+  ordinal = 0;
+  const resetOnUserInput = appendAgyRecords(createAgyState(nativeId), [
+    user("First turn"),
+    model(undefined, { tool_calls: [{ name: "run_command", args: {} }] }),
+    generic(`Tool is running as a background task with task id: ${taskId}`, { status: "RUNNING" }),
+    model("Waiting..."),
+    user("New turn after interruption"),
+    model("Fresh response."),
+  ]);
+  expect(resetOnUserInput.pendingAsync).toEqual([]);
+  expect(assistantPhases(resetOnUserInput.timeline)).toEqual([
+    ["update", "Waiting..."],
+    ["response", "Fresh response."],
+  ]);
 });
