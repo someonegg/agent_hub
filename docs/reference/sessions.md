@@ -95,6 +95,9 @@ and `timestamp`:
 
 - `message`: `role` (`user | assistant`), `phase` (`update | response | null`),
   `itemType` (`plan | null`), and `markdown`. Plans are assistant responses.
+  For assistant messages, `update` marks interim progress, `response` marks a
+  completion report (typically zero or more `update`s then a `response`), and
+  `null` means phase is unavailable.
 - `user_input`: `callId`, `stage`, and either request questions (IDs, headers,
   text, options) or response `outcome`: `answered` (question-scoped answers),
   `aborted`, or `unavailable` (summary). The browser pairs cards by `callId`.
