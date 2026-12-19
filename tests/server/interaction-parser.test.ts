@@ -110,25 +110,15 @@ it("accepts manual bindings with spaces and commas in the socket path", () => {
   ]);
 });
 
-it.each([
-  {
-    category: "socket paths",
-    targets: [
-      ["relative/socket", "ahub-00000000-0000-0000-0000-000000000001"],
-      ["", "ahub-00000000-0000-0000-0000-000000000001"],
-    ],
-  },
-  {
-    category: "session names",
-    targets: [
-      ["/tmp/a", "1"],
-      ["/tmp/a", "%a"],
-      ["/tmp/a", "arbitrary-session"],
-      ["/tmp/a", "AHUB-00000000-0000-0000-0000-000000000001"],
-    ],
-  },
-] as const)("rejects invalid binding $category", ({ targets }) => {
-  for (const [socket, pane] of targets) {
+it("rejects invalid binding socket paths and session names", () => {
+  for (const [socket, pane] of [
+    ["relative/socket", "ahub-00000000-0000-0000-0000-000000000001"],
+    ["", "ahub-00000000-0000-0000-0000-000000000001"],
+    ["/tmp/a", "1"],
+    ["/tmp/a", "%a"],
+    ["/tmp/a", "arbitrary-session"],
+    ["/tmp/a", "AHUB-00000000-0000-0000-0000-000000000001"],
+  ] as const) {
     expect(
       codexBindingAttemptsFrom(
         response(1, {
@@ -215,33 +205,36 @@ it("ignores an invalid project without invalidating the pane", () => {
   ]);
 });
 
-it.each(["\n", "\r\n"])("normalizes V3 project line endings %j", (eol) => {
-  const text = [
-    "<user_shell_command>",
-    "AHUB_TMUX_BIND_V3",
-    "/tmp/socket",
-    "ahub-00000000-0000-0000-0000-000000000001",
-    "",
-    "/project",
-    "</user_shell_command>",
-  ].join(eol);
-  expect(
-    codexBindingAttemptsFrom(
-      response(1, {
-        type: "message",
-        role: "user",
-        content: [{ type: "input_text", text }],
-      }),
-    ),
-  ).toEqual([
-    {
-      ordinal: 1,
-      valid: true,
-      socketPath: "/tmp/socket",
-      sessionName: "ahub-00000000-0000-0000-0000-000000000001",
-      projectDirectory: "/project",
-    },
-  ]);
+it("normalizes V3 project line endings", () => {
+  for (const eol of ["\n", "\r\n"]) {
+    const text = [
+      "<user_shell_command>",
+      "AHUB_TMUX_BIND_V3",
+      "/tmp/socket",
+      "ahub-00000000-0000-0000-0000-000000000001",
+      "",
+      "/project",
+      "</user_shell_command>",
+    ].join(eol);
+    expect(
+      codexBindingAttemptsFrom(
+        response(1, {
+          type: "message",
+          role: "user",
+          content: [{ type: "input_text", text }],
+        }),
+      ),
+      JSON.stringify(eol),
+    ).toEqual([
+      {
+        ordinal: 1,
+        valid: true,
+        socketPath: "/tmp/socket",
+        sessionName: "ahub-00000000-0000-0000-0000-000000000001",
+        projectDirectory: "/project",
+      },
+    ]);
+  }
 });
 
 it("ignores quoted shell wrappers in ordinary user prose", () => {

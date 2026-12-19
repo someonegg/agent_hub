@@ -1,75 +1,22 @@
-import { spawn } from "node:child_process";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { parseCatalogArguments, runCatalogCommand } from "../../src/server/cli/catalog.js";
 import { CommandError } from "../../src/server/cli/command-error.js";
+import { captureCliOutput, runCliSubprocess, startMockHttpServer } from "../helpers/cli-runner.js";
 
-const servers: ReturnType<typeof createServer>[] = [];
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((done) => {
-          server.closeAllConnections();
-          server.close(() => done());
-        }),
-    ),
-  );
-});
-async function serve(handler: (req: IncomingMessage, res: ServerResponse) => void) {
-  const server = createServer(handler);
-  servers.push(server);
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+function serve(handler: (req: IncomingMessage, res: ServerResponse) => void) {
+  return startMockHttpServer((req, res) => handler(req, res));
 }
-async function cli(
-  args: [kind: "project" | "agent", ...rest: string[]],
-  url = "http://127.0.0.1:1",
-) {
+
+function cli(args: [kind: "project" | "agent", ...rest: string[]], url = "http://127.0.0.1:1") {
   const [kind, ...rest] = args;
-  const stdout: string[] = [];
-  const stderr: string[] = [];
-  const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-    stdout.push(parts.map(String).join(" "));
-  });
-  const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
-    stderr.push(parts.map(String).join(" "));
-  });
-  const previousExitCode = process.exitCode;
-  const previousUrl = process.env.AGENT_HUB_URL;
-  process.exitCode = 0;
-  process.env.AGENT_HUB_URL = url;
-  try {
-    await runCatalogCommand(kind, rest);
-    return {
-      code: Number(process.exitCode ?? 0),
-      stdout: stdout.length > 0 ? `${stdout.join("\n")}\n` : "",
-      stderr: stderr.length > 0 ? `${stderr.join("\n")}\n` : "",
-    };
-  } finally {
-    process.exitCode = previousExitCode;
-    if (previousUrl === undefined) delete process.env.AGENT_HUB_URL;
-    else process.env.AGENT_HUB_URL = previousUrl;
-    log.mockRestore();
-    error.mockRestore();
-  }
+  return captureCliOutput(() => runCatalogCommand(kind, rest), { AGENT_HUB_URL: url });
 }
+
 function cliSubprocess(args: string[], url = "http://127.0.0.1:1") {
-  return new Promise<{ code: number | null; stdout: string; stderr: string }>((done, reject) => {
-    const child = spawn(process.execPath, ["--import", "tsx", "src/server/cli/main.ts", ...args], {
-      env: { ...process.env, AGENT_HUB_URL: url },
-    });
-    let stdout = "",
-      stderr = "";
-    child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.stderr.on("data", (chunk) => (stderr += chunk));
-    child.on("error", reject);
-    child.on("close", (code) => done({ code, stdout, stderr }));
-    child.stdin.end();
-  });
+  return runCliSubprocess(args, { env: { AGENT_HUB_URL: url } });
 }
 const projects = [{ directory: "/a/project" }, { directory: "/z/project" }];
 const agents = [

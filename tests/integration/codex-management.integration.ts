@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { createCodexSessionSource } from "../../src/server/adapters/codex/codex-session-source.js";
 import { codexBindingCommand } from "../../src/server/adapters/codex/interaction-parser.js";
@@ -23,10 +24,6 @@ import { createTempDirectory } from "../helpers/temp-directories.js";
 beforeEach(() => {
   vi.stubEnv("OPENAI_API_KEY", "test-only-not-a-real-key");
 });
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
 /** No user credentials, model calls, or existing user tmux server are used. */
 it("creates and binds concurrent real Codex sessions, including a native worktree, then archives and deletes by UUID", async () => {
   const root = await realpath(await createTempDirectory("codex-native-management-"));

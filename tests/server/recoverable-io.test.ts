@@ -55,46 +55,58 @@ it("skips all per-file checks for successfully cached archives", async () => {
   expect(source.lastRefreshTelemetry()).toMatchObject({ fullFiles: 0, appendFiles: 0 });
 });
 
-it.each(codes)("recovers from %s in metadata reads, scanning and rollout loading", async (code) => {
+it("recovers from expected I/O error codes in metadata reads, scanning and rollout loading", async () => {
   const { agent, sessions, damaged } = await fixture();
-  const source = new CodexSessionSource(agent, "test");
-  expect((await source.refresh()).sessions).toHaveLength(2);
-  for (const location of [`readdir:${sessions}`, `stat:${damaged}`]) {
-    faults.set(location, Object.assign(new Error("injected IO failure"), { code }));
-    const partial = await source.refresh();
-    expect(partial.sessions.map((entry) => entry.nativeSessionId)).toEqual(["healthy"]);
-    if (location !== `readdir:${sessions}` || code !== "ENOENT")
-      expect(partial.diagnostics.length).toBeGreaterThan(0);
+  for (const code of codes) {
     faults.clear();
-    expect((await source.refresh()).sessions).toHaveLength(2);
-  }
-  const decoder = new CheckpointedJsonlDecoder();
-  let failed = true;
-  const loading = new CodexSessionSource(agent, "load", {
-    decoder: {
-      async decode(descriptor, checkpoint) {
-        if (failed && descriptor.path === damaged)
-          throw Object.assign(new Error("injected load failure"), { code });
-        return decoder.decode(descriptor, checkpoint);
+    const source = new CodexSessionSource(agent, `test-${code}`);
+    expect((await source.refresh()).sessions, code).toHaveLength(2);
+    for (const location of [`readdir:${sessions}`, `stat:${damaged}`]) {
+      faults.set(location, Object.assign(new Error("injected IO failure"), { code }));
+      const partial = await source.refresh();
+      expect(
+        partial.sessions.map((entry) => entry.nativeSessionId),
+        `${code}:${location}`,
+      ).toEqual(["healthy"]);
+      if (location !== `readdir:${sessions}` || code !== "ENOENT")
+        expect(partial.diagnostics.length, `${code}:${location}`).toBeGreaterThan(0);
+      faults.clear();
+      expect((await source.refresh()).sessions, `${code}:${location}`).toHaveLength(2);
+    }
+    const decoder = new CheckpointedJsonlDecoder();
+    let failed = true;
+    const loading = new CodexSessionSource(agent, `load-${code}`, {
+      decoder: {
+        async decode(descriptor, checkpoint) {
+          if (failed && descriptor.path === damaged)
+            throw Object.assign(new Error("injected load failure"), { code });
+          return decoder.decode(descriptor, checkpoint);
+        },
       },
-    },
-  });
-  const partial = await loading.refresh();
-  expect(partial.sessions.map((entry) => entry.nativeSessionId)).toEqual(["healthy"]);
-  expect(partial.diagnostics).toContainEqual(
-    expect.objectContaining({ code: "rollout_unavailable" }),
-  );
-  failed = false;
-  expect((await loading.refresh()).sessions).toHaveLength(2);
+    });
+    const partial = await loading.refresh();
+    expect(
+      partial.sessions.map((entry) => entry.nativeSessionId),
+      `${code}:load`,
+    ).toEqual(["healthy"]);
+    expect(partial.diagnostics, `${code}:load`).toContainEqual(
+      expect.objectContaining({ code: "rollout_unavailable" }),
+    );
+    failed = false;
+    expect((await loading.refresh()).sessions, `${code}:load`).toHaveLength(2);
+  }
 });
 
-it.each(["stat", "readdir"])("propagates unexpected %s failures", async (operation) => {
+it("propagates unexpected stat and readdir failures", async () => {
   const { agent, sessions, damaged } = await fixture();
-  const path = operation === "stat" ? damaged : sessions;
-  faults.set(`${operation}:${path}`, new Error("program invariant"));
-  await expect(new CodexSessionSource(agent, "test").refresh()).rejects.toThrow(
-    "program invariant",
-  );
+  for (const operation of ["stat", "readdir"] as const) {
+    faults.clear();
+    const path = operation === "stat" ? damaged : sessions;
+    faults.set(`${operation}:${path}`, new Error("program invariant"));
+    await expect(new CodexSessionSource(agent, "test").refresh(), operation).rejects.toThrow(
+      "program invariant",
+    );
+  }
 });
 
 it("treats initially absent allowlisted directories as normal", async () => {

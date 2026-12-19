@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { SessionMessagesResponse } from "../../src/shared/api-contract";
 
@@ -17,11 +17,6 @@ import { firstPage, SESSION_ID } from "./session.fixtures";
 vi.mock("../../src/client/components/SessionInteraction", () => ({
   SessionInteraction: () => null,
 }));
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
 
 function stubSyncAnimationFrame() {
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {

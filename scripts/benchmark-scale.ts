@@ -1,4 +1,5 @@
 import { appendFile, mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 
@@ -11,7 +12,7 @@ interface Measurement {
   milliseconds: number;
   rssAfterBytes: number;
 }
-const root = await mkdtemp("/private/tmp/ahub-scale-");
+const root = await mkdtemp(join(tmpdir(), "ahub-scale-"));
 try {
   const directory = join(root, "sessions");
   await mkdir(directory);

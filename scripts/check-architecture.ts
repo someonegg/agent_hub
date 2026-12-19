@@ -46,6 +46,7 @@ export async function checkArchitecture() {
   );
   await assertNoServerCycles();
   await assertAdrFrontmatter();
+  await assertUsedCssTokens();
 }
 
 async function assertIndependent(files: string[], forbidden: string[]) {
@@ -152,17 +153,48 @@ async function assertAdrFrontmatter(): Promise<void> {
   }
 }
 
+async function assertUsedCssTokens(): Promise<void> {
+  const tokensFile = resolve("src/client/styles/tokens.css");
+  const tokensSource = await readFile(tokensFile, "utf8");
+  const unused = new Set<string>();
+  for (const match of tokensSource.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)) {
+    unused.add(match[1]);
+  }
+  const sourceFiles = [
+    resolve("index.html"),
+    ...(await matchingFiles(resolve("src"), (name) => /\.(?:css|ts|tsx)$/.test(name))),
+  ];
+  for (const file of sourceFiles) {
+    const content = await readFile(file, "utf8");
+    for (const match of content.matchAll(/var\(\s*(--[a-z0-9-]+)\s*[,)]/g)) {
+      unused.delete(match[1]);
+    }
+  }
+  assert.deepEqual(
+    [...unused].sort(),
+    [],
+    `Unused CSS custom properties in ${relative(process.cwd(), tokensFile)}`,
+  );
+}
+
 function modulePath(path: string): string {
   return path.replace(/\.(?:[cm]?[jt]sx?)$/, "");
 }
 
 async function typescriptFiles(directory: string): Promise<string[]> {
+  return matchingFiles(directory, (name) => name.endsWith(".ts"));
+}
+
+async function matchingFiles(
+  directory: string,
+  predicate: (name: string) => boolean,
+): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const files = await Promise.all(
     entries.map((entry) => {
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) return typescriptFiles(path);
-      return entry.isFile() && entry.name.endsWith(".ts") ? [path] : [];
+      if (entry.isDirectory()) return matchingFiles(path, predicate);
+      return entry.isFile() && predicate(entry.name) ? [path] : [];
     }),
   );
   return files.flat();

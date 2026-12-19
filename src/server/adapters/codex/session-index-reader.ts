@@ -2,6 +2,7 @@ import { open } from "node:fs/promises";
 import { join } from "node:path";
 
 import { normalizeSessionTitle } from "../../domain/session-text.js";
+import { isObject } from "../shared/jsonl-decoder.js";
 import { MAX_JSONL_LINE_BYTES } from "../shared/limits.js";
 
 interface SessionIndexFingerprint {
@@ -100,10 +101,6 @@ function consumeLine(line: Buffer, threadNames: Map<string, string>): void {
 
 function nonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function sameFingerprint(

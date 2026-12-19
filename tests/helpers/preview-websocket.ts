@@ -1,14 +1,14 @@
 import { writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import WebSocket, { type ClientOptions } from "ws";
 
-import type { TerminalPreviewMessage } from "../../src/shared/api-contract.js";
+import WebSocket, { type ClientOptions } from "ws";
 
 import type { ServerConfig } from "../../src/server/config.js";
 import { createServer } from "../../src/server/http/create-server.js";
 import { createTerminalPreviewWebSocket } from "../../src/server/http/terminal-preview-websocket.js";
 import type { SessionInteractionService } from "../../src/server/interaction/interaction-service.js";
+import type { TerminalPreviewMessage } from "../../src/shared/api-contract.js";
 import { createTempDirectory } from "./temp-directories.js";
 
 export const PREVIEW_SESSION_ID = "abcdefghijklmnopqrstuvwxyzABCDEFGH123456789";

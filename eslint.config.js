@@ -26,7 +26,13 @@ export default tseslint.config(
     rules: { "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "error" },
   },
   {
-    files: ["src/server/**/*.ts", "tests/server/**/*.ts", "scripts/**/*.ts"],
+    files: [
+      "src/server/**/*.ts",
+      "tests/server/**/*.ts",
+      "tests/integration/**/*.ts",
+      "tests/helpers/**/*.ts",
+      "scripts/**/*.ts",
+    ],
     rules: {
       "simple-import-sort/imports": [
         "error",

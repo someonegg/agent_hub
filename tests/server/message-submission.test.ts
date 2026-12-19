@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { confirmMessageSubmission } from "../../src/server/interaction/message-submission.js";
 import type { PreviewListener } from "../../src/server/interaction/tmux-preview-listener.js";
@@ -21,7 +21,6 @@ beforeEach(() => {
     return { ready: Promise.resolve(), close };
   };
 });
-afterEach(() => vi.useRealTimers());
 const prepare = () =>
   confirmMessageSubmission(binding, listen, () => new Error("message_not_submitted")).prepare(read);
 

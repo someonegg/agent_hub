@@ -53,9 +53,9 @@ beforeEach(() => {
   execute.mockReset();
   execute.mockImplementation(succeeds("/actual/tmux.sock"));
 });
-it.each([undefined, "/configured/socket path"])(
-  "launches with configured socket %s and records the actual socket",
-  async (socket) => {
+it("launches with or without a configured socket and records the actual socket", async () => {
+  for (const socket of [undefined, "/configured/socket path"]) {
+    execute.mockClear();
     const binding = await new TmuxLauncher(socket).launch(
       "00000000-0000-0000-0000-000000000007",
       "/project",
@@ -84,8 +84,8 @@ it.each([undefined, "/configured/socket path"])(
       "remain-on-exit",
       "off",
     ]);
-  },
-);
+  }
+});
 it("quotes shell values for attach", () => {
   expect(shellQuote("/tmp/a'b ; $HOME")).toBe(
     "'/tmp/a'" + String.fromCharCode(92) + "''b ; $HOME'",
@@ -195,9 +195,9 @@ it("escapes trailing semicolons in launch arguments and keeps values out of laun
   ]);
 });
 
-it.each([undefined, "/configured/socket path"])(
-  "creates a placeholder session before building and respawning a deferred command (%s)",
-  async (socket) => {
+it("creates a placeholder session before building and respawning a deferred command", async () => {
+  for (const socket of [undefined, "/configured/socket path"]) {
+    execute.mockClear();
     const tmux = new TmuxLauncher(socket);
     const prepare = vi.fn((target) => {
       expect(target).toEqual({
@@ -254,8 +254,8 @@ it.each([undefined, "/configured/socket path"])(
       "remain-on-exit",
       "off",
     ]);
-  },
-);
+  }
+});
 
 it("cleans up the placeholder session when deferred preparation or respawn fails", async () => {
   const tmux = new TmuxLauncher();

@@ -1,19 +1,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { applyPreview } from "../../src/client/state/terminal-preview-patch.js";
+import { CodexSessionManager } from "../../src/server/adapters/codex/session-manager.js";
 import {
   DEFAULT_KEY_BINDINGS,
   interruptSteps as codexInterruptSteps,
 } from "../../src/server/adapters/shared/session-management.js";
-import type {
-  TerminalPreviewMessage,
-  TerminalPreviewSnapshot,
-} from "../../src/shared/api-contract.js";
-
-import { applyPreview } from "../../src/client/state/terminal-preview-patch.js";
-import { CodexSessionManager } from "../../src/server/adapters/codex/session-manager.js";
 import type { SessionInteractionService } from "../../src/server/interaction/interaction-service.js";
 import { TerminalPreviewService } from "../../src/server/interaction/terminal-preview-service.js";
 import type { PreviewListener } from "../../src/server/interaction/tmux-preview-listener.js";
@@ -23,6 +19,10 @@ import {
 } from "../../src/server/interaction/tmux-service.js";
 import { type TmuxBinding } from "../../src/server/interaction/transport.js";
 import { SessionExitService } from "../../src/server/management/session-exit-service.js";
+import type {
+  TerminalPreviewMessage,
+  TerminalPreviewSnapshot,
+} from "../../src/shared/api-contract.js";
 import { startPreviewServer } from "../helpers/preview-websocket.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 

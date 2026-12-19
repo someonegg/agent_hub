@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { DiffPage } from "../../src/client/components/DiffPage";
-
-afterEach(() => vi.unstubAllGlobals());
 
 it("groups file navigation by directory and opens a collapsed file on navigation", async () => {
   const paths = ["src/main.ts", "src/state/store.ts", "src", "README.md"];

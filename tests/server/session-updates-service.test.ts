@@ -9,7 +9,6 @@ const controllers: SessionUpdatesService[] = [];
 afterEach(() => {
   controllers.forEach((service) => service.close());
   controllers.length = 0;
-  vi.useRealTimers();
 });
 function fixture() {
   vi.useFakeTimers();

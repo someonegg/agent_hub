@@ -1,6 +1,5 @@
-import type { SessionDetail } from "../../src/shared/domain.js";
-
 import type { DomainSession, NormalizedSession } from "../../src/server/domain/session-domain.js";
+import type { SessionDetail } from "../../src/shared/domain.js";
 
 export function sessionDetail(overrides: Partial<SessionDetail> = {}): SessionDetail {
   return {

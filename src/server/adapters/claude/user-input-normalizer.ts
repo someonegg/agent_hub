@@ -1,8 +1,7 @@
 import type { TimelineItem, UserInputQuestion } from "../../../shared/domain.js";
+import { isObject } from "../shared/jsonl-decoder.js";
 import { splitMultiSelectAnswer } from "../shared/user-input-answers.js";
-type ObjectValue = Record<string, unknown>;
-const object = (value: unknown): value is ObjectValue =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
+
 const string = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 export interface ParsedClaudeQuestions {
@@ -17,11 +16,11 @@ export function parseClaudeQuestions(
   const questions: UserInputQuestion[] = [];
   const multiSelect: boolean[] = [];
   for (const [index, value] of values.entries()) {
-    if (!object(value) || typeof value.question !== "string") continue;
+    if (!isObject(value) || typeof value.question !== "string") continue;
     const options: Array<UserInputQuestion["options"][number]> = [];
     if (Array.isArray(value.options)) {
       for (const option of value.options) {
-        if (!object(option) || typeof option.label !== "string") continue;
+        if (!isObject(option) || typeof option.label !== "string") continue;
         options.push({ label: option.label, description: string(option.description) ?? "" });
       }
     }
@@ -34,13 +33,6 @@ export function parseClaudeQuestions(
     multiSelect.push(value.multiSelect === true);
   }
   return { questions, multiSelect };
-}
-
-export function normalizeQuestions(
-  callId: string,
-  values: readonly unknown[],
-): UserInputQuestion[] {
-  return parseClaudeQuestions(callId, values).questions;
 }
 
 type NewResponse<T = Extract<TimelineItem, { kind: "user_input"; stage: "response" }>> =
@@ -62,10 +54,8 @@ export function normalizeQuestionResponse(
       /* Unstructured results are unavailable unless explicitly rejected. */
     }
   }
-  let structured: ObjectValue | null = null;
-  if (object(toolUseResult)) structured = toolUseResult;
-  else if (object(result)) structured = result;
-  const values = structured && object(structured.answers) ? structured.answers : null;
+  const structured = [toolUseResult, result].find(isObject);
+  const values = isObject(structured?.answers) ? structured.answers : null;
   const answers = questions.map((q, index) => {
     const answer = values?.[q.question] ?? values?.[q.id];
     let answerValues: string[] = [];

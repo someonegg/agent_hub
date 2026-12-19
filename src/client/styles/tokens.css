@@ -10,12 +10,6 @@
   --error-ink: #1f2328;
   --error-surface: #fff8c5;
   --error-border: #d4a72c66;
-  --connection-ink: #175c50;
-  --connection-surface: #e2f0eb;
-  --connection-border: #a9c9bd;
-  --warning-ink: #765126;
-  --warning-surface: #f7ead5;
-  --warning-border: #dbc49d;
   --scrollbar-thumb: #8fa6ab;
 
   --weight-regular: 400;
@@ -45,14 +39,10 @@
   --hover-surface: #e3eded;
   --selected-surface: #dfeaea;
   --panel-surface: #e2eaeb;
-  --panel-soft: #e7eeee;
   --answer-ink: #31545a;
   --answer-border: #c6d8da;
-  --detail-ink: #075f70;
   --notice-border: #bdcccf;
   --archive-ink: var(--ink-soft);
-  --archive-surface: transparent;
-  --archive-border: var(--mist);
   --unavailable-ink: #704727;
   --unavailable-surface: #f4e5d4;
   --unavailable-border: #d6b995;
@@ -95,10 +85,8 @@
   --hover-surface: #f5f6ee;
   --selected-surface: #edf1e9;
   --panel-surface: #edf1e9;
-  --panel-soft: #f5f6ee;
   --answer-ink: #385a43;
   --answer-border: #cbd6bd;
-  --detail-ink: #32634f;
   --notice-border: #c7cec0;
   --code-surface: #f5f6ee;
   --code-ink: #354239;
@@ -108,9 +96,6 @@
   --terminal-ink: #e4e9db;
   --terminal-border: #74816e;
   --terminal-muted: #b2bba6;
-  --connection-ink: #356044;
-  --connection-surface: #e8eedf;
-  --connection-border: #bdcdb1;
   --scrollbar-thumb: #a0ad93;
 }
 

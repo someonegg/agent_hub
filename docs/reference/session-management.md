@@ -111,6 +111,11 @@ Adapters require authenticated runtime CLIs on `PATH`:
 Optional `model` accepts any non-empty string without NUL bytes; optional `effort`
 accepts `low`, `medium`, `high`, `xhigh`, or `max`.
 
+When invoking runtime CLI commands (create, resume, archive, and delete), Agent
+Hub reads `.ahub-env` from the agent's configuration directory and passes literal
+values to the process. Missing, unreadable, or malformed files are ignored in
+full. Agent Hub's configuration and binding variables take precedence.
+
 With `--trust-workspace-for-session`, local Create and Resume override native
 workspace trust for the launch, including in Default permission mode. Codex
 passes the associated project directory via `-c` when available and lets Codex

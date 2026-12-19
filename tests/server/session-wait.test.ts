@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { waitForLaunch, waitForOperation } from "../../src/server/cli/session-wait.js";
 import type { HubOperation } from "../../src/shared/api-contract.js";
@@ -14,8 +14,6 @@ const operation = (status: HubOperation["status"]): HubOperation => ({
   updatedAt: "",
   error: null,
 });
-afterEach(() => vi.useRealTimers());
-
 it("polls pending operations with GET until successful without resubmitting", async () => {
   vi.useFakeTimers();
   const responses = [operation("pending"), operation("succeeded")];

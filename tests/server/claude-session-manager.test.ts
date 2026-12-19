@@ -30,23 +30,23 @@ async function setup() {
   return { directory, tmux, manager };
 }
 
-it.each([
-  ["default", false, false],
-  ["default", true, false],
-  ["yolo", true, false],
-  ["auto", false, true],
-] as const)(
-  "passes the binding as the first positional argument (mode=%s, worktree=%s, resume=%s)",
-  async (permissionMode, worktree, resume) => {
+it("passes the binding as the first positional argument across launch modes", async () => {
+  for (const [permissionMode, worktree, resume] of [
+    ["default", false, false],
+    ["default", true, false],
+    ["yolo", true, false],
+    ["auto", false, true],
+  ] as const) {
+    const context = JSON.stringify({ permissionMode, worktree, resume });
     const { directory, tmux, manager } = await setup();
     await writeFile(join(directory, ".ahub-env"), 'CLAUDE_ENV_TEST="hello world"\n');
     const launch = vi
       .spyOn(tmux, "launchWithTarget")
       .mockImplementation(async (id, cwd, prepare, env) => {
         const argv = prepare(target);
-        expect(id).toBe(operationId);
-        expect(cwd).toBe("/launch-directory");
-        expect(argv).toEqual([
+        expect(id, context).toBe(operationId);
+        expect(cwd, context).toBe("/launch-directory");
+        expect(argv, context).toEqual([
           "/custom bin/claude",
           ...(permissionMode === "auto" ? ["--model=custom model", "--effort", "high"] : []),
           ...(resume ? ["--resume", nativeId] : []),
@@ -64,7 +64,10 @@ it.each([
             taskName: "Task",
           })}]`,
         ]);
-        expect(env).toEqual({ CLAUDE_CONFIG_DIR: directory, CLAUDE_ENV_TEST: "hello world" });
+        expect(env, context).toEqual({
+          CLAUDE_CONFIG_DIR: directory,
+          CLAUDE_ENV_TEST: "hello world",
+        });
         return target;
       });
     await expect(
@@ -75,10 +78,12 @@ it.each([
         ...(permissionMode === "auto" ? { model: "custom model", effort: "high" } : {}),
         ...(resume ? { resumeNativeId: nativeId } : {}),
       }),
+      context,
     ).resolves.toEqual(target);
-    expect(launch).toHaveBeenCalledOnce();
-  },
-);
+    expect(launch, context).toHaveBeenCalledOnce();
+    launch.mockRestore();
+  }
+});
 
 it("validates identity, binding inputs, and missing directories before starting Claude", async () => {
   const { tmux, manager, directory } = await setup();

@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   normalizeQuestionResponse,
-  normalizeQuestions,
+  parseClaudeQuestions,
 } from "../../src/server/adapters/claude/user-input-normalizer.js";
 
-describe("normalizeQuestions", () => {
+describe("parseClaudeQuestions", () => {
   it("maps question entries with stable ids and defaults", () => {
     expect(
-      normalizeQuestions("ask", [
+      parseClaudeQuestions("ask", [
         {
           question: "Proceed?",
           header: "Scope",
           options: [{ label: "Yes", description: "Apply now" }, { label: "No" }],
         },
-      ]),
+      ]).questions,
     ).toEqual([
       {
         id: "ask:0",
@@ -30,20 +30,20 @@ describe("normalizeQuestions", () => {
 
   it("skips non-object entries and entries without a string question", () => {
     expect(
-      normalizeQuestions("ask", [
+      parseClaudeQuestions("ask", [
         null,
         42,
         "text",
         { question: 7 },
         { header: "No question" },
         { question: "Valid" },
-      ]),
+      ]).questions,
     ).toEqual([expect.objectContaining({ id: "ask:5", question: "Valid" })]);
   });
 
   it("keeps questions without usable options", () => {
     expect(
-      normalizeQuestions("ask", [
+      parseClaudeQuestions("ask", [
         { question: "No options field" },
         { question: "Options not an array", options: "yes" },
         {
@@ -55,7 +55,7 @@ describe("normalizeQuestions", () => {
             { label: "Kept", description: null },
           ],
         },
-      ]),
+      ]).questions,
     ).toEqual([
       { id: "ask:0", header: "", question: "No options field", options: [] },
       { id: "ask:1", header: "", question: "Options not an array", options: [] },
@@ -70,7 +70,7 @@ describe("normalizeQuestions", () => {
 });
 
 describe("normalizeQuestionResponse", () => {
-  const questions = normalizeQuestions("ask", [
+  const { questions } = parseClaudeQuestions("ask", [
     { question: "Color?", options: [{ label: "Red" }, { label: "Blue" }] },
     { question: "Size?", options: [{ label: "One" }, { label: "Two" }] },
   ]);
@@ -196,7 +196,7 @@ describe("normalizeQuestionResponse", () => {
   });
 
   it("preserves comma-containing option labels when splitting multi-select answers", () => {
-    const multiQuestions = normalizeQuestions("ask", [
+    const { questions: multiQuestions } = parseClaudeQuestions("ask", [
       {
         question: "Pick?",
         options: [{ label: "A" }, { label: "A, B" }, { label: "C" }],

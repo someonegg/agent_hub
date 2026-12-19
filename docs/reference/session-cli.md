@@ -59,7 +59,8 @@ including readiness timeouts. Exact fields and text formatting live in
 
 `--project` filters project association, not launch/worktree location. Explicit IDs
 go directly to endpoints without catalog lookup. Nullable metadata remains
-null; absent task names remain omitted. Inspect includes the owning agent's nickname
+null; absent task names and `contextWindow` remain omitted (`contextWindow` is
+JSON-only). Inspect includes the owning agent's nickname
 and current interaction, with `tmux: { socketPath, sessionName } | null`.
 
 Items retain message Markdown and user-input content. Plans and input requests

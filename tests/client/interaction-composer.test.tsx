@@ -74,23 +74,26 @@ it("keeps Send focusable but blocks activation for blank input", async () => {
   expect(textarea).toHaveValue("   ");
 });
 
-it.each([false, true])(
-  "protects IME confirmation and key repeat with enterToSend=%s",
-  (enterToSend) => {
+it("protects IME confirmation and key repeat across send-key preferences", () => {
+  for (const enterToSend of [false, true]) {
     updatePreferences({ enterToSend });
     const handlers = props();
-    render(<InteractionComposer {...handlers} />);
-    const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "中文" } });
-    for (const options of [{ isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
-      fireEvent.keyDown(textarea, { key: "Enter", shiftKey: !enterToSend, ...options });
+    const { unmount } = render(<InteractionComposer {...handlers} />);
+    try {
+      const textarea = screen.getByRole("textbox");
+      fireEvent.change(textarea, { target: { value: "中文" } });
+      for (const options of [{ isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
+        fireEvent.keyDown(textarea, { key: "Enter", shiftKey: !enterToSend, ...options });
+      }
+      expect(handlers.onSendMessage, String(enterToSend)).not.toHaveBeenCalled();
+      expect(textarea, String(enterToSend)).toHaveValue("中文");
+      fireEvent.keyDown(textarea, { key: "Enter", shiftKey: !enterToSend });
+      expect(handlers.onSendMessage, String(enterToSend)).toHaveBeenCalledExactlyOnceWith("中文");
+    } finally {
+      unmount();
     }
-    expect(handlers.onSendMessage).not.toHaveBeenCalled();
-    expect(textarea).toHaveValue("中文");
-    fireEvent.keyDown(textarea, { key: "Enter", shiftKey: !enterToSend });
-    expect(handlers.onSendMessage).toHaveBeenCalledExactlyOnceWith("中文");
-  },
-);
+  }
+});
 
 it("retains the draft after failed delivery", async () => {
   const handlers = props();
