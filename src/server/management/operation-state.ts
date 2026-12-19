@@ -9,7 +9,13 @@ export interface SessionHistoryOperation {
 
 export type OperationContext =
   | { kind: "create"; phase: "resolving" | "launching" }
-  | { kind: "create"; phase: "observing"; target: TmuxBinding; project: string; startedAt: number }
+  | {
+      kind: "create";
+      phase: "observing";
+      target: TmuxBinding;
+      project: string | null;
+      startedAt: number;
+    }
   | { kind: "manage"; phase: "resolving" }
   | { kind: "delete"; phase: "deleting" | "confirming"; nativeId: string }
   | { kind: "archive"; phase: "archiving" | "confirming"; nativeId: string }

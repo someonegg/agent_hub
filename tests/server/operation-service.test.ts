@@ -6,6 +6,7 @@ import type { DomainSession } from "../../src/server/domain/session-domain.js";
 import type { SessionInteractionService } from "../../src/server/interaction/interaction-service.js";
 import { PaneBindingManager } from "../../src/server/interaction/pane-binding-manager.js";
 import { SessionRuntime } from "../../src/server/interaction/session-runtime.js";
+import { attachCommand } from "../../src/server/interaction/tmux-launcher.js";
 import type { InteractionTransport } from "../../src/server/interaction/transport.js";
 import { OperationService } from "../../src/server/management/operation-service.js";
 import type { ManagementSnapshot } from "../../src/server/management/session-manager.js";
@@ -236,6 +237,7 @@ describe("observed management operations", () => {
         expect(await service.get(op.operationId)).toMatchObject({
           status: "unknown",
           error: expect.any(String),
+          attachCommand: attachCommand(target.socketPath, target.sessionName),
         });
       } finally {
         service.close();
@@ -553,9 +555,10 @@ it("starts the binding budget after launch and exposes attach only after 30 seco
   expect((await service.get(op.operationId))?.attachCommand).toBeNull();
   time(430_000);
   await service.poll();
+  const expectedAttach = attachCommand(target.socketPath, target.sessionName);
   expect(await service.get(op.operationId)).toMatchObject({
     status: "pending",
-    attachCommand: expect.stringContaining(target.socketPath),
+    attachCommand: expectedAttach,
   });
   const attached = await service.get(op.operationId);
   expect(attached?.updatedAt).toBe(new Date(430_000).toISOString());
@@ -566,7 +569,7 @@ it("starts the binding budget after launch and exposes attach only after 30 seco
   await service.poll();
   expect(await service.get(op.operationId)).toMatchObject({
     status: "unknown",
-    attachCommand: expect.any(String),
+    attachCommand: expectedAttach,
   });
   expect(service.create(input)).toEqual(await service.get(op.operationId));
 });
@@ -1391,29 +1394,38 @@ describe("creation project and working directories", () => {
   });
 
   it("resumes from the original working directory while retaining project association", async () => {
-    const f = setup();
-    const original = {
-      ...session("original"),
-      workingDirectory: "/working",
-      projectDirectory: "/project",
-    };
-    f.set({ sessions: [original] });
-    const op = f.service.create({ resumeSessionId: original.id, requestId: "split-resume" });
-    await flush();
-    expect(f.manager.resolveDirectory).toHaveBeenCalledWith("/working");
-    expect(f.manager.launch).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workingDirectory: "/working",
-        projectDirectory: "/project",
-        resumeNativeId: original.sourceId,
-      }),
-    );
-    f.set({ sessions: [{ ...session("original", op.operationId), ...original }] });
-    await f.service.poll();
-    expect(await f.service.get(op.operationId)).toMatchObject({
-      status: "succeeded",
-      sessionId: "original",
-    });
+    for (const [index, projectDirectory] of ["/project", null].entries()) {
+      const f = setup();
+      try {
+        const original = {
+          ...session("original"),
+          workingDirectory: "/working",
+          projectDirectory,
+        };
+        f.set({ sessions: [original] });
+        const op = f.service.create({
+          resumeSessionId: original.id,
+          requestId: `split-resume-${index}`,
+        });
+        await flush();
+        expect(f.manager.resolveDirectory).toHaveBeenCalledWith("/working");
+        expect(f.manager.launch).toHaveBeenCalledWith(
+          expect.objectContaining({
+            workingDirectory: "/working",
+            projectDirectory,
+            resumeNativeId: original.sourceId,
+          }),
+        );
+        f.set({ sessions: [{ ...session("original", op.operationId), ...original }] });
+        await f.service.poll();
+        expect(await f.service.get(op.operationId)).toMatchObject({
+          status: "succeeded",
+          sessionId: "original",
+        });
+      } finally {
+        f.service.close();
+      }
+    }
   });
 });
 

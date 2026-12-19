@@ -5,7 +5,7 @@ import { formatNumber, t } from "../i18n";
 export function formatContextWindowCompact({ currentTokens }: SessionContextWindow): string {
   if (currentTokens < 1_000) return String(currentTokens);
   const [divisor, wholeAt, unit] =
-    currentTokens < 1_000_000 ? [1_000, 100_000, "k"] : [1_000_000, 10_000_000, "M"];
+    currentTokens < 999_500 ? [1_000, 100_000, "k"] : [1_000_000, 10_000_000, "M"];
   return `${(currentTokens / divisor).toFixed(currentTokens >= wholeAt ? 0 : 1).replace(/\.0$/, "")}${unit}`;
 }
 
