@@ -51,8 +51,11 @@ their size or mtime changes.
 
 User messages use the text inside `<USER_REQUEST>` when present. The first
 visible user message supplies the title. Assistant messages come from
-`PLANNER_RESPONSE` content and use phase `update` with tool calls or `response`
-otherwise. Thinking, `SYSTEM_MESSAGE`, and ordinary tool records are skipped.
+`PLANNER_RESPONSE` content and use phase `update` while tool calls or
+non-daemon background tasks/subagents are pending, or `response` otherwise
+(pending async IDs clear on matching `SYSTEM_MESSAGE` senders, explicit kill
+calls, or a new `USER_INPUT`). Thinking, `SYSTEM_MESSAGE`, and ordinary tool
+records are skipped.
 
 `ask_question` tool calls in `PLANNER_RESPONSE` emit `user_input` requests and
 pair in `tool_calls` order with subsequent `MODEL` `GENERIC` records; a new
