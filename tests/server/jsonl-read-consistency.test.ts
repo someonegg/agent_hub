@@ -70,38 +70,39 @@ it("fixes EOF and uses the opened inode", async () => {
   );
 });
 
-it.each(["ESTALE", "EISDIR", "ELOOP", "EACCES"])(
-  "bounds Claude file and directory diagnostics for %s",
-  async (code) => {
-    const agent = await createTempDirectory("claude-io-");
-    await mkdir(join(agent, "projects/project"), { recursive: true });
-    await writeFile(
-      join(agent, "projects/project/11111111-2222-4333-8444-555555555555.jsonl"),
-      "{}\n",
-    );
-    const source = await createClaudeSessionSource(agent);
-    const error = Object.assign(new Error(code), { code });
-    expect(isExpectedIoError(error)).toBe(true);
-    try {
+it("bounds Claude file and directory diagnostics for expected I/O errors and rethrows unexpected errors", async () => {
+  const agent = await createTempDirectory("claude-io-");
+  await mkdir(join(agent, "projects/project"), { recursive: true });
+  await writeFile(
+    join(agent, "projects/project/11111111-2222-4333-8444-555555555555.jsonl"),
+    "{}\n",
+  );
+  const source = await createClaudeSessionSource(agent);
+  try {
+    for (const code of ["ESTALE", "EISDIR", "ELOOP", "EACCES"]) {
+      const error = Object.assign(new Error(code), { code });
+      expect(isExpectedIoError(error), code).toBe(true);
       for (const [operation, diagnostic] of [
         ["stat", "session_unavailable"],
         ["project", "project_unavailable"],
         ["readdir", "source_unavailable"],
       ]) {
         hooks.failure = { operation, error };
-        expect((await source.refresh()).diagnostics).toMatchObject([{ code: diagnostic }]);
+        expect((await source.refresh()).diagnostics, `${code}:${operation}`).toMatchObject([
+          { code: diagnostic },
+        ]);
       }
-      const unexpected = Object.assign(new Error("unknown error"), { code: "UNKNOWN" });
-      expect(isExpectedIoError(unexpected)).toBe(false);
-      for (const operation of ["stat", "readdir"]) {
-        hooks.failure = { operation, error: unexpected };
-        await expect(source.refresh()).rejects.toThrow("unknown error");
-      }
-    } finally {
-      hooks.failure = null;
     }
-  },
-);
+    const unexpected = Object.assign(new Error("unknown error"), { code: "UNKNOWN" });
+    expect(isExpectedIoError(unexpected)).toBe(false);
+    for (const operation of ["stat", "readdir"]) {
+      hooks.failure = { operation, error: unexpected };
+      await expect(source.refresh()).rejects.toThrow("unknown error");
+    }
+  } finally {
+    hooks.failure = null;
+  }
+});
 
 it("keeps the head handle through continuation and defers post-stat appends", async () => {
   const root = await createTempDirectory("jsonl-head-eof-");

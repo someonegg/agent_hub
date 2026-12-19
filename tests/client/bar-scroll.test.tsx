@@ -1,5 +1,5 @@
 import { act, fireEvent, render, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { SessionMessagesResponse } from "../../src/shared/api-contract";
 import type { TimelineItem } from "../../src/shared/domain";
@@ -21,10 +21,6 @@ import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 import { baseSession, UPDATE_REVISION } from "./session.fixtures";
 
 // @vitest-environment jsdom
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 function createScrollContainer({
   scrollHeight = 3_000,

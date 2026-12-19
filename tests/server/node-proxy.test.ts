@@ -14,6 +14,7 @@ import { DiffStore } from "../../src/server/hosting/diff-store.js";
 import { hostingRoutes } from "../../src/server/hosting/routes.js";
 import { listenServer, startServer } from "../../src/server/http/create-server.js";
 import { createNodeProxy } from "../../src/server/http/node-proxy.js";
+import { cleanupAfterEach } from "../helpers/cleanup.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
 const session = "same-session-id-on-both-nodes";
@@ -170,6 +171,21 @@ async function fixture(timeoutMs = 5000) {
     { diffPageStatus: proxy.diffPageStatus },
   );
   const stop = () => new Promise<void>((resolve) => hub.close(() => resolve()));
+  let cleaned = false;
+  const cleanup = async () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (hub.listening) await stop();
+    await Promise.all(
+      upstreams.map(({ server, upgrades }) => {
+        for (const peer of upgrades.clients) peer.terminate();
+        upgrades.close();
+        server.closeAllConnections();
+        return new Promise<void>((resolve) => server.close(() => resolve()));
+      }),
+    );
+  };
+  cleanupAfterEach(cleanup);
   return {
     hub,
     url: address(hub),
@@ -177,17 +193,7 @@ async function fixture(timeoutMs = 5000) {
     upstreams,
     hostingDirectory,
     stop,
-    async cleanup() {
-      if (hub.listening) await stop();
-      await Promise.all(
-        upstreams.map(({ server, upgrades }) => {
-          for (const peer of upgrades.clients) peer.terminate();
-          upgrades.close();
-          server.closeAllConnections();
-          return new Promise<void>((resolve) => server.close(() => resolve()));
-        }),
-      );
-    },
+    cleanup,
   };
 }
 
@@ -507,35 +513,56 @@ it("releases upstream requests on client cancellation and Hub shutdown", async (
 });
 
 it("forwards an active upload past the header deadline and times out a stalled upload", async () => {
-  const { url, cleanup } = await fixture(400);
+  const { url, upstreams } = await fixture(400);
   const path = url + "/api/nodes/local/v1/upload";
-  const upload = () => request(path, { method: "POST", headers: { "Content-Length": "4" } });
-  try {
-    const slow = upload();
-    const slowResponse = once(slow, "response");
-    slow.write("a");
-    for (const chunk of ["b", "c"]) {
-      await delay(160);
-      slow.write(chunk);
-    }
-    await delay(160);
-    slow.end("d");
-    const [response] = await slowResponse;
-    expect(response.statusCode).toBe(200);
-    const chunks: Buffer[] = [];
-    for await (const chunk of response) chunks.push(chunk);
-    expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ body: "abcd" });
+  const upload = (length: number) =>
+    request(path, { method: "POST", headers: { "Content-Length": String(length) } });
+  const received: string[] = [];
+  let notifyChunk: (() => void) | null = null;
+  upstreams[0]!.server.once("request", (incoming) => {
+    incoming.on("data", (chunk: Buffer) => {
+      received.push(chunk.toString());
+      notifyChunk?.();
+    });
+  });
+  const waitForBytes = (count: number) =>
+    received.join("").length >= count
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          notifyChunk = () => {
+            if (received.join("").length >= count) {
+              notifyChunk = null;
+              resolve();
+            }
+          };
+        });
 
-    const stalled = upload();
-    const stalledResponse = once(stalled, "response");
-    stalled.write("a");
-    const [timeout] = await stalledResponse;
-    expect(timeout.statusCode).toBe(504);
-    timeout.resume();
-    stalled.destroy();
-  } finally {
-    await cleanup();
+  const slow = upload(5);
+  const slowResponse = once(slow, "response");
+  slow.write("a");
+  let sent = 1;
+  for (const chunk of ["b", "c", "d"]) {
+    await waitForBytes(sent);
+    await delay(120);
+    slow.write(chunk);
+    sent += chunk.length;
   }
+  await waitForBytes(sent);
+  await delay(120);
+  slow.end("e");
+  const [response] = await slowResponse;
+  expect(response.statusCode).toBe(200);
+  const chunks: Buffer[] = [];
+  for await (const chunk of response) chunks.push(chunk);
+  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ body: "abcde" });
+
+  const stalled = upload(4);
+  const stalledResponse = once(stalled, "response");
+  stalled.write("a");
+  const [timeout] = await stalledResponse;
+  expect(timeout.statusCode).toBe(504);
+  timeout.resume();
+  stalled.destroy();
 });
 
 it("forwards an early upload rejection and releases the unfinished upstream request", async () => {

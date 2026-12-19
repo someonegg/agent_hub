@@ -2,11 +2,6 @@
 
 ## Runtime binding and ownership
 
-When invoking runtime CLI commands (create, resume, archive, and delete), Agent
-Hub reads `.ahub-env` from the agent's configuration directory and passes literal
-values to the process. Missing, unreadable, or malformed files are ignored in
-full. Agent Hub's configuration and binding variables take precedence.
-
 ### Binding format and ownership
 
 Codex emits six-line `AHUB_TMUX_BIND_V3` records using `! printf` and shell

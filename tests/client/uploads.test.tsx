@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import type { UploadAttachment } from "../../src/shared/uploads";
 
@@ -18,7 +18,6 @@ const item: UploadAttachment = {
   uploadedAt: "2026-10-26T00:00:00Z",
   path: "/tmp/photo.png",
 };
-afterEach(() => vi.restoreAllMocks());
 function Draft() {
   const draft = useSessionDraft(item.sessionId);
   return (

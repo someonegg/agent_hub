@@ -11,14 +11,14 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { basename, extname, join, resolve, sep } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 
 import type {
   FilePreviewKind,
   FilePreviewResponse,
   TextFilePreviewKind,
 } from "../../shared/api-contract.js";
-import { HostingStore } from "./store.js";
+import { HostingStore, inside } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
 
 const FILE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -81,10 +81,6 @@ export interface HostedFileMetadata {
   createdAt: string;
   url: string;
   downloadUrl: string;
-}
-
-function inside(child: string, parent: string): boolean {
-  return child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 }
 
 function isSafeFilename(name: string): boolean {

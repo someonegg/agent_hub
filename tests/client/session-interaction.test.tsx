@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { api, ApiClientError } from "../../src/client/api/client";
 import { SessionInteraction } from "../../src/client/components/SessionInteraction";
@@ -9,8 +9,6 @@ import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 vi.mock("../../src/client/api/terminal-preview", () => ({
   connectTerminalPreview: () => () => {},
 }));
-afterEach(() => vi.restoreAllMocks());
-
 it.each(["message_not_submitted", "interaction_failed"])(
   "retains drafts and attachments on %s and only expands for unsubmitted messages",
   async (code) => {

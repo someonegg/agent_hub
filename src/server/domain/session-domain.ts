@@ -64,7 +64,6 @@ export type TmuxKey =
   | "C-e"
   | "C-u"
   | "Space"
-  | "End"
   | "Escape";
 
 export type InteractionKeyBindings = Readonly<
@@ -93,7 +92,7 @@ export interface DomainSession {
   readonly title: string;
   readonly workingDirectory: string | null;
   readonly projectDirectory: string | null;
-  taskName?: string | null;
+  readonly taskName?: string | null;
   readonly contextWindow?: SessionContextWindow | null;
   readonly createdAt: string | null;
   readonly updatedAt: string | null;
@@ -105,7 +104,6 @@ export interface DomainSession {
 export type {
   MessageItem as DomainMessageRecord,
   UserInputAnswer as DomainUserInputAnswer,
-  UserInputOption as DomainUserInputOption,
   UserInputQuestion as DomainUserInputQuestion,
   UserInputItem as DomainUserInputRecord,
 } from "../../shared/domain.js";

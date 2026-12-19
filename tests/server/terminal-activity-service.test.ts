@@ -112,16 +112,23 @@ it("invalidates only subscriptions that lost ownership and stops its timer on cl
   expect(listen).toHaveBeenCalledTimes(2);
 });
 
-it.each([
-  { socketPath: "/tmp/other" },
-  { sessionName: "ahub-00000000-0000-0000-0000-000000000002" },
-  { sessionName: "second" },
-])("rebuilds observation when the binding changes: %j", async (change) => {
-  const { service, listen, first } = setup();
-  first.ready();
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(service.read("one", binding)).toBe("idle");
-  expect(service.read("one", { ...binding, ...change })).toBe("unknown");
-  expect(first.close).toHaveBeenCalledOnce();
-  expect(listen).toHaveBeenCalledTimes(2);
+it("rebuilds observation when the binding changes", async () => {
+  for (const change of [
+    { socketPath: "/tmp/other" },
+    { sessionName: "ahub-00000000-0000-0000-0000-000000000002" },
+    { sessionName: "second" },
+  ]) {
+    const context = JSON.stringify(change);
+    const { service, listen, first } = setup();
+    try {
+      first.ready();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(service.read("one", binding), context).toBe("idle");
+      expect(service.read("one", { ...binding, ...change }), context).toBe("unknown");
+      expect(first.close, context).toHaveBeenCalledOnce();
+      expect(listen, context).toHaveBeenCalledTimes(2);
+    } finally {
+      service.close();
+    }
+  }
 });

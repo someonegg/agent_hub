@@ -72,7 +72,7 @@ ahub-cli session exit SESSION_ID --json
 - By default, inspect returns the latest 10 visible records. Use `--after 0` to start from the beginning or `--before <ordinal>` to read earlier records.
 - Follow drains available messages immediately, then long-polls for messages or state changes. `--count N` limits polling rounds, including rounds with no changes.
 - Use continuous follow when the execution tool supports background processes and incremental output; otherwise use finite rounds and continue from the last item ordinal. Allow opportunities to report progress to the user.
-- Follow prints the first result and then only new messages or state changes. Rounds with only an `updatedAt` change are silent. Use inspect to confirm the current state.
+- Follow prints the first result and then only new messages or state changes. Rounds with only `updatedAt` or `contextWindow` changes are silent. Use inspect to confirm the current state.
 - Read `role`, `phase`, `itemType`, and message body. `phase=update` usually indicates progress; `phase=response` signals a reply. Neither idle nor response ends follow; verify completion separately.
 - Input requests include question headers, questions, option labels/descriptions, and an `inputHint`; assistant response Plans retain their full message and add the same hint. Answered responses list selected content in order; cancelled/unavailable responses retain their outcome.
 

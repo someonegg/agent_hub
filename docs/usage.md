@@ -41,7 +41,7 @@ before retrying. The server may still create the session.
 
 Open **…** next to **Session information** for these actions.
 
-- **Archive session:** stop execution and move the session to the archived list.
+- **Archive session:** after confirmation, stop execution and move the session to the archived list (archived sessions cannot be resumed).
 - **Delete session:** permanently remove session history after confirmation.
 - **Handoff binding:** after an agent switches sessions in the same terminal (for example, via `/clear`, `/resume`, or plan execution), use the old session’s menu to transfer the pane binding. Unsent drafts stay with the old session.
 - **Exit session:** stop its connected terminal and retain history.

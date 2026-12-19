@@ -1,14 +1,13 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { CheckpointedJsonlDecoder } from "../../src/server/adapters/shared/jsonl-decoder.js";
-import { MAX_SESSION_DIAGNOSTICS } from "../../src/server/adapters/shared/limits.js";
-
 import {
   appendClaudeRecords,
   claudeDecoderDiagnostics,
   type ClaudeState,
 } from "../../src/server/adapters/claude/session-normalizer.js";
+import { CheckpointedJsonlDecoder } from "../../src/server/adapters/shared/jsonl-decoder.js";
+import { MAX_SESSION_DIAGNOSTICS } from "../../src/server/adapters/shared/limits.js";
 import { createTempDirectory } from "./temp-directories.js";
 
 export async function appendClaudeLines(previous: ClaudeState, lines: readonly string[]) {

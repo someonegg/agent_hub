@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { ArtifactsPage } from "../../src/client/components/ArtifactsPage";
 import { safeUrlTransform } from "../../src/client/components/MessageItem";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 it("only permits exact hosted-page relative links alongside existing absolute protocols", () => {
   const url = `/web/${"a".repeat(32)}/`;
   expect(safeUrlTransform(url)).toBe(url);

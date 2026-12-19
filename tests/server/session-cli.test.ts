@@ -1,12 +1,10 @@
 import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createServer as createSecureServer } from "node:https";
-import type { AddressInfo } from "node:net";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { CommandError } from "../../src/server/cli/command-error.js";
 import {
@@ -14,6 +12,7 @@ import {
   runSessionCommand,
   validateSendMessage,
 } from "../../src/server/cli/session.js";
+import { captureCliOutput, runCliSubprocess, startMockHttpServer } from "../helpers/cli-runner.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "./tls-fixtures.js";
 
@@ -35,89 +34,26 @@ it("parses optional model and effort independently for create and resume", () =>
   }
 });
 
-const servers: ReturnType<typeof createServer>[] = [];
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((done) => {
-          server.closeAllConnections();
-          server.close(() => done());
-        }),
-    ),
-  );
-});
-async function serve(
-  handler: (req: IncomingMessage, res: ServerResponse, body: any) => void,
+function serve(
+  handler: (req: IncomingMessage, res: ServerResponse, body: unknown) => void,
   secure = false,
 ) {
-  const listener = async (req: IncomingMessage, res: ServerResponse) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(chunk);
-    handler(req, res, chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined);
-  };
-  const server = secure
-    ? createSecureServer({ cert: TEST_SERVER_CERTIFICATE, key: TEST_SERVER_KEY }, listener)
-    : createServer(listener);
-  servers.push(server);
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return `${secure ? "https" : "http"}://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return startMockHttpServer(
+    handler,
+    secure ? { cert: TEST_SERVER_CERTIFICATE, key: TEST_SERVER_KEY } : undefined,
+  );
 }
+
 async function cli(args: string[], stdin = "", env: Record<string, string | undefined> = {}) {
+  const overrides: Record<string, string | undefined> = {
+    AGENT_HUB_URL: "http://127.0.0.1:1",
+    ...env,
+  };
   const needsSubprocess = stdin !== "" || args.includes("--stdin") || "NODE_EXTRA_CA_CERTS" in env;
   if (!needsSubprocess) {
-    const stdout: string[] = [];
-    const stderr: string[] = [];
-    const log = vi.spyOn(console, "log").mockImplementation((...parts) => {
-      stdout.push(parts.map(String).join(" "));
-    });
-    const error = vi.spyOn(console, "error").mockImplementation((...parts) => {
-      stderr.push(parts.map(String).join(" "));
-    });
-    const previousExitCode = process.exitCode;
-    const overrides: Record<string, string | undefined> = {
-      AGENT_HUB_URL: "http://127.0.0.1:1",
-      ...env,
-    };
-    const previousEnv = new Map<string, string | undefined>();
-    process.exitCode = 0;
-    for (const [key, value] of Object.entries(overrides)) {
-      previousEnv.set(key, process.env[key]);
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    try {
-      await runSessionCommand(args);
-      return {
-        code: Number(process.exitCode ?? 0),
-        stdout: stdout.length > 0 ? `${stdout.join("\n")}\n` : "",
-        stderr: stderr.length > 0 ? `${stderr.join("\n")}\n` : "",
-      };
-    } finally {
-      process.exitCode = previousExitCode;
-      for (const [key, value] of previousEnv) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-      log.mockRestore();
-      error.mockRestore();
-    }
+    return captureCliOutput(() => runSessionCommand(args), overrides);
   }
-  return new Promise<{ code: number | null; stdout: string; stderr: string }>((done, reject) => {
-    const child = spawn(
-      process.execPath,
-      ["--import", "tsx", "src/server/cli/main.ts", "session", ...args],
-      { env: { ...process.env, AGENT_HUB_URL: "http://127.0.0.1:1", ...env } },
-    );
-    let stdout = "",
-      stderr = "";
-    child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.stderr.on("data", (chunk) => (stderr += chunk));
-    child.on("error", reject);
-    child.on("close", (code) => done({ code, stdout, stderr }));
-    child.stdin.on("error", () => {});
-    child.stdin.end(stdin);
-  });
+  return runCliSubprocess(["session", ...args], { stdin, env: overrides });
 }
 const reply = (res: ServerResponse, value: unknown, status = 200) => {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -293,7 +229,10 @@ it("requires idle for send and keys unless forced, leaving interrupt and handoff
     ["interrupt", "id"],
     ["handoff", "id"],
   ]) {
-    expect((await cli([...args, "--url", base, "--json"], "hello\n")).code).toBe(0);
+    expect(
+      (await cli([...args, "--url", base, "--json"], args.includes("--stdin") ? "hello\n" : ""))
+        .code,
+    ).toBe(0);
   }
   expect(seen).toEqual([
     { url: "/api/v1/sessions/id/messages", body: { message: "hello\n", requireIdle: true } },
@@ -390,13 +329,13 @@ it("waits for lifecycle completion and launch idle, mapping only public results"
     if (req.method === "POST") {
       submits++;
       expect(body).toMatchObject({
+        requestId: expect.any(String),
         projectDirectory: "/project",
         workingDirectory: resolve("relative-working"),
         agent: "second",
         worktree: true,
         permissionMode: "default",
       });
-      expect(body.requestId).toBeTruthy();
       reply(
         res,
         {
@@ -561,7 +500,7 @@ it("uses child IDs directly without catalog requests", async () => {
         total: 0,
       });
     else if (req.url === "/api/v1/sessions") {
-      expect(body.resumeSessionId).toBe("child");
+      expect(body).toMatchObject({ resumeSessionId: "child" });
       reply(res, { status: "succeeded", sessionId: "child" });
     } else reply(res, { status: "succeeded", sessionId: "child" });
   });

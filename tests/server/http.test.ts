@@ -4,7 +4,7 @@ import { request as secureRequest } from "node:https";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { SessionReader } from "../../src/server/application/session-reader.js";
 import { SessionCatalogService } from "../../src/server/catalog/session-catalog-service.js";
@@ -12,6 +12,7 @@ import { LOOPBACK_HOST, type ServerConfig } from "../../src/server/config.js";
 import { createApiRouter } from "../../src/server/http/api-router.js";
 import { createServer, listenServer, startServer } from "../../src/server/http/create-server.js";
 import { SessionUpdatesService } from "../../src/server/updates/session-updates-service.js";
+import { cleanupAfterEach } from "../helpers/cleanup.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import {
   TEST_CA,
@@ -23,19 +24,26 @@ import {
   TEST_UNTRUSTED_CLIENT_KEY,
 } from "./tls-fixtures.js";
 
-const servers: ReturnType<typeof createServer>[] = [];
-
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
-          server.closeAllConnections();
-        }),
-    ),
+function closeServerAfterEach(server: ReturnType<typeof createServer>) {
+  cleanupAfterEach(
+    () =>
+      new Promise<void>((resolve) => {
+        if (!server.listening) {
+          resolve();
+          return;
+        }
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   );
-});
+  return server;
+}
+
+function loggedUrlFrom(log: ReturnType<typeof vi.spyOn>): string {
+  const match = /http:\/\/\S+/.exec(String(log.mock.calls[0]?.[0] ?? ""));
+  expect(match).not.toBeNull();
+  return match![0];
+}
 
 async function start() {
   const clientDirectory = await createTempDirectory("codex-reader-client-");
@@ -49,7 +57,7 @@ async function start() {
     interactionEnabled: false,
   };
   const server = createServer(config);
-  servers.push(server);
+  closeServerAfterEach(server);
   await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
   const { port } = server.address() as AddressInfo;
   return `http://${LOOPBACK_HOST}:${port}`;
@@ -87,7 +95,7 @@ async function startWithRepository(
       updates.close();
     },
   );
-  servers.push(server);
+  closeServerAfterEach(server);
   await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
   const { port } = server.address() as AddressInfo;
   return `http://${LOOPBACK_HOST}:${port}`;
@@ -163,7 +171,7 @@ async function startSecure(requireClientCertificate: boolean): Promise<string> {
     interactionEnabled: false,
   };
   const server = createServer(config);
-  servers.push(server);
+  closeServerAfterEach(server);
   await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
   const { port } = server.address() as AddressInfo;
   return `https://${LOOPBACK_HOST}:${port}`;
@@ -179,7 +187,7 @@ describe("secure HTTP foundation", () => {
       tls: { enabled: false },
       interactionEnabled: false,
     });
-    servers.push(server);
+    closeServerAfterEach(server);
     await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
     const { port } = server.address() as AddressInfo;
     const origin = `http://${LOOPBACK_HOST}:${port}`;
@@ -219,7 +227,8 @@ describe("secure HTTP foundation", () => {
     };
     const occupied = createServer(config);
     const candidate = createServer(config);
-    servers.push(occupied, candidate);
+    closeServerAfterEach(occupied);
+    closeServerAfterEach(candidate);
     await listenServer(occupied, 0, LOOPBACK_HOST);
     const { port } = occupied.address() as AddressInfo;
 
@@ -289,7 +298,7 @@ describe("secure HTTP foundation", () => {
       tls: { enabled: false },
       interactionEnabled: false,
     });
-    servers.push(server);
+    closeServerAfterEach(server);
     await listenServer(server, 0, LOOPBACK_HOST);
     const { port } = server.address() as AddressInfo;
 
@@ -410,7 +419,7 @@ describe("secure HTTP foundation", () => {
       tls: { enabled: false },
       interactionEnabled: false,
     });
-    servers.push(server);
+    closeServerAfterEach(server);
     await listenServer(server, 0, LOOPBACK_HOST);
     const { port } = server.address() as AddressInfo;
     const base = `http://${LOOPBACK_HOST}:${port}`;
@@ -516,25 +525,29 @@ it("serves an optional HTTP listener on the configured host and closes shared se
   await writeFile(join(clientDirectory, "index.html"), "local endpoint");
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const cleanup = vi.fn();
-  const server = await startServer(
-    {
-      host: LOOPBACK_HOST,
-      port: 0,
-      localPort: 0,
-      localHost: "0.0.0.0",
-      agents: [],
-      clientDirectory,
-      tls: { enabled: false },
-      interactionEnabled: false,
-    },
-    async () => false,
-    cleanup,
+  const server = closeServerAfterEach(
+    await startServer(
+      {
+        host: LOOPBACK_HOST,
+        port: 0,
+        localPort: 0,
+        localHost: "0.0.0.0",
+        agents: [],
+        clientDirectory,
+        tls: { enabled: false },
+        interactionEnabled: false,
+      },
+      async () => false,
+      cleanup,
+    ),
   );
-  const loggedUrl = String(log.mock.calls[0][0]).split(" on ")[1];
+  const loggedUrl = loggedUrlFrom(log);
   expect(new URL(loggedUrl).hostname).toBe("0.0.0.0");
   const url = loggedUrl.replace("0.0.0.0", LOOPBACK_HOST);
   log.mockRestore();
-  expect(await (await fetch(url)).text()).toBe("local endpoint");
+  expect(await (await fetch(url, { headers: { connection: "close" } })).text()).toBe(
+    "local endpoint",
+  );
   await new Promise<void>((resolve) => server.close(() => resolve()));
   expect(cleanup).toHaveBeenCalledTimes(1);
   await expect(fetch(url)).rejects.toThrow();
@@ -545,28 +558,30 @@ it("stops both listeners before a pending local response finishes", async () => 
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   let finishResponse!: () => void;
   const cleanup = vi.fn();
-  const server = await startServer(
-    {
-      host: LOOPBACK_HOST,
-      port: 0,
-      localPort: 0,
-      agents: [],
-      clientDirectory,
-      tls: { enabled: false },
-      interactionEnabled: false,
-    },
-    async (_request, response) => {
-      response.writeHead(200);
-      response.write("pending");
-      finishResponse = () => response.end("done");
-      return true;
-    },
-    cleanup,
+  const server = closeServerAfterEach(
+    await startServer(
+      {
+        host: LOOPBACK_HOST,
+        port: 0,
+        localPort: 0,
+        agents: [],
+        clientDirectory,
+        tls: { enabled: false },
+        interactionEnabled: false,
+      },
+      async (_request, response) => {
+        response.writeHead(200);
+        response.write("pending");
+        finishResponse = () => response.end("done");
+        return true;
+      },
+      cleanup,
+    ),
   );
-  const localUrl = String(log.mock.calls[0][0]).split(" on ")[1];
+  const localUrl = loggedUrlFrom(log);
   log.mockRestore();
   const primaryUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const response = await fetch(localUrl);
+  const response = await fetch(localUrl, { headers: { connection: "close" } });
   const closed = vi.fn();
   const closing = new Promise<void>((resolve) =>
     server.close(() => {

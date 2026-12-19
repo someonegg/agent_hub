@@ -31,7 +31,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   service.close();
-  vi.useRealTimers();
 });
 
 function subscribe(target = binding, guard = () => {}) {

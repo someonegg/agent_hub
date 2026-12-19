@@ -66,7 +66,7 @@ async function copySnapshot(from: string, to: string): Promise<void> {
     );
   await copyFile(from, to, constants.COPYFILE_EXCL);
 }
-function inside(child: string, parent: string): boolean {
+export function inside(child: string, parent: string): boolean {
   return child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
 }
 export class HostingStore {

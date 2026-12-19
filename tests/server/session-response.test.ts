@@ -97,9 +97,8 @@ async function setup() {
 }
 
 describe("request-scoped session responses", () => {
-  it.each(["metadata", "items", "updates"] as const)(
-    "uses one pane observation for %s and keeps internal facts out of the response",
-    async (kind) => {
+  it("uses one pane observation for metadata, items, and updates and keeps internal facts out of the response", async () => {
+    for (const kind of ["metadata", "items", "updates"] as const) {
       const f = await setup();
       try {
         const response =
@@ -112,19 +111,19 @@ describe("request-scoped session responses", () => {
             : kind === "metadata"
               ? await f.reader.getSession(f.session.id)
               : await f.reader.messages(f.session.id, { limit: 300 });
-        expect(f.resolveTarget).toHaveBeenCalledTimes(1);
-        expect(response).toMatchObject({
+        expect(f.resolveTarget, kind).toHaveBeenCalledTimes(1);
+        expect(response, kind).toMatchObject({
           session: { status: "live", resume: { allowed: false } },
           interaction: { supported: true, activity: "unknown", state: "connected" },
           revision: expect.any(String),
         });
-        expect(response).not.toHaveProperty("interactionSession");
-        expect(JSON.stringify(response)).not.toContain('"observation"');
+        expect(response, kind).not.toHaveProperty("interactionSession");
+        expect(JSON.stringify(response), kind).not.toContain('"observation"');
       } finally {
         f.close();
       }
-    },
-  );
+    }
+  });
 
   it("makes fresh observations for subsequent reads without prechecking queued input", async () => {
     const f = await setup();

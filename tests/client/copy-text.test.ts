@@ -6,7 +6,6 @@ import { copyText } from "../../src/client/copy-text";
 const execCommandOriginal = document.execCommand;
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   document.execCommand = execCommandOriginal;
   document.body.innerHTML = "";
 });

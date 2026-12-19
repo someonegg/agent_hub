@@ -8,8 +8,6 @@ import { MessageItem, safeUrlTransform } from "../../src/client/components/Messa
 const SAMPLE_ID = "11111111-2222-4333-8444-555555555555";
 
 afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/app/");
 });
 
