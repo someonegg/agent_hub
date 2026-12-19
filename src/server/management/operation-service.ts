@@ -240,10 +240,7 @@ export class OperationService {
         context.phase === "observing" &&
         this.now() - context.startedAt >= LAUNCH_ATTACH_DELAY_MS
       ) {
-        this.#attach(
-          entry,
-          attachCommand(context.target.socketPath, `ahub-${entry.metadata.operationId}`),
-        );
+        this.#attach(entry, attachCommand(context.target.socketPath, context.target.sessionName));
       }
       if (
         (context.kind === "create" && context.phase === "observing") ||
@@ -359,7 +356,7 @@ export class OperationService {
     if (context?.kind === "create" && context.phase === "observing" && status === "unknown") {
       entry.metadata.attachCommand = attachCommand(
         context.target.socketPath,
-        `ahub-${entry.metadata.operationId}`,
+        context.target.sessionName,
       );
     }
     entry.metadata.updatedAt = new Date(this.now()).toISOString();

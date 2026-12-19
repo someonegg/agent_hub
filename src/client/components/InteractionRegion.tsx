@@ -163,6 +163,7 @@ export function InteractionRegion({
         {contextWindow && contextWindowLabel ? (
           <span
             className="context-window-indicator"
+            role="img"
             title={contextWindowLabel}
             aria-label={contextWindowLabel}
           >

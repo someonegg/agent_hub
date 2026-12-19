@@ -105,7 +105,7 @@ export class SessionLaunchExecutor {
           kind: "create",
           phase: "observing",
           target,
-          project: session.projectDirectory ?? directory,
+          project: session.projectDirectory,
           startedAt: this.now(),
         },
         this.now() + this.waitMs.create,

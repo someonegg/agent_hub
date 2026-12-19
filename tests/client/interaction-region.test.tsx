@@ -1024,7 +1024,9 @@ describe("composer entry state", () => {
         contextWindow={{ currentTokens: 28500, maxTokens: 258400 }}
       />,
     );
-    const indicator = screen.getByLabelText("Context window: 28,500 / 258,400 tokens (11%)");
+    const indicator = screen.getByRole("img", {
+      name: "Context window: 28,500 / 258,400 tokens (11%)",
+    });
     expect(indicator).toHaveTextContent("28.5k");
     expect(indicator).toHaveAttribute("title", "Context window: 28,500 / 258,400 tokens (11%)");
 
@@ -1036,8 +1038,20 @@ describe("composer entry state", () => {
         contextWindow={{ currentTokens: 17258, maxTokens: null }}
       />,
     );
-    const withoutLimit = screen.getByLabelText("Context window: 17,258 tokens");
+    const withoutLimit = screen.getByRole("img", { name: "Context window: 17,258 tokens" });
     expect(withoutLimit).toHaveTextContent("17.3k");
+
+    view.rerender(
+      <InteractionRegion
+        {...handlers}
+        previewExpanded={false}
+        activity="idle"
+        contextWindow={{ currentTokens: 999_500, maxTokens: 1_000_000 }}
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: "Context window: 999,500 / 1,000,000 tokens (100%)" }),
+    ).toHaveTextContent("1M");
 
     view.rerender(
       <InteractionRegion
@@ -1047,6 +1061,6 @@ describe("composer entry state", () => {
         contextWindow={null}
       />,
     );
-    expect(screen.queryByLabelText(/Context window:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /Context window:/ })).not.toBeInTheDocument();
   });
 });
