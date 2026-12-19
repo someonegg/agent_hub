@@ -40,6 +40,9 @@ body:has(.session-layout) {
   padding: 0 var(--content-inline-padding) var(--space-small);
   pointer-events: none;
 }
+.session-layout:has(> .interaction-dock:empty) .scroll-nav-layer {
+  padding-bottom: calc(var(--space-large) + env(safe-area-inset-bottom, 0px));
+}
 .scroll-nav-layer:empty {
   display: none;
 }
