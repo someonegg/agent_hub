@@ -5,7 +5,9 @@ The [Codex](../../src/server/adapters/codex/),
 [Antigravity](../../src/server/adapters/agy/) adapters decode complete JSONL lines
 and publish only conversation messages and user input. Metadata,
 pane bindings, and runtime facts are extracted independently of conversation
-publication. See [conversation reads](sessions.md#conversation-reads)
+publication. See [conversation model](sessions.md#conversation-model) for
+timeline item semantics (including assistant `phase`),
+[conversation reads](sessions.md#conversation-reads)
 for pagination and long polling, and [loading guarantees](sessions.md#discovery-and-caching)
 for checkpoints, probe validation, and archive caching.
 
