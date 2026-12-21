@@ -53,7 +53,7 @@ it("shares socket/session clients, parses fragmented notifications, and closes t
   b.close();
   expect(process.kill).toHaveBeenCalledOnce();
 });
-it("ignores terminal input-mode changes and empty synchronized output", async () => {
+it("ignores non-visual terminal control sequences and empty synchronized output", async () => {
   const process = child();
   spawn.mockReturnValue(process);
   const listen = createTmuxPreviewListener();
@@ -66,13 +66,18 @@ it("ignores terminal input-mode changes and empty synchronized output", async ()
     "%output %1 \\033[?2004h\\033[>4;2m",
     "%output %1 \\033[?2004l\\033[?1004h\\033[?1004l",
     "%output %1 \\033[?2004;1004h\\033[?1004;2004l",
+    "%output %1 \\033[?1h\\033[?12l\\033[?25h\\033[?25;2004h\\033[?1000;1002;1003;1006l",
     "%output %1 \\033[>4m\\033[>4;0m\\033[>1u\\033[>u\\033[<1u\\033[<u\\033[=1u\\033[=1;2u",
+    "%output %1 \\033[m\\033[0m\\033[31m\\033[39m\\033[49m\\033[38:2::255:0:0m",
+    "%output %1 \\033[H\\033[37;3H\\033[1;2f\\033[2A\\033[B\\033[3C\\033[D\\033[E\\033[F\\033[4G\\033[5d",
+    "%output %1 \\033[s\\033[u\\0337\\0338\\033[2 q\\033[ q",
     "%output %1 \\033[?2026h\\033[?2026l",
     "%output %1 \\033[?2026h\\033[?2004h\\033[>4;2m\\033[?2026l",
+    "%output %1 \\033[?2026h\\033[39m\\033[49m\\033[0m\\033[37;3H\\033[?25h\\033[?2026l",
     "%output %1 \\033[?2026h\\033[?2026h\\033[?2026l\\033[?2026l",
     "%output %1 ",
     "%extended-output %1 12 : \\033[?2004h\\033[>4;2m",
-    "%extended-output %1 12 flag1 flag2 : \\033[?2026h\\033[?1004h\\033[?2026l",
+    "%extended-output %1 12 flag1 flag2 : \\033[?2026h\\033[39m\\033[37;3H\\033[?25h\\033[?2026l",
   ];
   for (const line of ignored) {
     process.stdout.write(`${line}\n`);
@@ -81,13 +86,19 @@ it("ignores terminal input-mode changes and empty synchronized output", async ()
 
   const reported = [
     "%output %1 \\033[?2004hhello",
-    "%output %1 \\033[31m",
-    "%output %1 \\033[u",
-    "%output %1 \\033[?25h",
-    "%output %1 \\033[?25;2004h",
+    "%output %1 \\033[?2026h\\033[37;3Hx\\033[?2026l",
+    "%output %1 \\033[2J",
+    "%output %1 \\033[K",
+    "%output %1 \\033[1P",
+    "%output %1 \\033[?1049h",
+    "%output %1 \\033[?47l",
+    "%output %1 \\033[?25;1049h",
+    "%output %1 \\033[?1049;25h",
+    "%output %1 \\033c",
     "%output %1 \\033[?2026h",
     "%output %1 \\033[?2026l",
     "%output %1 \\134033[?2004h",
+    "%output %1 \\134033[37;3H",
     "%output %1 \\033[?200",
     "%output %1",
     "%extended-output %1 12 : a : \\033[?2004h",

@@ -17,14 +17,27 @@ export type PreviewListener = (
 
 const OUTPUT_PAYLOAD = /^%output %\d+ (.*)$/;
 const EXTENDED_OUTPUT_PAYLOAD = /^%extended-output %\d+(?: (?!: )\S+)+ : (.*)$/;
-const INPUT_MODE_SEQUENCES =
-  /\\033\[(?:\?(?:1004|2004)(?:;(?:1004|2004))*[hl]|>4(?:;\d+)?m|(?:>\d*|<\d*|=\d+(?:;\d+)?)u)/g;
+const NON_VISUAL_PRIVATE_MODES = "(?:1|12|25|1000|1002|1003|1004|1006|2004)";
+const NON_VISUAL_SEQUENCES = new RegExp(
+  [
+    // Non-screen-switching DEC private modes (cursor visibility/blink, focus, paste, mouse, app cursor keys).
+    `\\\\033\\[\\?${NON_VISUAL_PRIVATE_MODES}(?:;${NON_VISUAL_PRIVATE_MODES})*[hl]`,
+    // Keyboard protocol modes (modifyOtherKeys, Kitty keyboard protocol).
+    `\\\\033\\[(?:>4(?:;\\d+)?m|(?:>\\d*|<\\d*|=\\d+(?:;\\d+)?)u)`,
+    // SGR style/color attributes (standalone SGR does not alter existing cells).
+    `\\\\033\\[[\\d;:]*m`,
+    // Cursor positioning, movement, save/restore, and cursor style (DECSCUSR).
+    `\\\\033\\[(?:[\\d;]*[Hf]|\\d*[ABCDEFGd]|[su]|\\d* q)`,
+    `\\\\033[78]`,
+  ].join("|"),
+  "g",
+);
 const EMPTY_SYNC_OUTPUT = /\\033\[\?2026h\\033\[\?2026l/g;
 
 function hasVisualOutputPayload(line: string): boolean {
   const payload = (OUTPUT_PAYLOAD.exec(line) ?? EXTENDED_OUTPUT_PAYLOAD.exec(line))?.[1];
   if (payload === undefined) return true;
-  let remaining = payload.replace(INPUT_MODE_SEQUENCES, "");
+  let remaining = payload.replace(NON_VISUAL_SEQUENCES, "");
   // Removing an inner wrapper can leave an empty outer wrapper.
   let previous: string;
   do {
