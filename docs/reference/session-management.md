@@ -111,6 +111,10 @@ Adapters require authenticated runtime CLIs on `PATH`:
 Optional `model` accepts any non-empty string without NUL bytes; optional `effort`
 accepts `low`, `medium`, `high`, `xhigh`, or `max`.
 
+For create and resume, Agent Hub disables Codex startup tooltips, Claude Code
+spinner tips and prompt predictions, and Antigravity generation tips for the
+launched process only.
+
 When invoking runtime CLI commands (create, resume, archive, and delete), Agent
 Hub reads `.ahub-env` from the agent's configuration directory and passes literal
 values to the process. Missing, unreadable, or malformed files are ignored in

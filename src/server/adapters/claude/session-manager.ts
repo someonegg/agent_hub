@@ -33,6 +33,7 @@ export class ClaudeSessionManager implements SessionManager {
       throw new Error(TASK_NAME_ERROR);
     const environment = {
       ...(await readLaunchEnvironment(this.configDirectory)),
+      CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "false",
       CLAUDE_CONFIG_DIR: this.configDirectory,
     };
     return this.tmux.launchWithTarget(
@@ -45,7 +46,7 @@ export class ClaudeSessionManager implements SessionManager {
           options.taskName ?? null,
           options.operationId,
         );
-        const command = [this.command];
+        const command = [this.command, "--settings", JSON.stringify({ spinnerTipsEnabled: false })];
         if (options.model !== undefined) command.push(`--model=${options.model}`);
         if (options.effort !== undefined) command.push("--effort", options.effort);
         if (options.resumeNativeId) command.push("--resume", options.resumeNativeId);

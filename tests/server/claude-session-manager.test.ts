@@ -48,6 +48,8 @@ it("passes the binding as the first positional argument across launch modes", as
         expect(cwd, context).toBe("/launch-directory");
         expect(argv, context).toEqual([
           "/custom bin/claude",
+          "--settings",
+          JSON.stringify({ spinnerTipsEnabled: false }),
           ...(permissionMode === "auto" ? ["--model=custom model", "--effort", "high"] : []),
           ...(resume ? ["--resume", nativeId] : []),
           ...(worktree ? ["--worktree"] : []),
@@ -65,6 +67,7 @@ it("passes the binding as the first positional argument across launch modes", as
           })}]`,
         ]);
         expect(env, context).toEqual({
+          CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "false",
           CLAUDE_CONFIG_DIR: directory,
           CLAUDE_ENV_TEST: "hello world",
         });
