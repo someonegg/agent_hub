@@ -93,7 +93,9 @@ confirmation; the recorded JSONL message confirms ownership.
 Activity is null unless connected. Output within five monotonic seconds means
 `working`, otherwise `idle`; initial/failed observations mean `unknown`.
 Activity ignores `%output` and `%extended-output` frames that are empty after
-stripping non-visual terminal input-mode and synchronized-output sequences.
+stripping non-visual terminal control sequences (input/cursor/mouse private
+modes, keyboard protocols, SGR attributes, cursor movement/style) and empty
+synchronized-output wrappers.
 Subscriptions retry on the next read, and reader/interaction reads renew a
 30-minute lease. Activity shares preview control clients without capturing
 frames. Transitions affect reader revisions, repeated working output does not;
