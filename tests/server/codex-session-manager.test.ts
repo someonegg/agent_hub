@@ -9,6 +9,10 @@ import { TmuxLauncher } from "../../src/server/interaction/tmux-launcher.js";
 import { PERMISSION_MODES } from "../../src/shared/permission-mode.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
+function configOverrides(args: readonly string[]) {
+  return args.filter((_, i) => args[i - 1] === "-c");
+}
+
 it("maps Codex launch modes across create and resume", async () => {
   for (const resume of [false, true] as const) {
     for (const permissionMode of PERMISSION_MODES) {
@@ -27,11 +31,11 @@ it("maps Codex launch modes across create and resume", async () => {
         ...(resume ? { resumeNativeId: "00000000-0000-4000-8000-000000000001" } : {}),
       });
       const args = launch.mock.calls[0]![2];
-      const configIndex = args.indexOf("-c");
-      expect(configIndex, label).toBeGreaterThan(0);
-      expect(args[configIndex + 1], label).toBe(
+      expect(configOverrides(args), label).toEqual([
         'projects={ "/project.with dots/\\"quoted\\"\\\\name" = { trust_level = "trusted" } }',
-      );
+        "tui.show_tooltips=false",
+        ...(permissionMode === "auto" ? ['model_reasoning_effort="xhigh"'] : []),
+      ]);
       expect(launch.mock.calls[0]![1], label).toBe(
         resume ? "/worktrees/task" : '/project.with dots/"quoted"\\name',
       );
@@ -44,14 +48,7 @@ it("maps Codex launch modes across create and resume", async () => {
         label,
       ).toEqual(permissionMode === "yolo" ? ["--yolo"] : []);
       expect(args, label).toContain("--worktree");
-      expect(
-        args.filter((arg) => arg === "-c"),
-        label,
-      ).toHaveLength(permissionMode === "auto" ? 2 : 1);
-      if (permissionMode === "auto")
-        expect(args, label).toEqual(
-          expect.arrayContaining(['model_reasoning_effort="xhigh"', "--model=-custom model"]),
-        );
+      if (permissionMode === "auto") expect(args, label).toContain("--model=-custom model");
     }
   }
 });
@@ -75,7 +72,7 @@ it("resumes an explicit UUID in the original CODEX_HOME with an operation bindin
   expect(args.slice(0, 3)).toEqual(["codex", "resume", nativeId]);
   expect(launch.mock.calls[0]![3]).toEqual({ CODEX_HOME: "/original-agent" });
   expect(args).not.toContain("--worktree");
-  expect(args).not.toContain("-c");
+  expect(configOverrides(args)).toEqual(["tui.show_tooltips=false"]);
   expect(args.at(-1)).toContain("54c105aa-3622-45bc-b4c4-e0fa9110d399");
   expect(manager.isValidNativeId(nativeId)).toBe(true);
   for (const resumeNativeId of ["malicious", "", "native:会话/42%"]) {
@@ -131,7 +128,8 @@ appendFileSync(${JSON.stringify(output)}, JSON.stringify(call) + "\\n");
     });
   }
   expect(launch.mock.calls.map((call) => call[2][0])).toEqual([command, command]);
-  for (const [, , args] of launch.mock.calls) expect(args).not.toContain("-c");
+  for (const [, , args] of launch.mock.calls)
+    expect(configOverrides(args)).toEqual(["tui.show_tooltips=false"]);
   await manager.archive(nativeId);
   await manager.delete(nativeId);
   expect(

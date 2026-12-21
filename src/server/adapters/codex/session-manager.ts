@@ -49,6 +49,8 @@ export class CodexSessionManager implements SessionManager {
       ...(this.trustWorkspaceForSession && projectDirectory
         ? ["-c", projectTrustOverride(projectDirectory)]
         : []),
+      "-c",
+      "tui.show_tooltips=false",
       ...(worktree ? ["--worktree"] : []),
       ...(permissionMode === "auto"
         ? ["--approve-for-me"]

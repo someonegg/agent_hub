@@ -60,6 +60,8 @@ it("builds create/resume arguments across permission modes", async () => {
         expect(env, label).toEqual({ HTTPS_PROXY: "http://proxy.local:8080" });
         expect(argv.slice(0, -1), label).toEqual([
           "/custom bin/agy",
+          "--settings",
+          JSON.stringify({ showTips: false }),
           ...(permissionMode === "auto" ? ["--model=custom model", "--effort", "high"] : []),
           ...(resume ? ["--resume", nativeId] : []),
           ...(permissionMode === "auto" ? ["--mode", "auto"] : []),
@@ -97,6 +99,7 @@ it("scopes workspace trust with project directory", async () => {
       .mockImplementation(async (_id, _cwd, prepare) => {
         const args = prepare(target);
         expect(JSON.parse(args[args.indexOf("--settings") + 1]!), label).toEqual({
+          showTips: false,
           trustedWorkspaces,
         });
         return target;
@@ -143,6 +146,7 @@ it("creates a canonicalized detached worktree and retains it on launch failure",
       expect(cwd).toBe(worktree);
       const args = prepare(target);
       expect(JSON.parse(args[args.indexOf("--settings") + 1]!)).toEqual({
+        showTips: false,
         trustedWorkspaces: [worktree, "/project"],
       });
       throw error;

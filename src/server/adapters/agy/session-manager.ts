@@ -68,13 +68,17 @@ export class AgySessionManager implements SessionManager {
           options.taskName ?? null,
           options.operationId,
         );
-        const command = [this.command];
+        let trustedWorkspaces: string[] | undefined;
         if (this.trustWorkspaceForSession) {
-          const trustedWorkspaces = [workingDirectory];
+          trustedWorkspaces = [workingDirectory];
           if (options.projectDirectory && options.projectDirectory !== workingDirectory)
             trustedWorkspaces.push(options.projectDirectory);
-          command.push("--settings", JSON.stringify({ trustedWorkspaces }));
         }
+        const command = [
+          this.command,
+          "--settings",
+          JSON.stringify({ showTips: false, trustedWorkspaces }),
+        ];
         if (options.model !== undefined) command.push(`--model=${options.model}`);
         if (options.effort !== undefined) command.push("--effort", options.effort);
         if (options.resumeNativeId) command.push("--resume", options.resumeNativeId);
