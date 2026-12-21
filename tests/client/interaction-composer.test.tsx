@@ -16,11 +16,10 @@ function props() {
     actionsDisabled: false,
     composerExpanded: true,
     composerFocusRequest: 0,
-    previewExpanded: false,
     error: null,
     onDismissError: vi.fn(),
     onSendMessage: vi.fn().mockResolvedValue(undefined),
-    onExpandPreview: vi.fn(),
+    onCommandSent: vi.fn(),
     scrollToEnd: vi.fn(),
   };
 }
@@ -103,6 +102,7 @@ it("retains the draft after failed delivery", async () => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
   expect(screen.getByRole("textbox")).toHaveValue("/plan");
   expect(handlers.onSendMessage).toHaveBeenCalledExactlyOnceWith("/plan");
+  expect(handlers.onCommandSent).not.toHaveBeenCalled();
 });
 
 it("switches send shortcuts live", async () => {
