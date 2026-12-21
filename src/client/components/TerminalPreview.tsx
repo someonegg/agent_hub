@@ -38,6 +38,7 @@ export function TerminalPreview({
   const [keyError, setKeyError] = useState<unknown>(null);
   const followOutput = useRef(true);
   const scrollOnExpand = useRef(true);
+  const previewBody = useRef<HTMLDivElement | null>(null);
   const previewContent = useRef<HTMLPreElement | null>(null);
   const keyGeneration = useRef(0);
   useLayoutEffect(() => {
@@ -47,8 +48,9 @@ export function TerminalPreview({
       keyGeneration.current = generation + 1;
     };
   }, [previewExpanded]);
-  const sendKey = async (key: InteractionKey) => {
+  const sendKey = async (key: InteractionKey, source: "control" | "keyboard") => {
     if (actionsDisabled || interactionSending) return;
+    if (source === "control") previewBody.current?.focus({ preventScroll: true });
     const generation = keyGeneration.current;
     setKeyError(null);
     try {
@@ -90,7 +92,8 @@ export function TerminalPreview({
     const key = PREVIEW_KEYS[event.key];
     if (!key) return;
     event.preventDefault();
-    void sendKey(key);
+    if (event.key === "Enter" && event.repeat) return;
+    void sendKey(key, "keyboard");
   };
 
   return (
@@ -106,7 +109,7 @@ export function TerminalPreview({
           aria-label={t("interrupt")}
           title={t("interruptWithEsc")}
           aria-disabled={actionsDisabled}
-          onClick={() => void sendKey("interrupt")}
+          onClick={() => void sendKey("interrupt", "control")}
         >
           <svg
             width="24"
@@ -156,6 +159,7 @@ export function TerminalPreview({
       </div>
       {previewExpanded ? (
         <div
+          ref={previewBody}
           id={contentId}
           className="terminal-preview-body"
           tabIndex={0}
@@ -232,7 +236,7 @@ export function TerminalPreview({
                 tabIndex={-1}
                 aria-label={t(label)}
                 aria-disabled={actionsDisabled}
-                onClick={() => void sendKey(key)}
+                onClick={() => void sendKey(key, "control")}
               >
                 <span aria-hidden="true">{glyph}</span>
               </button>

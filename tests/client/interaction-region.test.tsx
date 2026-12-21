@@ -51,6 +51,10 @@ function props(activity: InteractionActivity = null) {
   };
 }
 
+function getPreviewBody(toggle = screen.getByRole("button", { name: "Terminal" })) {
+  return document.getElementById(toggle.getAttribute("aria-controls")!)!;
+}
+
 function StatefulInteractionRegion(
   properties: Omit<ComponentProps<typeof InteractionRegion>, "previewExpanded">,
 ) {
@@ -101,8 +105,7 @@ describe("interaction region", () => {
     await user.click(toggle);
     rerender(<InteractionRegion {...targetProps} previewExpanded />);
     expect(toggle).toHaveFocus();
-    const previewBody = document.getElementById(toggle.getAttribute("aria-controls")!);
-    previewBody?.focus();
+    getPreviewBody(toggle).focus();
     await user.keyboard("{ArrowUp}");
     expect(handlers.onSendKeys).toHaveBeenCalledWith(["up"]);
 
@@ -142,9 +145,9 @@ describe("interaction region", () => {
     await user.click(screen.getByRole("button", { name: "Terminal" }));
     expect(screen.getByRole("button", { name: "Interrupt" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Interrupt" }));
-    expect(screen.getByRole("button", { name: "Interrupt" })).toHaveFocus();
-    expect(handlers.onSendKeys).toHaveBeenNthCalledWith(1, ["interrupt"]);
-    expect(handlers.onSendKeys).toHaveBeenCalledTimes(1);
+    expect(getPreviewBody()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(handlers.onSendKeys.mock.calls).toEqual([[["interrupt"]], [["enter"]]]);
 
     await user.type(screen.getByRole("textbox"), "draft");
     const interrupt = screen.getByRole("button", { name: "Interrupt" });
@@ -201,8 +204,11 @@ describe("interaction region", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
 
-    for (const name of ["Enter", "Up", "Space", "Left", "Down", "Right"]) {
+    const controlNames = ["Enter", "Up", "Space", "Left", "Down", "Right"];
+    const body = getPreviewBody();
+    for (const name of controlNames) {
       await user.click(screen.getByRole("button", { name }));
+      expect(body).toHaveFocus();
     }
     expect(handlers.onSendKeys.mock.calls).toEqual([
       [["enter"]],
@@ -216,7 +222,7 @@ describe("interaction region", () => {
     rerender(<StatefulInteractionRegion {...handlers} actionsDisabled />);
     handlers.onSendKeys.mockClear();
     handlers.onExpandPreview.mockClear();
-    for (const name of ["Enter", "Up", "Space", "Left", "Down", "Right"]) {
+    for (const name of controlNames) {
       const button = screen.getByRole("button", { name });
       expect(button).toBeEnabled();
       expect(button).toHaveAttribute("aria-disabled", "true");
@@ -227,38 +233,60 @@ describe("interaction region", () => {
   });
 });
 
-it("sends slash commands with matching preview expansion and preserves composer focus", async () => {
+it("focuses the terminal only after successful standalone slash commands", async () => {
+  updatePreferences({ enterToSend: true });
   const cases = [
     ["/plan", true],
+    ["/model", true, true],
+    ["/exit", false],
+    ["/quit", false],
+    ["/model custom", false],
     [" /plan", false],
   ] as const;
-  for (const [message, expands] of cases) {
+  for (const [message, expands, alreadyOpen] of cases) {
     try {
       const user = userEvent.setup();
       const handlers = props();
       render(<StatefulInteractionRegion {...handlers} />);
       const textarea = screen.getByRole("textbox");
       const toggle = screen.getByRole("button", { name: "Terminal" });
+      if (alreadyOpen) await user.click(toggle);
       textarea.focus();
       fireEvent.change(textarea, { target: { value: message } });
-      await act(async () => fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true }));
+      await act(async () => fireEvent.keyDown(textarea, { key: "Enter" }));
       expect(handlers.onSendMessage).toHaveBeenCalledWith(message);
       expect(toggle).toHaveAttribute("aria-expanded", String(expands));
-      expect(handlers.onExpandPreview).toHaveBeenCalledTimes(expands ? 1 : 0);
-      expect(textarea).toHaveFocus();
+      expect(handlers.onExpandPreview).toHaveBeenCalledTimes(expands && !alreadyOpen ? 1 : 0);
       if (expands) {
-        document.getElementById(toggle.getAttribute("aria-controls")!)!.focus();
-        await user.keyboard("{ArrowDown}");
-        expect(handlers.onSendKeys).toHaveBeenCalledWith(["down"]);
+        const body = getPreviewBody(toggle);
+        expect(body).toHaveFocus();
+        expect(fireEvent.keyDown(body, { key: "Enter", repeat: true })).toBe(false);
+        expect(handlers.onSendKeys).not.toHaveBeenCalled();
+        fireEvent.keyUp(body, { key: "Enter" });
+        await user.keyboard("{Enter}{ArrowDown}");
+        fireEvent.keyDown(body, { key: "ArrowDown", repeat: true });
+        expect(handlers.onSendKeys.mock.calls).toEqual([[["enter"]], [["down"]], [["down"]]]);
         await user.click(toggle);
         await user.click(toggle);
         expect(toggle).toHaveFocus();
-      }
+      } else expect(textarea).toHaveFocus();
     } finally {
       cleanup();
       sessionStorage.clear();
     }
   }
+});
+
+it("opens the terminal without taking focus back if the user moved on during delivery", async () => {
+  const handlers = props();
+  render(<StatefulInteractionRegion {...handlers} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox"), "/help");
+  const toggle = screen.getByRole("button", { name: "Terminal" });
+  handlers.onSendMessage.mockImplementationOnce(async () => toggle.focus());
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(toggle).toHaveFocus();
 });
 
 it("keeps an expanded preview open and preserves edits made during delivery", async () => {
@@ -294,7 +322,7 @@ it("keeps an expanded preview open and preserves edits made during delivery", as
 it("collapses the preview with its close button even while busy and restores toggle focus", () => {
   const handlers = props();
   render(<InteractionRegion {...handlers} previewExpanded actionsDisabled />);
-  const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
+  const body = getPreviewBody();
   body.focus();
   fireEvent.click(screen.getByRole("button", { name: "Collapse terminal" }));
   expect(handlers.onTogglePreview).toHaveBeenCalledExactlyOnceWith();
@@ -328,7 +356,7 @@ it("ignores composer Escape while preserving preview, focus and draft", async ()
 it("sends interrupt from Escape in the preview but not while actions are disabled", () => {
   const handlers = props();
   const view = render(<InteractionRegion {...handlers} previewExpanded />);
-  const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
+  const body = getPreviewBody();
   expect(fireEvent.keyDown(body, { key: "Escape" })).toBe(false);
   expect(handlers.onSendKeys).toHaveBeenCalledExactlyOnceWith(["interrupt"]);
   view.rerender(<InteractionRegion {...handlers} previewExpanded actionsDisabled />);
@@ -340,7 +368,7 @@ it("sends interrupt from Escape in the preview but not while actions are disable
 it("preserves editing and unrelated keyboard actions and blocks sends while busy or folded", () => {
   const handlers = props();
   const view = render(<InteractionRegion {...handlers} previewExpanded />);
-  const body = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
+  const body = getPreviewBody();
   for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey", "isComposing"]) {
     for (const key of ["Enter", "Escape", "0", "9"]) {
       expect(fireEvent.keyDown(body, { key, [modifier]: true })).toBe(true);
@@ -403,7 +431,7 @@ describe("composer uploads", () => {
       expect(button).toHaveAttribute("aria-disabled", "false");
       fireEvent.click(button);
     }
-    const previewBody = screen.getByRole("group", { name: "Terminal controls" }).parentElement!;
+    const previewBody = getPreviewBody();
     for (const key of ["Enter", " ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"])
       fireEvent.keyDown(previewBody, { key });
     fireEvent.keyDown(input, { key: "Enter", shiftKey: true });

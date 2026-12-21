@@ -19,12 +19,11 @@ export function InteractionComposer({
   interactionSending = false,
   composerExpanded,
   composerFocusRequest,
-  previewExpanded,
   error,
   errorDetail,
   onDismissError,
   onSendMessage,
-  onExpandPreview,
+  onCommandSent,
   scrollToEnd,
 }: {
   sessionId: string;
@@ -32,18 +31,15 @@ export function InteractionComposer({
   interactionSending?: boolean;
   composerExpanded: boolean;
   composerFocusRequest: number;
-  previewExpanded: boolean;
   error: string | null;
   errorDetail?: unknown;
   onDismissError: () => void;
   onSendMessage: (message: string) => Promise<void>;
-  onExpandPreview: () => void;
+  onCommandSent: (focus: boolean) => void;
   scrollToEnd: () => void;
 }) {
   useTranslation();
   const { enterToSend } = usePreferences();
-  const previewIsExpanded = useRef(previewExpanded);
-  previewIsExpanded.current = previewExpanded;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -100,13 +96,15 @@ export function InteractionComposer({
       /^\/[A-Za-z]+$/.test(command) &&
       command !== "/exit" &&
       command !== "/quit";
+    const previousFocus = document.activeElement;
     await onSendMessage(outgoingMessage);
+    const canMoveFocus =
+      document.activeElement === previousFocus && composer.current?.value === message;
     clearSentMessage();
     requestAnimationFrame(() => {
       if (mounted.current) scrollToEnd();
     });
-    if (!mounted.current || !shouldExpandPreview || previewIsExpanded.current) return;
-    onExpandPreview();
+    if (mounted.current && shouldExpandPreview) onCommandSent(canMoveFocus);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // WebKit may report IME-confirming keys after composition has ended.

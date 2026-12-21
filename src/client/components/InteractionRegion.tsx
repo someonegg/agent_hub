@@ -111,6 +111,11 @@ export function InteractionRegion({
     }
   };
   const previewContentId = useId();
+  const [previewFocusRequest, setPreviewFocusRequest] = useState(0);
+  useLayoutEffect(() => {
+    if (previewFocusRequest > 0)
+      document.getElementById(previewContentId)?.focus({ preventScroll: true });
+  }, [previewContentId, previewFocusRequest]);
   const previewToggle = useRef<HTMLButtonElement | null>(null);
   const previewElement = (
     <TerminalPreview
@@ -227,12 +232,14 @@ export function InteractionRegion({
           interactionSending={interactionSending}
           composerExpanded={inputExpanded}
           composerFocusRequest={composerFocusRequest}
-          previewExpanded={previewExpanded}
           error={error}
           errorDetail={errorDetail}
           onDismissError={onDismissError}
           onSendMessage={onSendMessage}
-          onExpandPreview={onExpandPreview}
+          onCommandSent={(focus) => {
+            if (!document.getElementById(previewContentId)) onExpandPreview();
+            if (focus) setPreviewFocusRequest((value) => value + 1);
+          }}
           scrollToEnd={scrollToEnd}
         />
       </div>
