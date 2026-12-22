@@ -19,6 +19,7 @@ import type { MessageItem as Message } from "../../shared/domain";
 import { supportsUploadThumbnail } from "../../shared/uploads";
 
 import { t } from "../i18n";
+import { remarkSingleDollarMath } from "../markdown-math";
 import { nodePagePath } from "../node-path";
 import { type ParsedUploadLine, splitLeadingUploadLines } from "../upload-lines";
 import { EventTime } from "./EventTime";
@@ -27,11 +28,12 @@ import { MarkdownLinkAddress } from "./MarkdownLinkAddress";
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const LINE_BREAK_HTML = /^<br\s*\/?>$/i;
-const REMARK_PLUGINS = [
+const REMARK_PLUGINS: ComponentProps<typeof ReactMarkdown>["remarkPlugins"] = [
   remarkGfm,
   remarkCjkFriendly,
   remarkCjkFriendlyGfmStrikethrough,
-  remarkMath,
+  [remarkMath, { singleDollarTextMath: false }],
+  remarkSingleDollarMath,
 ];
 const REHYPE_PLUGINS = [rehypeKatex];
 const PREVIEW_PARSE_OPTIONS = {
