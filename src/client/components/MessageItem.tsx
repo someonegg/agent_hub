@@ -28,16 +28,21 @@ import { MarkdownLinkAddress } from "./MarkdownLinkAddress";
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const LINE_BREAK_HTML = /^<br\s*\/?>$/i;
+const STRIKETHROUGH_OPTIONS = { singleTilde: false };
 const REMARK_PLUGINS: ComponentProps<typeof ReactMarkdown>["remarkPlugins"] = [
-  remarkGfm,
+  [remarkGfm, STRIKETHROUGH_OPTIONS],
   remarkCjkFriendly,
-  remarkCjkFriendlyGfmStrikethrough,
+  [remarkCjkFriendlyGfmStrikethrough, STRIKETHROUGH_OPTIONS],
   [remarkMath, { singleDollarTextMath: false }],
   remarkSingleDollarMath,
 ];
 const REHYPE_PLUGINS = [rehypeKatex];
 const PREVIEW_PARSE_OPTIONS = {
-  extensions: [gfm(), cjkFriendlyExtension(), gfmStrikethroughCjkFriendly()],
+  extensions: [
+    gfm(STRIKETHROUGH_OPTIONS),
+    cjkFriendlyExtension(),
+    gfmStrikethroughCjkFriendly(STRIKETHROUGH_OPTIONS),
+  ],
   mdastExtensions: [gfmFromMarkdown()],
 };
 // Keep the parsed destination available after ReactMarkdown filters and encodes hrefs.
