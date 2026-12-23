@@ -76,6 +76,7 @@ export interface InteractionKeyStep {
 }
 
 export type DomainAgentInteraction = {
+  readonly contextCommand?: string;
   /** Adapter-owned steps, executed as one ordered transport operation. */
   interruptSteps(): readonly InteractionKeyStep[];
   readonly transport: "tmux";

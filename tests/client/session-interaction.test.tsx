@@ -2,6 +2,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import type { InteractionActivity } from "../../src/shared/api-contract";
+
 import { api, ApiClientError } from "../../src/client/api/client";
 import { SessionInteraction } from "../../src/client/components/SessionInteraction";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
@@ -117,3 +119,92 @@ it.each(["message", "keys", "interrupt"] as const)(
     expect(sendKeys).toHaveBeenCalledTimes(initialKeyWrites + 1);
   },
 );
+
+function expectFocusedTerminal() {
+  const toggle = screen.getByRole("button", { name: "Terminal" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toHaveFocus();
+}
+
+it("runs the context shortcut in every activity state, preserving drafts and focusing the terminal", async () => {
+  const send = vi.spyOn(api, "sendMessage").mockResolvedValue(undefined);
+  const optimistic = vi.fn();
+  const panel = (activity: InteractionActivity) => (
+    <SessionDraftProvider>
+      <SessionInteraction
+        sessionId="context"
+        activity={activity}
+        contextWindow={{ currentTokens: 50, maxTokens: 100 }}
+        contextCommand="/status"
+        onMessagePreview={optimistic}
+      />
+    </SessionDraftProvider>
+  );
+  const { rerender } = render(panel(null));
+  const label = "Context window: 50 / 100 tokens (50%)";
+  const shortcut = screen.getByRole("button", { name: label });
+  expect(shortcut).toHaveAttribute("title", label);
+  const composer = screen.getByRole("textbox");
+  fireEvent.change(composer, { target: { value: "draft" } });
+  for (const [index, activity] of (["unknown", "working", "idle"] as const).entries()) {
+    rerender(panel(activity));
+    expect(shortcut).toHaveAttribute("aria-disabled", "false");
+    shortcut.focus();
+    await act(async () => fireEvent.click(shortcut));
+    expect(send).toHaveBeenCalledTimes(index + 1);
+    expect(send).toHaveBeenLastCalledWith("context", "/status");
+    expectFocusedTerminal();
+    expect(composer).toHaveValue("draft");
+    expect(optimistic).not.toHaveBeenCalled();
+  }
+});
+
+it("shows the terminal silently on shortcut failure and respects focus changes during retry", async () => {
+  let finish!: () => void;
+  const send = vi
+    .spyOn(api, "sendMessage")
+    .mockRejectedValueOnce(new Error("failed"))
+    .mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+  render(
+    <SessionInteraction
+      sessionId="context"
+      activity="idle"
+      contextCommand="/context"
+      contextWindow={{ currentTokens: 50, maxTokens: null }}
+    />,
+  );
+  const shortcut = screen.getByRole("button", { name: "Context window: 50 tokens" });
+  shortcut.focus();
+  await act(async () => fireEvent.click(shortcut));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expectFocusedTerminal();
+  shortcut.focus();
+  fireEvent.click(shortcut);
+  expect(shortcut).toHaveAttribute("aria-disabled", "true");
+  expect(shortcut).toHaveFocus();
+  fireEvent.click(shortcut);
+  expect(send).toHaveBeenCalledTimes(2);
+  const composer = screen.getByRole("textbox");
+  composer.focus();
+  await act(async () => finish());
+  expect(screen.getByRole("button", { name: "Terminal" })).toHaveAttribute("aria-expanded", "true");
+  expect(composer).toHaveFocus();
+});
+
+it("clears a preview command and focuses the terminal even when delivery fails", async () => {
+  vi.spyOn(api, "sendMessage").mockRejectedValue(
+    new ApiClientError(409, "message_not_submitted", "failed"),
+  );
+  render(<SessionInteraction sessionId="commands" />);
+  const composer = screen.getByRole("textbox");
+  composer.focus();
+  fireEvent.change(composer, { target: { value: "/status" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+  expect(composer).toHaveValue("");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expectFocusedTerminal();
+});

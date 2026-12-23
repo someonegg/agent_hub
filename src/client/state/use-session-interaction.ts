@@ -49,7 +49,8 @@ export function useSessionInteraction(sessionId: string) {
     error,
     errorDetail: error === null ? null : errorDetail,
     clearError: () => setError(null),
-    sendMessage: (message: string) => act(() => api.sendMessage(sessionId, message)),
+    sendMessage: (message: string, options?: { reportError?: boolean }) =>
+      act(() => api.sendMessage(sessionId, message), options),
     sendTerminalKeys: (keys: readonly InteractionKey[]) =>
       act(() => api.sendKeys(sessionId, keys), { reportError: false }),
   };

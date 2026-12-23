@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { agyInteraction } from "../../src/server/adapters/agy/interaction.js";
 import { claudeInteraction } from "../../src/server/adapters/claude/interaction.js";
+import { codexInteraction } from "../../src/server/adapters/codex/interaction-parser.js";
 import {
   DEFAULT_KEY_BINDINGS as CODEX_INTERACTION_KEY_BINDINGS,
   interruptSteps as codexInterruptSteps,
@@ -149,6 +151,15 @@ describe("session interaction policy", () => {
       attachCommand: `tmux -S '/tmp/ahub.sock' attach-session -t '=${SESSION_NAME}:'`,
       state: "connected",
     });
+    for (const [interaction, contextCommand] of [
+      [codexInteraction(), "/status"],
+      [claudeInteraction(null, null), "/context"],
+      [agyInteraction(null, null, null), "/context"],
+    ] as const) {
+      expect(
+        await service.describeSnapshot("session", { ...boundSession(), interaction }),
+      ).toMatchObject({ state: "connected", contextCommand });
+    }
     await service.sendMessage("session", "hello");
     await service.handoffPaneBinding("session");
     await service.sendKeys("session", [

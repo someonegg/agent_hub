@@ -187,6 +187,9 @@ export class SessionInteractionService {
         if (observed.replacement === null)
           return {
             ...response("connected", observed.target),
+            ...(session.interaction?.contextCommand
+              ? { contextCommand: session.interaction.contextCommand }
+              : {}),
             activity: this.#activity.read(sessionId, observed.target),
           };
         try {

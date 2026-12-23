@@ -94,14 +94,14 @@ it("protects IME confirmation and key repeat across send-key preferences", () =>
   }
 });
 
-it("retains the draft after failed delivery", async () => {
+it("retains the draft after failed message delivery", async () => {
   const handlers = props();
   handlers.onSendMessage.mockRejectedValueOnce(new Error("offline"));
   render(<InteractionComposer {...handlers} />);
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "/plan" } });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "hello" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-  expect(screen.getByRole("textbox")).toHaveValue("/plan");
-  expect(handlers.onSendMessage).toHaveBeenCalledExactlyOnceWith("/plan");
+  expect(screen.getByRole("textbox")).toHaveValue("hello");
+  expect(handlers.onSendMessage).toHaveBeenCalledExactlyOnceWith("hello");
   expect(handlers.onCommandSent).not.toHaveBeenCalled();
 });
 

@@ -5,6 +5,7 @@ import { MAX_INTERACTION_MESSAGE_BYTES } from "../../shared/api-contract";
 
 import { formatNumber, t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
+import { slashCommandKind } from "../slash-command";
 import { usePreferences } from "../state/preferences";
 import { useSessionDraft } from "../state/session-drafts";
 import { useAttachmentUpload } from "../state/use-attachment-upload";
@@ -90,12 +91,7 @@ export function InteractionComposer({
   const messageIsBlank = !attachments.length && message.trim().length === 0;
   const send = async () => {
     if (inputBlocked() || messageIsBlank || messageTooLarge) return;
-    const command = message.trimEnd();
-    const shouldExpandPreview =
-      !attachments.length &&
-      /^\/[A-Za-z]+$/.test(command) &&
-      command !== "/exit" &&
-      command !== "/quit";
+    const shouldExpandPreview = slashCommandKind(outgoingMessage) === "preview";
     const previousFocus = document.activeElement;
     await onSendMessage(outgoingMessage);
     const canMoveFocus =

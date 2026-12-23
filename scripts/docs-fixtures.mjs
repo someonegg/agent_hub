@@ -22,6 +22,7 @@ export const docsSession = {
 export const connectedInteraction = {
   supported: true,
   activity: "working",
+  contextCommand: "/status",
   state: "connected",
   supersededBySessionId: null,
   attachCommand: "tmux attach -t atlas-dashboard",
