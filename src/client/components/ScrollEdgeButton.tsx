@@ -17,7 +17,6 @@ import { SessionTurnPicker } from "./SessionTurnPicker";
 const EMPTY_TURNS: readonly SessionTurn[] = [];
 const BOTTOM_SNAP_PX = 16;
 const MIN_TURNS_FOR_PICKER = 2;
-const SCROLL_ACTIVE_MS = 1200;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 interface ScrollEdgeButtonProps {
@@ -35,7 +34,6 @@ export function ScrollEdgeButton({
   const [edge, setEdge] = useState<ScrollEdge | null>(() => getFarthestScrollEdge(scrollTarget));
   const [currentTurnIndex, setCurrentTurnIndex] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [scrollActive, setScrollActive] = useState(false);
 
   const tracker = useRef<ReturnType<typeof createScrollEdgeTracker> | null>(null);
   const turnsRef = useRef(turns);
@@ -88,16 +86,12 @@ export function ScrollEdgeButton({
     }
     const sample = createScrollEdgeTracker(scrollTarget);
     tracker.current = sample;
-    let adjustedScrollTop: number | null = null;
-    let scrollActiveTimer: ReturnType<typeof setTimeout> | undefined;
     const onAdjustment = (event: Event) => {
       turnPinned.current = false;
-      adjustedScrollTop = scrollTarget.scrollTop;
       if (event instanceof CustomEvent) setEdge(sample(event.detail));
       syncCurrentTurn();
     };
     const onUserScrollIntent = () => {
-      adjustedScrollTop = null;
       if (turnPinned.current) {
         turnPinned.current = false;
         scheduleTurnSync();
@@ -109,32 +103,17 @@ export function ScrollEdgeButton({
     const onKeyDown = (event: KeyboardEvent) => {
       if (SCROLL_KEYS.has(event.key)) onUserScrollIntent();
     };
-    const onScroll = () => {
+    const syncNavigation = () => {
       syncEdge();
       scheduleTurnSync();
-      const adjustedTop = adjustedScrollTop;
-      adjustedScrollTop = null;
-      if (adjustedTop === null || Math.abs(scrollTarget.scrollTop - adjustedTop) > 1) {
-        setScrollActive(true);
-        clearTimeout(scrollActiveTimer);
-        scrollActiveTimer = setTimeout(() => {
-          scrollActiveTimer = undefined;
-          setScrollActive(false);
-        }, SCROLL_ACTIVE_MS);
-      }
     };
     syncEdge();
     syncCurrentTurn();
     const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(() => {
-            syncEdge();
-            scheduleTurnSync();
-          });
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncNavigation);
     observer?.observe(scrollTarget);
     if (scrollTarget.firstElementChild) observer?.observe(scrollTarget.firstElementChild);
-    scrollTarget.addEventListener("scroll", onScroll, { passive: true });
+    scrollTarget.addEventListener("scroll", syncNavigation, { passive: true });
     scrollTarget.addEventListener("wheel", onUserScrollIntent, { passive: true });
     scrollTarget.addEventListener("touchstart", onUserScrollIntent, { passive: true });
     scrollTarget.addEventListener("pointerdown", onPointerDown, { passive: true });
@@ -146,10 +125,8 @@ export function ScrollEdgeButton({
         cancelAnimationFrame(turnSyncFrame.current);
         turnSyncFrame.current = null;
       }
-      clearTimeout(scrollActiveTimer);
-      setScrollActive(false);
       observer?.disconnect();
-      scrollTarget.removeEventListener("scroll", onScroll);
+      scrollTarget.removeEventListener("scroll", syncNavigation);
       scrollTarget.removeEventListener("wheel", onUserScrollIntent);
       scrollTarget.removeEventListener("touchstart", onUserScrollIntent);
       scrollTarget.removeEventListener("pointerdown", onPointerDown);
@@ -196,12 +173,11 @@ export function ScrollEdgeButton({
     current: clampedIndex + 1,
     total: totalLabel,
   });
-  const active = pickerOpen || scrollActive;
 
   return (
     <div className="scroll-nav-region">
       <div
-        className={active ? "scroll-nav-pill active" : "scroll-nav-pill"}
+        className="scroll-nav-pill"
         role={showTurns ? "group" : undefined}
         aria-label={showTurns ? t("turnNavigation") : undefined}
       >

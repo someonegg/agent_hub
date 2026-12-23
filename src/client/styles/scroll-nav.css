@@ -12,37 +12,13 @@
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   border: 1px solid color-mix(in srgb, var(--mist) 85%, transparent);
   box-shadow: 0 2px 8px rgba(24, 38, 45, 0.08);
   padding: 2px;
   gap: 2px;
   max-width: 100%;
-  opacity: 0.72;
-  transition:
-    opacity 180ms ease,
-    background-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.scroll-nav-pill.active,
-.scroll-nav-pill:focus-within {
-  opacity: 1;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  box-shadow:
-    0 4px 12px rgba(24, 38, 45, 0.1),
-    0 1px 3px rgba(24, 38, 45, 0.06);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .scroll-nav-pill:hover {
-    opacity: 1;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    box-shadow:
-      0 4px 12px rgba(24, 38, 45, 0.1),
-      0 1px 3px rgba(24, 38, 45, 0.06);
-  }
 }
 
 .scroll-edge-button,
@@ -102,9 +78,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scroll-nav-pill {
-    transition: none;
-  }
   .turn-jump-highlight {
     animation: none;
     background: color-mix(in srgb, var(--current) 12%, transparent);
