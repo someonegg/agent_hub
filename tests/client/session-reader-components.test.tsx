@@ -533,6 +533,10 @@ describe("session reader components", () => {
             "",
             "含代码**`foo**bar`（测试）**后文，含链接**[文档](https://example.com)（说明）**后文，~~旧方案（v1）~~新方案。",
             "",
+            "2~3 小时流程，2~3 GB 资产。",
+            "",
+            "（~60 次请求）：**~$0.00002**",
+            "",
             "纯英文foo**bar)**baz不误伤",
           ].join("\n"),
         }}
@@ -546,6 +550,7 @@ describe("session reader components", () => {
       "透明度日志",
       "foo**bar（测试）",
       "文档（说明）",
+      "~$0.00002",
     ]);
     expect([...container.querySelectorAll("del")].map((node) => node.textContent)).toEqual([
       "旧方案（v1）",
@@ -555,6 +560,8 @@ describe("session reader components", () => {
       "href",
       "https://example.com",
     );
+    expect(container).toHaveTextContent("2~3 小时流程，2~3 GB 资产。");
+    expect(container).toHaveTextContent("（~60 次请求）：~$0.00002");
     expect(container).toHaveTextContent("纯英文foo**bar)**baz不误伤");
   });
 
@@ -562,6 +569,7 @@ describe("session reader components", () => {
     expect(
       planPreview("而**飞地（Enclave）**证明，这是**“全链路”**隐私，~~旧方案（v1）~~新方案。"),
     ).toBe("而飞地（Enclave）证明，这是“全链路”隐私，旧方案（v1）新方案。");
+    expect(planPreview("30~60 分钟流程，~500 MB 资产。")).toBe("30~60 分钟流程，~500 MB 资产。");
   });
 });
 
