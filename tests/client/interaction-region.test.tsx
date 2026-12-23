@@ -233,7 +233,7 @@ describe("interaction region", () => {
   });
 });
 
-it("focuses the terminal only after successful standalone slash commands", async () => {
+it("focuses the terminal for standalone slash commands except exit and quit", async () => {
   updatePreferences({ enterToSend: true });
   const cases = [
     ["/plan", true],

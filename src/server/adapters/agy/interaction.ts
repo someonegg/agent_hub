@@ -13,6 +13,7 @@ export function agyInteraction(
 ): DomainAgentInteraction {
   return {
     transport: "tmux",
+    contextCommand: "/context",
     bindingCommand: (target) =>
       formatAgyBindingMessage(target, projectDirectory, workingDirectory, taskName),
     interruptSteps,

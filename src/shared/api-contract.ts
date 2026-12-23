@@ -88,6 +88,7 @@ export type InteractionResponse =
       tmux?: TmuxTarget | null;
       state: InteractionState;
       activity: InteractionActivity;
+      contextCommand?: string;
       supersededBySessionId: string | null;
       attachCommand: string | null;
     };

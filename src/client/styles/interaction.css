@@ -44,6 +44,19 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+button.context-window-indicator {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+button.context-window-indicator[aria-disabled="true"] {
+  opacity: 1;
+  cursor: default;
+}
+button.context-window-indicator:focus-visible {
+  outline-offset: 2px;
+}
 .context-window-icon {
   flex: 0 0 auto;
 }

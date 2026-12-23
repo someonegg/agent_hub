@@ -25,6 +25,7 @@ interface InteractionRegionProps {
   previewTarget?: HTMLElement | null;
   messageScroll?: HTMLElement | null;
   activity?: InteractionActivity;
+  onSendContextCommand?: () => Promise<void>;
   contextWindow?: SessionContextWindow | null;
   actionsDisabled: boolean;
   // Sending suppresses concurrent actions without disabling controls.
@@ -53,6 +54,7 @@ export function InteractionRegion({
   previewTarget,
   messageScroll,
   activity = null,
+  onSendContextCommand,
   contextWindow = null,
   actionsDisabled,
   interactionSending = false,
@@ -136,9 +138,58 @@ export function InteractionRegion({
       }}
     />
   );
-  const contextWindowLabel = contextWindow
-    ? `${t("contextWindow")}: ${formatContextWindowDetail(contextWindow)}`
-    : null;
+  const onCommandSent = (focus: boolean) => {
+    if (!document.getElementById(previewContentId)) onExpandPreview();
+    if (focus) setPreviewFocusRequest((value) => value + 1);
+  };
+  const contextCommandDisabled = actionsDisabled || interactionSending;
+  const sendContextCommand = async () => {
+    if (!onSendContextCommand || contextCommandDisabled) return;
+    const previousFocus = document.activeElement;
+    await onSendContextCommand();
+    onCommandSent(document.activeElement === previousFocus);
+  };
+  function renderContextIndicator() {
+    if (!contextWindow) return null;
+    const label = `${t("contextWindow")}: ${formatContextWindowDetail(contextWindow)}`;
+    const props = { className: "context-window-indicator", title: label, "aria-label": label };
+    const indicator = (
+      <>
+        <svg
+          className="context-window-icon"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m12 3 9 4.5-9 4.5-9-4.5Z" />
+          <path d="m3 12 9 4.5 9-4.5" />
+          <path d="m3 16.5 9 4.5 9-4.5" />
+        </svg>
+        <span>{formatContextWindowCompact(contextWindow)}</span>
+      </>
+    );
+    return onSendContextCommand ? (
+      <button
+        {...props}
+        type="button"
+        aria-disabled={contextCommandDisabled}
+        onClick={sendContextCommand}
+      >
+        {indicator}
+      </button>
+    ) : (
+      <span {...props} role="img">
+        {indicator}
+      </span>
+    );
+  }
+
   const dock = (
     <section className="interaction-region" aria-label={t("sessionInteraction")}>
       <div className="interaction-toolbar">
@@ -165,32 +216,7 @@ export function InteractionRegion({
           </svg>
           <span>{t("inputArea")}</span>
         </button>
-        {contextWindow && contextWindowLabel ? (
-          <span
-            className="context-window-indicator"
-            role="img"
-            title={contextWindowLabel}
-            aria-label={contextWindowLabel}
-          >
-            <svg
-              className="context-window-icon"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m12 3 9 4.5-9 4.5-9-4.5Z" />
-              <path d="m3 12 9 4.5 9-4.5" />
-              <path d="m3 16.5 9 4.5 9-4.5" />
-            </svg>
-            <span>{formatContextWindowCompact(contextWindow)}</span>
-          </span>
-        ) : null}
+        {renderContextIndicator()}
         {activity === "working" || activity === "idle" ? (
           <span className={`terminal-activity terminal-activity-${activity}`} role="status">
             <span className="terminal-activity-dot" aria-hidden="true" />
@@ -236,10 +262,7 @@ export function InteractionRegion({
           errorDetail={errorDetail}
           onDismissError={onDismissError}
           onSendMessage={onSendMessage}
-          onCommandSent={(focus) => {
-            if (!document.getElementById(previewContentId)) onExpandPreview();
-            if (focus) setPreviewFocusRequest((value) => value + 1);
-          }}
+          onCommandSent={onCommandSent}
           scrollToEnd={scrollToEnd}
         />
       </div>

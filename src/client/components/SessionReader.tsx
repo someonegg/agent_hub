@@ -167,6 +167,7 @@ export function SessionReader({
           messageScroll={messageScroll}
           managementBusy={managementBusy}
           activity={live.activity}
+          contextCommand={live.contextCommand}
           contextWindow={context.session.contextWindow}
           sessionId={context.session.id}
           messagesReady={!readerLoading}
