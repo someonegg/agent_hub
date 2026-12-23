@@ -538,31 +538,31 @@ describe("session turn indexing and navigation", () => {
     expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeTruthy();
   });
 
-  it("hides navigation when not scrollable, gates turn picker at 3 turns, and activates pill on scroll or open", () => {
+  it("hides navigation when not scrollable, gates turn picker at 2 turns, and activates pill on scroll or open", () => {
     vi.useFakeTimers();
     try {
-      const threeTurns = makeThreeTurns();
-      const twoTurns = threeTurns.slice(0, 2);
+      const twoTurns = makeThreeTurns().slice(0, 2);
+      const oneTurn = twoTurns.slice(0, 1);
 
-      // Not scrollable: hidden even with 3 turns
+      // Not scrollable: hidden even with 2 turns
       const { scroll: shortScroll } = createScrollContainer({
         scrollHeight: 650,
         clientHeight: 600,
       });
-      const shortView = render(<ScrollEdgeButton scrollTarget={shortScroll} turns={threeTurns} />);
+      const shortView = render(<ScrollEdgeButton scrollTarget={shortScroll} turns={twoTurns} />);
       expect(shortView.container.firstChild).toBeNull();
       shortView.unmount();
 
-      // Scrollable with 2 turns: edge button only, no turn picker trigger
+      // Scrollable with 1 turn: edge button only, no turn picker trigger
       const { scroll } = createScrollContainer({ scrollHeight: 2_000, clientHeight: 600 });
       const { container, rerender, getByRole, queryByRole } = render(
-        <ScrollEdgeButton scrollTarget={scroll} turns={twoTurns} />,
+        <ScrollEdgeButton scrollTarget={scroll} turns={oneTurn} />,
       );
       expect(getByRole("button", { name: "Scroll to bottom" })).toBeTruthy();
       expect(queryByRole("button", { name: /Jump to turn/ })).toBeNull();
 
-      // 3 turns: shows trigger; pill starts quiet, ignores programmatic scroll adjustments, activates on user scroll and settles back after idle
-      rerender(<ScrollEdgeButton scrollTarget={scroll} turns={threeTurns} />);
+      // 2 turns: shows trigger; pill starts quiet, ignores programmatic scroll adjustments, activates on user scroll and settles back after idle
+      rerender(<ScrollEdgeButton scrollTarget={scroll} turns={twoTurns} />);
       const pill = container.querySelector<HTMLElement>(".scroll-nav-pill")!;
       expect(pill).not.toHaveClass("active");
 
@@ -580,7 +580,7 @@ describe("session turn indexing and navigation", () => {
       expect(pill).not.toHaveClass("active");
 
       // Opening picker keeps pill active until closed
-      const trigger = getByRole("button", { name: "Jump to turn (1 of 3)" });
+      const trigger = getByRole("button", { name: "Jump to turn (1 of 2)" });
       fireEvent.click(trigger);
       expect(pill).toHaveClass("active");
       fireEvent.keyDown(getByRole("dialog", { name: "Turn navigation" }), { key: "Escape" });
