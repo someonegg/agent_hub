@@ -16,7 +16,7 @@ import { SessionTurnPicker } from "./SessionTurnPicker";
 
 const EMPTY_TURNS: readonly SessionTurn[] = [];
 const BOTTOM_SNAP_PX = 16;
-const MIN_TURNS_FOR_PICKER = 3;
+const MIN_TURNS_FOR_PICKER = 2;
 const SCROLL_ACTIVE_MS = 1200;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
