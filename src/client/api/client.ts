@@ -98,9 +98,9 @@ export const api = {
     request<DiffResponse>(`/api/v1/diffs/${encodeURIComponent(id)}`, signal),
   filePreview: (id: string, signal?: AbortSignal) =>
     request<FilePreviewResponse>(`/api/v1/files/${encodeURIComponent(id)}`, signal),
-  upload: (file: File, signal: AbortSignal, sessionId: string) =>
+  upload: (file: File, signal: AbortSignal, sessionId: string, source?: "recording") =>
     request<UploadAttachment>(
-      `/api/v1/sessions/${encodeURIComponent(sessionId)}/uploads?filename=${encodeURIComponent(file.name)}`,
+      `/api/v1/sessions/${encodeURIComponent(sessionId)}/uploads?filename=${encodeURIComponent(file.name)}${source ? "&source=recording" : ""}`,
       signal,
       {
         method: "POST",

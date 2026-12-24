@@ -3,10 +3,12 @@ import { type FileHandle, mkdir, open, realpath } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { pipeline } from "node:stream";
+import { buffer } from "node:stream/consumers";
 
 import { isPreviewableUploadType, isUploadAudio, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
 import type { SessionReader } from "../application/session-reader.js";
 import { resolveHomeDirectory } from "../config.js";
+import { normalizeRecording } from "../uploads/recording.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
 import { requestedByteRange, sendUnsatisfiableRange, setRangeHeaders } from "./byte-range.js";
@@ -113,12 +115,19 @@ export function createUploadRoutes(
       if (!(await sessions.getSession(id)))
         throw new RequestBodyError(404, "not_found", "Session not found");
       if (method === "POST") {
-        const attachment = await store.upload(
-          id,
-          url.searchParams.get("filename") ?? "file",
-          request.headers["content-type"] ?? "application/octet-stream",
-          uploadChunks(request),
-        );
+        let filename = url.searchParams.get("filename") ?? "file";
+        let type = request.headers["content-type"] ?? "application/octet-stream";
+        let chunks: AsyncIterable<Uint8Array> | Uint8Array[] = uploadChunks(request);
+        if (url.searchParams.get("source") === "recording" && isUploadAudio(type)) {
+          const data = await buffer(chunks);
+          const clip = await normalizeRecording(filename, data).catch(() => null);
+          if (clip) {
+            filename = clip.filename;
+            type = clip.type;
+          }
+          chunks = [clip?.data ?? data];
+        }
+        const attachment = await store.upload(id, filename, type, chunks);
         sendJson(response, 201, attachment);
       } else {
         sendJson(response, 200, { items: await store.list(id) });

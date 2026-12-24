@@ -23,7 +23,7 @@ export function useAttachmentUpload(
     upload.current = null;
     return () => upload.current?.abort();
   }, []);
-  const uploadFiles = async (files: File[]) => {
+  const uploadFiles = async (files: File[], source?: "recording") => {
     if (!files.length || upload.current || interactionBlocked) return false;
     setUploadError(null);
     if (files.some((file) => file.size > MAX_UPLOAD_BYTES)) {
@@ -35,7 +35,12 @@ export function useAttachmentUpload(
     try {
       for (const [index, file] of files.entries()) {
         setUploadProgress({ current: index + 1, total: files.length });
-        const result = await api.upload(normalizeImageFile(file), controller.signal, sessionId);
+        const result = await api.upload(
+          normalizeImageFile(file),
+          controller.signal,
+          sessionId,
+          source,
+        );
         if (controller.signal.aborted) return false;
         addAttachment({
           id: result.id,

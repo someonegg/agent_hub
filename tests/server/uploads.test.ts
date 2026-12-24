@@ -4,6 +4,7 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import { createServer, request as httpRequest } from "node:http";
 import { isAbsolute, join } from "node:path";
 
+import { OggOutputFormat } from "mediabunny";
 import { describe, expect, it, vi } from "vitest";
 
 import { RequestBodyError } from "../../src/server/http/request-body.js";
@@ -17,6 +18,7 @@ import { UploadStore } from "../../src/server/uploads/store.js";
 import type { UploadAttachment } from "../../src/shared/uploads.js";
 import { MAX_UPLOAD_BYTES } from "../../src/shared/uploads.js";
 import { cleanupAfterEach } from "../helpers/cleanup.js";
+import { recordingSample } from "../helpers/recording.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
 const uploadSessionId = "session-one-000000000000";
@@ -867,6 +869,40 @@ it("skips BMP thumbnail generation while preserving inline originals and downloa
   expect(download.headers.get("content-disposition")).toMatch(/^attachment;/);
   expect(download.headers.get("cache-control")).toBe("private, no-store");
   expect(await readdir(join(attachment.path, ".."))).toHaveLength(2);
+});
+
+it("remuxes only built-in recordings and keeps the original on parse failure", async () => {
+  const { origin } = await fixture();
+  const { bytes } = await recordingSample(new OggOutputFormat());
+  const upload = async (body: Uint8Array<ArrayBuffer>, recording: boolean) => {
+    const response = await fetch(
+      origin + uploadApiPath + "?filename=recording.ogg" + (recording ? "&source=recording" : ""),
+      {
+        method: "POST",
+        headers: { "Content-Type": "audio/ogg" },
+        body,
+      },
+    );
+    expect(response.status).toBe(201);
+    const attachment = (await response.json()) as UploadAttachment;
+    const stored = await readFile(attachment.path);
+    expect(attachment.size).toBe(stored.length);
+    return { attachment, stored };
+  };
+  const plain = await upload(bytes, false);
+  expect(plain.stored).toEqual(Buffer.from(bytes));
+  expect(plain.attachment.filename).toBe("recording.ogg");
+  const clip = await upload(bytes, true);
+  expect(clip.attachment).toMatchObject({
+    type: "audio/webm",
+    filename: "recording.weba",
+    path: expect.stringMatching(/\.weba$/),
+  });
+  expect(clip.stored.readUInt32BE()).toBe(0x1a45dfa3);
+  const invalid = bytes.slice(0, 3);
+  const fallback = await upload(invalid, true);
+  expect(fallback.attachment).toMatchObject({ type: "audio/ogg", filename: "recording.ogg" });
+  expect(fallback.stored).toEqual(Buffer.from(invalid));
 });
 
 it("streams allowed audio inline with byte ranges and preserves downloads", async () => {

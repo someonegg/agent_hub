@@ -1,7 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import fixWebmDuration from "fix-webm-duration";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { InteractionActivity } from "../../src/shared/api-contract";
@@ -13,8 +12,6 @@ import { updatePreferences } from "../../src/client/state/preferences";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 
 // @vitest-environment jsdom
-
-vi.mock("fix-webm-duration", () => ({ default: vi.fn(async (blob: Blob) => blob) }));
 
 beforeEach(() => {
   updatePreferences({ enterToSend: false });
@@ -473,7 +470,7 @@ describe("composer uploads", () => {
     });
     await screen.findByText("Disk full");
     expect(input).toHaveValue("");
-    expect(screen.getByText("1.txt")).toBeInTheDocument();
+    expect(screen.getByText("one.txt")).toBeInTheDocument();
     expect(input).toBeEnabled();
     expect(upload).toHaveBeenCalledTimes(2);
     upload.mockRestore();
@@ -621,7 +618,8 @@ describe("image attachments", () => {
     await user.upload(gallery, [file, file]);
     await vi.waitFor(() => expect(composer).toBeEnabled());
     expect(composer.value).toBe("before replace after");
-    expect(screen.getAllByText("photo")).toHaveLength(2);
+    expect(screen.getByText("photo space-1.jpg")).toBeInTheDocument();
+    expect(screen.getByText("photo space-2.jpg")).toBeInTheDocument();
     expect(upload).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[0]![0].name).toBe("photo.jpg");
     expect(gallery.value).toBe("");
@@ -630,14 +628,14 @@ describe("image attachments", () => {
     await user.upload(camera, file);
     await vi.waitFor(() => expect(composer).toBeEnabled());
     expect(upload).toHaveBeenCalledTimes(3);
-    const removeButtons = screen.getAllByRole("button", { name: "Remove photo" });
+    const removeButtons = screen.getAllByRole("button", { name: /^Remove photo space-/ });
     expect(removeButtons).toHaveLength(3);
     await user.click(removeButtons[1]!);
-    expect(screen.getAllByRole("button", { name: "Remove photo" })).toEqual([
+    expect(screen.getAllByRole("button", { name: /^Remove photo space-/ })).toEqual([
       removeButtons[0],
       removeButtons[2],
     ]);
-    expect(screen.getAllByText("photo")).toHaveLength(2);
+    expect(screen.queryByText("photo space-2.jpg")).not.toBeInTheDocument();
     expect(composer).toHaveValue("before replace after");
     expect(handlers.onSendMessage).not.toHaveBeenCalled();
     upload.mockRestore();
@@ -1098,7 +1096,6 @@ describe("composer entry state", () => {
 
 it("limits active recording to six minutes and retains the clip for upload retries", async () => {
   const { api } = await import("../../src/client/api/client");
-  vi.mocked(fixWebmDuration).mockResolvedValueOnce(new Blob(["fixed"]));
   let rejectUpload!: (error: Error) => void;
   const firstAttempt = new Promise<UploadAttachment>((_, reject) => {
     rejectUpload = reject;
@@ -1163,11 +1160,6 @@ it("limits active recording to six minutes and retains the clip for upload retri
     await act(async () => {
       vi.advanceTimersByTime(1);
     });
-    expect(fixWebmDuration).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "audio/webm", size: 4 }),
-      360000,
-      { logger: false },
-    );
     expect(screen.getByText(/06:00 \/ 06:00/)).toBeInTheDocument();
   } finally {
     vi.useRealTimers();
@@ -1181,7 +1173,7 @@ it("limits active recording to six minutes and retains the clip for upload retri
   expect(upload.mock.calls[0][0]).toMatchObject({
     name: expect.stringMatching(/\.weba$/),
     type: "audio/webm",
-    size: 5,
+    size: 4,
   });
   expect(screen.getByText("Record again")).toBeDisabled();
   expect(screen.getByText("Cancel")).toBeDisabled();
@@ -1193,9 +1185,10 @@ it("limits active recording to six minutes and retains the clip for upload retri
   expect(URL.revokeObjectURL).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Retry" }));
   expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload.mock.calls.map((call) => call[3])).toEqual(["recording", "recording"]);
   expect(upload.mock.calls[1][0]).toBe(upload.mock.calls[0][0]);
   expect(dialog).not.toBeInTheDocument();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
-  await user.click(await screen.findByRole("button", { name: /Preview recording-/ }));
+  await user.click(await screen.findByRole("button", { name: "Preview clip.weba" }));
   expect(screen.getByRole("dialog").querySelector("audio")).toBeInTheDocument();
 });
