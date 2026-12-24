@@ -868,3 +868,38 @@ it("skips BMP thumbnail generation while preserving inline originals and downloa
   expect(download.headers.get("cache-control")).toBe("private, no-store");
   expect(await readdir(join(attachment.path, ".."))).toHaveLength(2);
 });
+
+it("streams allowed audio inline with byte ranges and preserves downloads", async () => {
+  const { origin } = await fixture();
+  for (const type of [
+    "audio/webm",
+    "audio/webm; codecs=opus",
+    "audio/mp4",
+    "audio/x-m4a",
+    "audio/ogg",
+    "audio/html",
+  ]) {
+    const result = await fetch(
+      origin + "/api/v1/sessions/one-00000000000000000/uploads?filename=clip.webm",
+      { method: "POST", headers: { "Content-Type": type }, body: "abcdefgh" },
+    );
+    const { sessionId, id } = (await result.json()) as UploadAttachment;
+    const url = origin + "/uploads/" + sessionId + "/" + id;
+    const inline = url + "?inline=1";
+    const response = await fetch(inline, { headers: { Range: "bytes=1-3" } });
+    if (type === "audio/html") {
+      expect(response.headers.get("content-disposition")).toMatch(/^attachment;/);
+      continue;
+    }
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-type")).toBe(type);
+    expect(response.headers.get("content-range")).toBe("bytes 1-3/8");
+    expect(await response.text()).toBe("bcd");
+    const invalid = await fetch(inline, { headers: { Range: "bytes=8-" } });
+    expect(invalid.status).toBe(416);
+    expect(invalid.headers.get("content-range")).toBe("bytes */8");
+    expect(invalid.headers.get("cache-control")).toBe("private, no-store");
+    expect(invalid.headers.get("etag")).toBeNull();
+    expect((await fetch(url)).headers.get("content-disposition")).toMatch(/^attachment;/);
+  }
+});

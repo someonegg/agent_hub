@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   isPreviewableUploadType,
+  isUploadAudio,
   supportsUploadThumbnail,
   type UploadAttachment,
 } from "../../shared/uploads";
@@ -159,6 +160,15 @@ function UploadEntry({
           {formatDate(new Date(item.uploadedAt), { dateStyle: "short", timeStyle: "medium" })}
         </time>
       </p>
+      {isUploadAudio(item.type) && !broken ? (
+        <audio
+          aria-label={item.filename}
+          controls
+          preload="none"
+          src={previewUrl}
+          onError={() => setBroken(true)}
+        />
+      ) : null}
       {image && !broken ? (
         <button
           type="button"

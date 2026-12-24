@@ -73,12 +73,13 @@ export function InteractionComposer({
   const inputActionsDisabled = actionsDisabled || !!uploadProgress;
   const inputBlocked = () => interactionBlocked || isUploading();
   const uploadFiles = async (files: File[]) => {
-    if (!files.length || inputBlocked()) return;
+    if (!files.length || inputBlocked()) return false;
     setDragging(false);
-    if (!(await startUpload(files))) return;
+    if (!(await startUpload(files))) return false;
     requestAnimationFrame(() => {
       if (mounted.current && !composer.current?.closest("[hidden]")) composer.current?.focus();
     });
+    return true;
   };
   const attachmentLines = attachments.map((attachment, index) =>
     formatUploadLine(index + 1, attachment),
@@ -198,10 +199,11 @@ export function InteractionComposer({
           <div className="interaction-actions">
             <div className="interaction-primary-actions">
               <AttachmentMenu
+                key={sessionId}
                 actionsDisabled={actionsDisabled}
                 interactionSending={interactionSending}
                 uploadProgress={uploadProgress}
-                onFiles={(files) => void uploadFiles(files)}
+                onFiles={uploadFiles}
                 onError={setUploadError}
               />
               <button

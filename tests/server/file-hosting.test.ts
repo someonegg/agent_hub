@@ -73,6 +73,17 @@ it("classifies files at publish time and persists preview decision in metadata",
   await writeFile(mp4, Buffer.alloc(MAX_PREVIEW_BYTES + 16, 0x22));
   expect((await store.publish(mp4)).preview).toBe("video");
 
+  for (const [filename, kind, mime] of [
+    ["voice.weba", "audio", "audio/webm"],
+    ["movie.webm", "video", "video/webm"],
+  ] as const) {
+    const path = join(root, filename);
+    await writeFile(path, Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+    const file = await store.publish(path);
+    expect(file.preview).toBe(kind);
+    expect(inlinePreviewMimeType(file.filename, file.preview)).toBe(mime);
+  }
+
   const mp3 = join(root, "voice.mp3");
   await writeFile(mp3, Buffer.from([0x49, 0x44, 0x33, 0x04]));
   expect((await store.publish(mp3)).preview).toBe("audio");

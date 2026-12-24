@@ -11,6 +11,12 @@ export function isPreviewableUploadType(type: string): boolean {
   return /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(type);
 }
 
+export function isUploadAudio(type: string): boolean {
+  return /^audio\/(webm|mp4|x-m4a|ogg|opus|mpeg|wav|x-wav|aac|flac)$/.test(
+    type.split(";", 1)[0]!.trim().toLowerCase(),
+  );
+}
+
 export function supportsUploadThumbnail(type: string): boolean {
   return isPreviewableUploadType(type) && type !== "image/bmp";
 }

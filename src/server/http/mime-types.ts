@@ -25,6 +25,7 @@ const MIME_TYPES: Record<string, string> = {
   ".wav": "audio/wav",
   ".txt": "text/plain; charset=utf-8",
   ".mp4": "video/mp4",
+  ".weba": "audio/webm",
   ".webm": "video/webm",
   ".mp3": "audio/mpeg",
 };

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isUploadAudio } from "../../shared/uploads";
+
 import { t } from "../i18n";
 import type { DraftAttachment } from "../state/session-drafts";
 
@@ -39,12 +41,14 @@ function Attachment({
 }) {
   useTranslation();
   const { file } = attachment;
+  const audio = isUploadAudio(file.type);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (
+      !audio &&
       !file.type.startsWith("image/") &&
       !/\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|tiff?|hei[cf])$/i.test(file.name)
     )
@@ -52,7 +56,7 @@ function Attachment({
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
+  }, [file, audio]);
   useEffect(() => {
     if (expanded) dialog.current?.showModal();
     else dialog.current?.close();
@@ -66,7 +70,11 @@ function Attachment({
           aria-label={t("previewFile", { filename: file.name })}
           onClick={() => setExpanded(true)}
         >
-          <img src={url} alt={file.name} onError={() => setFailed(true)} />
+          {audio ? (
+            <span aria-hidden="true">▶</span>
+          ) : (
+            <img src={url} alt={file.name} onError={() => setFailed(true)} />
+          )}
         </button>
       ) : (
         <span className="attachment-file-icon" aria-hidden="true">
@@ -105,13 +113,26 @@ function Attachment({
         <button
           type="button"
           className="dialog-close"
-          aria-label={t("closeImagePreview")}
+          aria-label={t(audio ? "closeAudioPreview" : "closeImagePreview")}
           onClick={() => setExpanded(false)}
         >
           ×
         </button>
         {expanded ? <p>{file.name}</p> : null}
-        {expanded && url ? <img src={url} alt={file.name} /> : null}
+        {expanded && url ? (
+          audio ? (
+            <audio
+              controls
+              src={url}
+              onError={() => {
+                setFailed(true);
+                setExpanded(false);
+              }}
+            />
+          ) : (
+            <img src={url} alt={file.name} />
+          )
+        ) : null}
       </dialog>
     </li>
   );

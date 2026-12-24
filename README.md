@@ -85,7 +85,7 @@ See [session CLI usage](docs/usage.md#session-commands).
 ## Session interaction
 
 Send prompts, answer questions, and control active runs from the session page,
-or attach media by taking photos, pasting images, or dropping files to preview and send.
+or attach media by taking photos, recording audio, pasting images, or dropping files to preview and send.
 See [file uploads](docs/usage.md#file-uploads) for storage, cleanup, and file limits,
 and [session interaction](docs/usage.md#send-prompts-and-files)
 for keyboard shortcuts, on-screen controls, interruption, and session handoff.

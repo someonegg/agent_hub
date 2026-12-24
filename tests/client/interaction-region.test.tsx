@@ -1,6 +1,7 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import fixWebmDuration from "fix-webm-duration";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { InteractionActivity } from "../../src/shared/api-contract";
@@ -12,6 +13,8 @@ import { updatePreferences } from "../../src/client/state/preferences";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 
 // @vitest-environment jsdom
+
+vi.mock("fix-webm-duration", () => ({ default: vi.fn(async (blob: Blob) => blob) }));
 
 beforeEach(() => {
   updatePreferences({ enterToSend: false });
@@ -1091,4 +1094,108 @@ describe("composer entry state", () => {
     );
     expect(screen.queryByRole("img", { name: /Context window:/ })).not.toBeInTheDocument();
   });
+});
+
+it("limits active recording to six minutes and retains the clip for upload retries", async () => {
+  const { api } = await import("../../src/client/api/client");
+  vi.mocked(fixWebmDuration).mockResolvedValueOnce(new Blob(["fixed"]));
+  let rejectUpload!: (error: Error) => void;
+  const firstAttempt = new Promise<UploadAttachment>((_, reject) => {
+    rejectUpload = reject;
+  });
+  const upload = vi
+    .spyOn(api, "upload")
+    .mockReturnValueOnce(firstAttempt)
+    .mockResolvedValue({ ...uploadResult("/tmp/clip.weba"), type: "audio/webm" });
+  const stop = vi.fn();
+  const getUserMedia = vi
+    .fn()
+    .mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"))
+    .mockResolvedValue({ getTracks: () => [{ stop }] });
+  vi.stubGlobal("isSecureContext", true);
+  vi.stubGlobal(
+    "MediaRecorder",
+    class {
+      static isTypeSupported(type: string) {
+        return type === "audio/webm;codecs=opus";
+      }
+      mimeType = "audio/webm;codecs=opus";
+      state = "inactive";
+      ondataavailable!: (event: { data: Blob }) => void;
+      onstop!: () => void;
+      onpause!: () => void;
+      onresume!: () => void;
+      pause() {
+        this.state = "paused";
+        this.onpause();
+      }
+      resume() {
+        this.state = "recording";
+        this.onresume();
+      }
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable({ data: new Blob(["clip"]) });
+        this.onstop();
+      }
+    },
+  );
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+  const user = userEvent.setup();
+  render(<StatefulInteractionRegion {...props()} />);
+  await user.click(screen.getByRole("button", { name: "Attach files" }));
+  await user.click(screen.getByRole("menuitem", { name: "Record audio" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Allow microphone");
+  vi.useFakeTimers();
+  try {
+    await act(async () => {
+      fireEvent.click(screen.getByText("Record again"));
+    });
+    act(() => vi.advanceTimersByTime(60000));
+    fireEvent.click(screen.getByText("Pause"));
+    act(() => vi.advanceTimersByTime(360000));
+    fireEvent.click(screen.getByText("Resume"));
+    act(() => vi.advanceTimersByTime(299999));
+    expect(stop).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(fixWebmDuration).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "audio/webm", size: 4 }),
+      360000,
+      { logger: false },
+    );
+    expect(screen.getByText(/06:00 \/ 06:00/)).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(stop).toHaveBeenCalledOnce();
+  expect(upload).not.toHaveBeenCalled();
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.querySelector("audio")).toHaveAttribute("src", "blob:preview");
+  await user.click(screen.getByText("Add"));
+  expect(upload).toHaveBeenCalledOnce();
+  expect(upload.mock.calls[0][0]).toMatchObject({
+    name: expect.stringMatching(/\.weba$/),
+    type: "audio/webm",
+    size: 5,
+  });
+  expect(screen.getByText("Record again")).toBeDisabled();
+  expect(screen.getByText("Cancel")).toBeDisabled();
+  await act(async () => {
+    rejectUpload(new Error("offline"));
+  });
+  expect(dialog).toHaveTextContent("Upload failed");
+  expect(dialog.querySelector("audio")).toHaveAttribute("src", "blob:preview");
+  expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload.mock.calls[1][0]).toBe(upload.mock.calls[0][0]);
+  expect(dialog).not.toBeInTheDocument();
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+  await user.click(await screen.findByRole("button", { name: /Preview recording-/ }));
+  expect(screen.getByRole("dialog").querySelector("audio")).toBeInTheDocument();
 });

@@ -209,6 +209,31 @@ describe("MessageItem upload rendering", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
+  it("plays audio on demand in the conversation and keeps the history link on failure", () => {
+    const id = "4b20b357-465d-4a00-a690-83dcc80ca956";
+    const line = formatUploadLine(1, {
+      path: `/tmp/uploads/${SESSION_ID}/${id}.webm`,
+      filename: "recording.webm",
+      type: "audio/webm",
+    });
+    const { container } = render(
+      <MessageItem item={userMessage(line + "\n\n测试")} sessionId={SESSION_ID} />,
+    );
+    const audio = container.querySelector("audio")!;
+    expect(audio).toHaveAttribute("src", `/uploads/${SESSION_ID}/${id}?inline=1`);
+    expect(audio.controls).toBe(true);
+    expect(audio.preload).toBe("none");
+    expect(audio.autoplay).toBe(false);
+    expect(audio.closest("a")).toBeNull();
+    expect(screen.getByText("测试")).toBeInTheDocument();
+    fireEvent.error(audio);
+    expect(audio).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "recording.webm" })).toHaveAttribute(
+      "href",
+      `/uploads/${SESSION_ID}#upload-${id}`,
+    );
+  });
+
   it("prefixes URLs under multi-node routes and resets thumbnail errors when upload changes", () => {
     window.history.replaceState(null, "", `/nodes/node-a/sessions/${SESSION_ID}`);
     try {

@@ -59,6 +59,7 @@ const AUDIO_MIME_TYPES: Record<string, string> = {
   ".m4a": "audio/mp4",
   ".aac": "audio/aac",
   ".flac": "audio/flac",
+  ".weba": "audio/webm",
   ".opus": "audio/opus",
 };
 const VIDEO_MIME_TYPES: Record<string, string> = {

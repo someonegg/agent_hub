@@ -249,6 +249,11 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.message-upload-item audio {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.35rem;
+}
 .message-upload-thumbnail {
   display: block;
   max-width: 180px;

@@ -4,6 +4,7 @@ import { join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream";
 
 import { parseFileViewPath } from "../../shared/workspace-path.js";
+import { requestedByteRange, sendUnsatisfiableRange, setRangeHeaders } from "../http/byte-range.js";
 import { sendCompressedFile } from "../http/compression.js";
 import { matchesIfMatch, setETagAndCheckMatch } from "../http/file-etag.js";
 import { mimeTypeForPath } from "../http/mime-types.js";
@@ -23,28 +24,6 @@ import { HostingStore } from "./store.js";
 const crossOriginError = {
   error: { code: "forbidden", message: "Cross-origin requests are not allowed" },
 };
-
-function parseByteRange(
-  header: string,
-  size: number,
-): { start: number; end: number } | "invalid" | null {
-  const match = /^bytes=\s*(\d*)-(\d*)\s*$/i.exec(header.trim());
-  if (!match) return null;
-  const [, firstByte, lastByte] = match;
-  if (!firstByte && !lastByte) return null;
-  if (size <= 0) return "invalid";
-  if (!firstByte) {
-    const suffix = Number(lastByte);
-    if (!Number.isSafeInteger(suffix) || suffix <= 0) return "invalid";
-    return { start: Math.max(0, size - suffix), end: size - 1 };
-  }
-  const start = Number(firstByte);
-  if (!Number.isSafeInteger(start) || start >= size) return "invalid";
-  if (!lastByte) return { start, end: size - 1 };
-  const end = Number(lastByte);
-  if (!Number.isSafeInteger(end) || end < start) return "invalid";
-  return { start, end: Math.min(end, size - 1) };
-}
 
 export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}): ApiRouter {
   const store = directory === undefined ? undefined : new HostingStore(directory);
@@ -133,21 +112,9 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         response.end();
         return true;
       }
-      const { range: rangeHeader, "if-range": ifRange } = request.headers;
-      const range =
-        etag &&
-        !head &&
-        rangeHeader !== undefined &&
-        (ifRange === undefined || (typeof ifRange === "string" && ifRange.trim() === etag))
-          ? parseByteRange(rangeHeader, entry.size)
-          : null;
+      const range = requestedByteRange(request, etag, entry.size);
       if (range === "invalid") {
-        response.statusCode = 416;
-        applyResponsePolicy(response, { kind: "api" });
-        response.removeHeader("ETag");
-        response.setHeader("Content-Range", `bytes */${entry.size}`);
-        response.setHeader("Content-Length", 0);
-        response.end();
+        sendUnsatisfiableRange(response, entry.size);
         return true;
       }
       if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
@@ -156,11 +123,7 @@ export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}
         "Content-Disposition",
         contentDisposition(inlineMime ? "inline" : "attachment", entry.metadata.filename),
       );
-      if (range) {
-        response.statusCode = 206;
-        response.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${entry.size}`);
-      }
-      response.setHeader("Content-Length", range ? range.end - range.start + 1 : entry.size);
+      setRangeHeaders(response, entry.size, range);
       if (head) response.end();
       else if (!response.destroyed)
         pipeline(createReadStream(entry.filePath, range ?? undefined), response, (error) => {
