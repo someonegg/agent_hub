@@ -4,7 +4,7 @@
 
 | Endpoint                                                    | Contract                                                               |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `POST /api/v1/sessions/:id/uploads?filename=<encoded name>` | Raw binary, ≤20 MiB; existing session required                         |
+| `POST /api/v1/sessions/:id/uploads?filename=<encoded name>` | ≤20 MiB, existing session required. `&source=recording` requests remux |
 | `GET /api/v1/sessions/:id/uploads`                          | `{ items }`, newest first, unpaginated                                 |
 | `DELETE /api/v1/sessions/:id/uploads/:attachmentId`         | Delete content/registration; idempotent                                |
 | `GET` / `HEAD /uploads/:id/:attachmentId`                   | Forced download by default; `?inline=1` serves raster images and audio |

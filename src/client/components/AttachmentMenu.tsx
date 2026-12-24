@@ -9,7 +9,7 @@ interface AttachmentMenuProps {
   actionsDisabled: boolean;
   interactionSending?: boolean;
   uploadProgress: string | null;
-  onFiles: (files: File[]) => Promise<boolean>;
+  onFiles: (files: File[], source?: "recording") => Promise<boolean>;
   onError: (error: LocalizedError | null) => void;
 }
 
@@ -194,7 +194,7 @@ export function AttachmentMenu({
           format={format}
           disabled={actionsDisabled || interactionSending || !!uploadProgress}
           uploadProgress={uploadProgress}
-          onUpload={(file) => onFiles([file])}
+          onUpload={(file) => onFiles([file], "recording")}
           onClose={() => {
             setRecording(false);
             onError(null);

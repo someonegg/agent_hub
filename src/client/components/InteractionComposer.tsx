@@ -72,10 +72,10 @@ export function InteractionComposer({
   } = useAttachmentUpload(sessionId, interactionBlocked, addAttachment);
   const inputActionsDisabled = actionsDisabled || !!uploadProgress;
   const inputBlocked = () => interactionBlocked || isUploading();
-  const uploadFiles = async (files: File[]) => {
+  const uploadFiles = async (files: File[], source?: "recording") => {
     if (!files.length || inputBlocked()) return false;
     setDragging(false);
-    if (!(await startUpload(files))) return false;
+    if (!(await startUpload(files, source))) return false;
     requestAnimationFrame(() => {
       if (mounted.current && !composer.current?.closest("[hidden]")) composer.current?.focus();
     });

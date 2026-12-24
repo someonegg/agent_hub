@@ -103,7 +103,12 @@ export class UploadStore implements UploadCleanup {
     await this.waitForThumbnails(id);
     await rm(tombstone, { recursive: true, force: true });
   }
-  async upload(id: string, filename: string, type: string, chunks: AsyncIterable<Uint8Array>) {
+  async upload(
+    id: string,
+    filename: string,
+    type: string,
+    chunks: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
+  ) {
     const folder = this.folder(id);
     await mkdir(folder, { recursive: true, mode: 0o700 });
     await this.safeFolder(folder);

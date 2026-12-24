@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import fixWebmDuration from "fix-webm-duration";
 
 import { MAX_UPLOAD_BYTES } from "../../shared/uploads";
 
@@ -176,8 +175,7 @@ export function AudioRecorder({
         chunks.push(data);
       };
       media.onerror = () => fail("recordFailed");
-      media.onstop = async () => {
-        const duration = activeDuration();
+      media.onstop = () => {
         release();
         if (disposed) return;
         if (!size) {
@@ -187,14 +185,7 @@ export function AudioRecorder({
         const type = (media.mimeType || format.mime).split(";")[0]!.trim().toLowerCase();
         const ext =
           formats.find(({ mime }) => mime.split(";")[0] === type)?.extension ?? format.extension;
-        let blob = new Blob(chunks, { type });
-        if (type === "audio/webm" && duration > 0) {
-          setPhase("processing");
-          const fixed = await fixWebmDuration(blob, duration, { logger: false }).catch(() => blob);
-          if (disposed) return;
-          if (fixed.size > 0 && fixed.size <= MAX_UPLOAD_BYTES) blob = fixed;
-        }
-        const file = new File([blob], `recording-${Date.now()}.${ext}`, { type });
+        const file = new File(chunks, `recording-${Date.now()}.${ext}`, { type });
         url = URL.createObjectURL(file);
         setClip({ file, url });
         setPhase("ready");
