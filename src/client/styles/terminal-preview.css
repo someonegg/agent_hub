@@ -12,23 +12,6 @@
 .terminal-preview[hidden] {
   display: none;
 }
-.terminal-preview-toggle {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-  min-height: var(--control-height);
-  overflow: hidden;
-  padding: 0.55rem 0.7rem;
-  white-space: nowrap;
-  color: var(--terminal-ink);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  font-size: var(--text-small);
-  text-align: left;
-}
 .terminal-preview-body {
   position: relative;
   min-height: 12rem;
@@ -144,28 +127,6 @@
   z-index: 1;
   outline: 1px solid var(--current);
   outline-offset: -2px;
-}
-.terminal-activity {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 0.35rem;
-  margin-left: 0.3rem;
-  color: var(--terminal-ink);
-  font-size: var(--text-small);
-  line-height: 1.3;
-}
-.terminal-activity-dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  flex: 0 0 auto;
-  color: var(--terminal-muted);
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-.terminal-activity-working .terminal-activity-dot {
-  color: var(--signal);
-  background: currentColor;
 }
 .terminal-preview-body:focus-visible {
   outline: 1px solid var(--terminal-muted);
