@@ -51,7 +51,7 @@ async function cli(args: string[], stdin = "", env: Record<string, string | unde
   };
   const needsSubprocess = stdin !== "" || args.includes("--stdin") || "NODE_EXTRA_CA_CERTS" in env;
   if (!needsSubprocess) {
-    return captureCliOutput(() => runSessionCommand(args), overrides);
+    return captureCliOutput(() => runSessionCommand(args, { pollIntervalMs: 10 }), overrides);
   }
   return runCliSubprocess(["session", ...args], { stdin, env: overrides });
 }
@@ -435,7 +435,7 @@ it("applies one deadline to polling without resubmitting the mutation", async ()
     seen.push(req.method!);
     reply(res, { operationId: "secret", status: "pending" }, req.method === "POST" ? 202 : 200);
   });
-  const result = await cli(["archive", "id", "--url", base, "--timeout", "0.7", "--json"]);
+  const result = await cli(["archive", "id", "--url", base, "--timeout", "0.2", "--json"]);
   expect(result.code).toBe(2);
   expect(seen.filter((method) => method !== "GET")).toEqual(["POST"]);
   expect(seen).toContain("GET");

@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { ARTIFACTS_PATH, parseUploadsPath } from "../shared/workspace-path";
+import {
+  ARTIFACTS_PATH,
+  parseDiffPagePath,
+  parseFileViewPath,
+  parseUploadsPath,
+} from "../shared/workspace-path";
 
 import { ArtifactsPage } from "./components/ArtifactsPage";
 import { DiffPage } from "./components/DiffPage";
@@ -49,8 +54,8 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
     );
   }
   const path = localPagePath();
-  if (path.startsWith("/diffs/")) return <DiffPage />;
-  if (/^\/files\/[^/]+\/view$/.test(path)) return <FilePreviewPage />;
+  if (parseDiffPagePath(path) !== null) return <DiffPage />;
+  if (parseFileViewPath(path) !== null) return <FilePreviewPage />;
   if (path === ARTIFACTS_PATH) return <ArtifactsPage />;
   let cache = caches.current.get(node);
   if (!cache) {

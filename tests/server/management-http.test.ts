@@ -137,13 +137,11 @@ describe("management HTTP routes", () => {
     expect(
       (await post("/sessions/abcdefghijklmnopqrstuvwxyz/archive", { extra: true })).status,
     ).toBe(400);
-    expect(
-      (
-        await post("/sessions", body, {
-          headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
-        })
-      ).status,
-    ).toBe(403);
+    const crossOrigin = await post("/sessions", body, {
+      headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+    });
+    expect(crossOrigin.status).toBe(403);
+    await expect(crossOrigin.json()).resolves.toMatchObject({ error: { code: "forbidden" } });
     expect(manager.launch).not.toHaveBeenCalled();
   });
 

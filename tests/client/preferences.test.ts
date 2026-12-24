@@ -36,18 +36,10 @@ it.each(["unavailable", "write-failure"])(
       act(() => navigateNode("/app/nodes/remote/"));
       expect(result.current.defaultAgent).toBe("remote-agent");
     };
-    try {
-      storage.setItem.withImplementation(fail, () => {
-        if (mode === "unavailable") storage.getItem.withImplementation(fail, check);
-        else check();
-      });
-    } finally {
-      act(() => updatePreferences({ defaultAgent: "" }));
-      act(() => navigateNode("/app/nodes/local/"));
-      act(() => updatePreferences({ defaultAgent: "", language: "en", theme: "mist" }));
-      localStorage.clear();
-      act(() => navigateNode("/"));
-    }
+    storage.setItem.withImplementation(fail, () => {
+      if (mode === "unavailable") storage.getItem.withImplementation(fail, check);
+      else check();
+    });
   },
 );
 

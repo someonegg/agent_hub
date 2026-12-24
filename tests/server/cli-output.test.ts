@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { formatTable, output, outputFailure, singleLine } from "../../src/server/cli/output.js";
 
 afterEach(() => {
-  vi.restoreAllMocks();
   process.exitCode = 0;
 });
 it("keeps JSON results compatible and human output explicit", () => {

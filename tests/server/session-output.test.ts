@@ -9,9 +9,14 @@ import {
 import type {
   SessionListResponse,
   SessionMessagesResponse,
+  UpdateRevision,
 } from "../../src/shared/api-contract.js";
 
-const base = {
+function withSecret<T extends object>(value: T): T {
+  return { ...value, secret: "secret" };
+}
+
+const base: SessionMessagesResponse = withSecret({
   session: {
     id: "child",
     title: "修复\n登录\t问题",
@@ -26,9 +31,10 @@ const base = {
     projectDirectory: "/project",
     createdAt: null,
     updatedAt: null,
-    resume: { allowed: true, reason: null, secret: "secret" },
+    resume: withSecret({ allowed: true, reason: null }),
     sourceId: "native/child",
   },
+  revision: "rev" as UpdateRevision,
   total: 44,
   interaction: {
     supported: true,
@@ -39,17 +45,16 @@ const base = {
     attachCommand: "secret",
   },
   items: [],
-  secret: "secret",
-} as unknown as SessionMessagesResponse;
-const record = { id: "record", ordinal: 42, timestamp: null, secret: "secret" };
+});
+const record = withSecret({ id: "record", ordinal: 42, timestamp: null });
 
 it("maps the list with a field whitelist", () => {
-  const response = {
+  const response: SessionListResponse = {
     agents: [{ nickname: "default", runtimeName: "Codex" }],
     projects: [{ directory: "/project" }],
     revision: "secret",
     sessions: [
-      {
+      withSecret({
         id: "main",
         sourceId: "native/main",
         title: "title",
@@ -57,8 +62,7 @@ it("maps the list with a field whitelist", () => {
         agent: "default",
         projectDirectory: "/project",
         updatedAt: null,
-        secret: "secret",
-      },
+      }),
       {
         id: "missing",
         title: "missing",
@@ -68,7 +72,7 @@ it("maps the list with a field whitelist", () => {
         updatedAt: null,
       },
     ],
-  } as unknown as SessionListResponse;
+  };
   const list = mapList(response, undefined, true);
   expect(list).toEqual({
     sessions: [
@@ -110,9 +114,9 @@ it("renders unsupported, empty pages, cancelled and unavailable outcomes", () =>
     ...base,
     session: {
       ...base.session,
-      contextWindow: { currentTokens: 28500, maxTokens: 258400, secret: "secret" },
+      contextWindow: withSecret({ currentTokens: 28500, maxTokens: 258400 }),
     },
-  } as unknown as SessionMessagesResponse);
+  });
   expect(withContext.session.contextWindow).toEqual({ currentTokens: 28500, maxTokens: 258400 });
   expect(formatResult("inspect", mapped)).toContain("Interaction: unsupported");
   expect(formatResult("inspect", mapped)).toContain("No visible items.\n\nTotal: 0");
@@ -129,7 +133,7 @@ it("renders unsupported, empty pages, cancelled and unavailable outcomes", () =>
         summary: "读取失败\n详细说明",
       },
     ],
-  } as unknown as SessionMessagesResponse);
+  });
   expect(formatResult("inspect", outcomes)).toContain("Answer ---\nCancelled.");
   expect(formatResult("inspect", outcomes)).toContain(
     "Answer ---\nUnavailable: 读取失败\n详细说明",
@@ -137,12 +141,13 @@ it("renders unsupported, empty pages, cancelled and unavailable outcomes", () =>
 });
 it("maps terminal fields explicitly", () => {
   expect(
-    mapTerminal({
-      content: "screen",
-      truncated: false,
-      capturedAt: "now",
-      secret: "secret",
-    } as Parameters<typeof mapTerminal>[0]),
+    mapTerminal(
+      withSecret({
+        content: "screen",
+        truncated: false,
+        capturedAt: "now",
+      }),
+    ),
   ).toEqual({ content: "screen", truncated: false, capturedAt: "now" });
 });
 

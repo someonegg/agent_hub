@@ -4,7 +4,10 @@ import { expect, it, vi } from "vitest";
 
 import { DiffPage } from "../../src/client/components/DiffPage";
 
+const DIFF_PATH = "/diffs/12345678-1234-4234-8234-123456789abc";
+
 it("groups file navigation by directory and opens a collapsed file on navigation", async () => {
+  window.history.replaceState(null, "", DIFF_PATH);
   const paths = ["src/main.ts", "src/state/store.ts", "src", "README.md"];
   vi.stubGlobal(
     "fetch",
@@ -33,6 +36,7 @@ it("groups file navigation by directory and opens a collapsed file on navigation
 });
 
 it("keeps original text accessible when the diff cannot be fully parsed", async () => {
+  window.history.replaceState(null, "", DIFF_PATH);
   const raw = "Unrecognized format: <script>unsafe</script>";
   vi.stubGlobal(
     "fetch",
@@ -43,4 +47,13 @@ it("keeps original text accessible when the diff cannot be fully parsed", async 
   expect(screen.getByText("View original diff")).toBeInTheDocument();
   expect(screen.getByText(raw)).toBeInTheDocument();
   expect(document.querySelector("script")).toBeNull();
+});
+
+it("shows not-found error without fetching when the diff path is invalid", () => {
+  window.history.replaceState(null, "", "/diffs/%E0%A4%A");
+  const fetchSpy = vi.fn();
+  vi.stubGlobal("fetch", fetchSpy);
+  render(<DiffPage />);
+  expect(screen.getByRole("alert")).toHaveTextContent("Diff not found or already cleaned up");
+  expect(fetchSpy).not.toHaveBeenCalled();
 });

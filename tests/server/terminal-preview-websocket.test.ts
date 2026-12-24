@@ -21,7 +21,6 @@ import {
 
 const servers: Awaited<ReturnType<typeof startPreviewServer>>[] = [];
 afterEach(async () => {
-  vi.useRealTimers();
   await Promise.all(servers.splice(0).map((server) => server.close()));
 });
 const snapshot = {

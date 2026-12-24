@@ -37,7 +37,7 @@ interface CacheEntry {
   readonly state: ClaudeState;
   readonly entry: SourceSessionEntry;
 }
-export class ClaudeSessionSource implements SessionSource {
+class ClaudeSessionSource implements SessionSource {
   readonly descriptor: SessionSourceDescriptor;
   #decoder = new CheckpointedJsonlDecoder();
   #snapshot: SessionSourceSnapshot | null = null;

@@ -513,7 +513,7 @@ it("releases upstream requests on client cancellation and Hub shutdown", async (
 });
 
 it("forwards an active upload past the header deadline and times out a stalled upload", async () => {
-  const { url, upstreams } = await fixture(400);
+  const { url, upstreams } = await fixture(250);
   const path = url + "/api/nodes/local/v1/upload";
   const upload = (length: number) =>
     request(path, { method: "POST", headers: { "Content-Length": String(length) } });
@@ -537,24 +537,24 @@ it("forwards an active upload past the header deadline and times out a stalled u
           };
         });
 
-  const slow = upload(5);
+  const slow = upload(8);
   const slowResponse = once(slow, "response");
   slow.write("a");
   let sent = 1;
-  for (const chunk of ["b", "c", "d"]) {
+  for (const chunk of ["b", "c", "d", "e", "f", "g"]) {
     await waitForBytes(sent);
-    await delay(120);
+    await delay(45);
     slow.write(chunk);
     sent += chunk.length;
   }
   await waitForBytes(sent);
-  await delay(120);
-  slow.end("e");
+  await delay(45);
+  slow.end("h");
   const [response] = await slowResponse;
   expect(response.statusCode).toBe(200);
   const chunks: Buffer[] = [];
   for await (const chunk of response) chunks.push(chunk);
-  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ body: "abcde" });
+  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ body: "abcdefgh" });
 
   const stalled = upload(4);
   const stalledResponse = once(stalled, "response");

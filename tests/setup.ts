@@ -18,6 +18,7 @@ if (typeof window !== "undefined") {
   };
   await import("@testing-library/jest-dom/vitest");
   const { cleanup } = await import("@testing-library/react/pure");
+  const { resetPreferencesForTests } = await import("../src/client/state/preferences");
   afterEach(() => {
     cleanup();
     if (typeof window.localStorage?.clear === "function") window.localStorage.clear();
@@ -31,6 +32,7 @@ if (typeof window !== "undefined") {
       value: "visible",
     });
     window.history.replaceState(null, "", "/");
+    resetPreferencesForTests();
   });
 }
 afterEach(() => vi.useRealTimers());

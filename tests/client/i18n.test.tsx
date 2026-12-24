@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiClientError } from "../../src/client/api/client";
 import { AttachCommand } from "../../src/client/components/AttachCommand";
@@ -18,19 +18,6 @@ import { mockLocalStorage } from "./mock-local-storage";
 
 beforeEach(() => {
   mockLocalStorage();
-});
-
-afterEach(() => {
-  mockLocalStorage();
-  act(() =>
-    updatePreferences({
-      language: "en",
-      defaultAgent: "",
-      theme: "mist",
-      permissionMode: "default",
-    }),
-  );
-  vi.unstubAllGlobals();
 });
 
 describe("language preferences", () => {

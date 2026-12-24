@@ -1,6 +1,6 @@
 import type { en } from "./messages";
 
-export const namespaceKeys = {
+const namespaceKeys = {
   hub: [
     "automaticallyRetrying",
     "collapseSidebar",
