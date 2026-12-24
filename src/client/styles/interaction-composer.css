@@ -235,3 +235,58 @@
   color: var(--ink-soft);
   font-size: var(--text-small);
 }
+.audio-recorder {
+  width: min(340px, calc(100vw - 24px));
+  padding: 16px;
+  background: var(--panel-surface);
+  color: var(--ink);
+  border: 1px solid var(--notice-border);
+  border-radius: var(--radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+.audio-recorder::backdrop {
+  background: rgb(0 0 0 / 38%);
+}
+.audio-recorder canvas {
+  width: 100%;
+  color: var(--current);
+  margin-top: 12px;
+}
+.audio-recorder audio,
+.attachment-preview-dialog audio {
+  display: block;
+  max-width: 100%;
+  margin-top: 12px;
+}
+.audio-recorder div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.audio-recorder button {
+  padding: 8px;
+  min-height: 40px;
+  border-radius: var(--radius-control);
+  background: var(--hover-surface);
+  color: var(--ink);
+}
+.audio-recorder button:last-child {
+  color: var(--current);
+}
+.attachment-thumbnail span {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  color: var(--current);
+}
+.audio-recorder strong[data-phase="recording"]::before {
+  content: "";
+  display: inline-block;
+  margin-right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--error-ink);
+}

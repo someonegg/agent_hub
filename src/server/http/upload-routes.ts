@@ -4,11 +4,12 @@ import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { pipeline } from "node:stream";
 
-import { isPreviewableUploadType, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
+import { isPreviewableUploadType, isUploadAudio, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
 import type { SessionReader } from "../application/session-reader.js";
 import { resolveHomeDirectory } from "../config.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
+import { requestedByteRange, sendUnsatisfiableRange, setRangeHeaders } from "./byte-range.js";
 import { matchesIfMatch, setETagAndCheckMatch, weakFileETag } from "./file-etag.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
@@ -163,7 +164,7 @@ export function createUploadContentRoutes(
     const inline =
       attachment !== null &&
       url.searchParams.get("inline") === "1" &&
-      isPreviewableUploadType(attachment.type);
+      (isPreviewableUploadType(attachment.type) || isUploadAudio(attachment.type));
     const previewType = thumbnailPath ? "image/webp" : inline ? attachment.type : null;
     const { handle, info } = opened;
     const etag = thumbnailPath
@@ -186,18 +187,26 @@ export function createUploadContentRoutes(
       return true;
     }
 
+    const audio = previewType && isUploadAudio(previewType);
+    const range = requestedByteRange(request, audio ? etag : null, info.size);
+    if (range === "invalid") {
+      await handle.close();
+      sendUnsatisfiableRange(response, info.size);
+      return true;
+    }
+    if (audio) response.setHeader("Accept-Ranges", "bytes");
     response.setHeader("Content-Type", previewType ?? "application/octet-stream");
     if (attachment)
       response.setHeader(
         "Content-Disposition",
         contentDisposition(inline ? "inline" : "attachment", attachment.filename),
       );
-    response.setHeader("Content-Length", info.size);
+    setRangeHeaders(response, info.size, range);
     if (head || response.destroyed) {
       await handle.close();
       if (head) response.end();
     } else {
-      pipeline(handle.createReadStream(), response, (error) => {
+      pipeline(handle.createReadStream(range ?? undefined), response, (error) => {
         if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
           reportRequestError(request, response, error, options);
       });

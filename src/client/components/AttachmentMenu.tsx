@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 
 import { t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
+import { AudioRecorder, recordingFormat } from "./AudioRecorder";
 
 interface AttachmentMenuProps {
   actionsDisabled: boolean;
   interactionSending?: boolean;
   uploadProgress: string | null;
-  onFiles: (files: File[]) => void;
-  onError: (error: LocalizedError) => void;
+  onFiles: (files: File[]) => Promise<boolean>;
+  onError: (error: LocalizedError | null) => void;
 }
 
 export function AttachmentMenu({
@@ -20,16 +21,31 @@ export function AttachmentMenu({
   onError,
 }: AttachmentMenuProps) {
   useTranslation();
+  const [recording, setRecording] = useState(false);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const format = attachmentsOpen || recording ? recordingFormat() : undefined;
   const attachmentButton = useRef<HTMLButtonElement | null>(null);
   const attachmentMenu = useRef<HTMLDivElement | null>(null);
   const photoInput = useRef<HTMLInputElement | null>(null);
   const imagesInput = useRef<HTMLInputElement | null>(null);
   const filesInput = useRef<HTMLInputElement | null>(null);
-  const attachmentPickers = [
-    { label: t("takePhoto"), input: photoInput, accept: "image/*", capture: "environment" },
-    { label: t("chooseImages"), input: imagesInput, accept: "image/*", multiple: true },
-    { label: t("chooseFiles"), input: filesInput, multiple: true },
+  const menuItems = [
+    {
+      key: "photo",
+      label: t("takePhoto"),
+      input: photoInput,
+      accept: "image/*",
+      capture: "environment",
+    },
+    {
+      key: "images",
+      label: t("chooseImages"),
+      input: imagesInput,
+      accept: "image/*",
+      multiple: true,
+    },
+    ...(format ? [{ key: "audio", label: t("recordAudio"), input: null }] : []),
+    { key: "files", label: t("chooseFiles"), input: filesInput, multiple: true },
   ] as const;
   const attachmentMenuId = useId();
   const openAttachments = () => {
@@ -120,21 +136,24 @@ export function AttachmentMenu({
       onError(new LocalizedError("sessionIsBusyTryAgainLater"));
       return;
     }
-    onFiles(files);
+    void onFiles(files);
   };
   return (
     <>
-      {attachmentPickers.map(({ label, input, ...options }) => (
-        <input
-          key={input === photoInput ? "photo" : input === imagesInput ? "images" : "files"}
-          ref={input}
-          type="file"
-          {...options}
-          hidden
-          aria-label={label}
-          onChange={(event) => chooseFiles(event.currentTarget)}
-        />
-      ))}
+      {menuItems.map(
+        ({ key, label, input, ...options }) =>
+          input && (
+            <input
+              key={key}
+              ref={input}
+              type="file"
+              {...options}
+              hidden
+              aria-label={label}
+              onChange={(event) => chooseFiles(event.currentTarget)}
+            />
+          ),
+      )}
       <button
         ref={attachmentButton}
         type="button"
@@ -170,6 +189,19 @@ export function AttachmentMenu({
           <path d="m3 16 5-5 10 10m-5-5 3-3 5 5" />
         </svg>
       </button>
+      {recording && format ? (
+        <AudioRecorder
+          format={format}
+          disabled={actionsDisabled || interactionSending || !!uploadProgress}
+          uploadProgress={uploadProgress}
+          onUpload={(file) => onFiles([file])}
+          onClose={() => {
+            setRecording(false);
+            onError(null);
+            attachmentButton.current?.focus();
+          }}
+        />
+      ) : null}
       {attachmentsOpen ? (
         <div
           ref={attachmentMenu}
@@ -179,16 +211,17 @@ export function AttachmentMenu({
           className="interaction-attachment-menu"
           onKeyDown={onAttachmentMenuKeyDown}
         >
-          {attachmentPickers.map(({ label, input }) => (
+          {menuItems.map(({ key, label, input }) => (
             <button
-              key={input === photoInput ? "photo" : input === imagesInput ? "images" : "files"}
+              key={key}
               type="button"
               role="menuitem"
               disabled={actionsDisabled || !!uploadProgress}
               onClick={() => {
                 if (interactionSending) return;
-                input.current?.click();
-                closeAttachments();
+                if (input) input.current?.click();
+                else setRecording(true);
+                closeAttachments(Boolean(input));
               }}
             >
               {label}

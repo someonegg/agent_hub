@@ -24,11 +24,11 @@ export function useAttachmentUpload(
     return () => upload.current?.abort();
   }, []);
   const uploadFiles = async (files: File[]) => {
-    if (!files.length || upload.current || interactionBlocked) return;
+    if (!files.length || upload.current || interactionBlocked) return false;
     setUploadError(null);
     if (files.some((file) => file.size > MAX_UPLOAD_BYTES)) {
       setUploadError(new LocalizedError("filesMustBeAtMost20MiB"));
-      return;
+      return false;
     }
     const controller = new AbortController();
     upload.current = controller;
@@ -36,7 +36,7 @@ export function useAttachmentUpload(
       for (const [index, file] of files.entries()) {
         setUploadProgress({ current: index + 1, total: files.length });
         const result = await api.upload(normalizeImageFile(file), controller.signal, sessionId);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) return false;
         addAttachment({
           id: result.id,
           file,
@@ -48,6 +48,7 @@ export function useAttachmentUpload(
     } catch (error) {
       if (!controller.signal.aborted)
         setUploadError(error instanceof Error ? error : new LocalizedError("uploadFailed"));
+      return false;
     } finally {
       if (!controller.signal.aborted) {
         upload.current = null;

@@ -16,7 +16,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
 import type { MessageItem as Message } from "../../shared/domain";
-import { supportsUploadThumbnail } from "../../shared/uploads";
+import { isUploadAudio, supportsUploadThumbnail } from "../../shared/uploads";
 
 import { t } from "../i18n";
 import { remarkSingleDollarMath } from "../markdown-math";
@@ -234,12 +234,14 @@ function MessageUploads({
 }
 
 function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: ParsedUploadLine }) {
-  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
   const historyPath = nodePagePath(`/uploads/${encodeURIComponent(sessionId)}`);
   const encodedAttachmentId = encodeURIComponent(upload.id);
   const historyHref = `${historyPath}#upload-${encodedAttachmentId}`;
-  const thumbnailUrl = `${historyPath}/${encodedAttachmentId}/thumbnail`;
-  const showThumbnail = supportsUploadThumbnail(upload.type) && failedThumbnailUrl !== thumbnailUrl;
+  const attachmentUrl = `${historyPath}/${encodedAttachmentId}`;
+  const thumbnailUrl = `${attachmentUrl}/thumbnail`;
+  const audioUrl = `${attachmentUrl}?inline=1`;
+  const showThumbnail = supportsUploadThumbnail(upload.type) && failedPreviewUrl !== thumbnailUrl;
   return (
     <li className="message-upload-item" value={upload.ordinal}>
       <a
@@ -257,10 +259,19 @@ function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: P
             alt={upload.filename}
             loading="lazy"
             decoding="async"
-            onError={() => setFailedThumbnailUrl(thumbnailUrl)}
+            onError={() => setFailedPreviewUrl(thumbnailUrl)}
           />
         ) : null}
       </a>
+      {isUploadAudio(upload.type) && failedPreviewUrl !== audioUrl ? (
+        <audio
+          aria-label={upload.filename}
+          controls
+          preload="none"
+          src={audioUrl}
+          onError={() => setFailedPreviewUrl(audioUrl)}
+        />
+      ) : null}
     </li>
   );
 }
