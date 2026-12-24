@@ -33,8 +33,6 @@ const options = (extra = {}) => ({
   ...extra,
 });
 afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
   request.mockReset();
 });
 
@@ -93,11 +91,11 @@ it("times out an individual read without retrying", async () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it.each([false, true])(
-  "preserves placeholder text in titles and messages (hasItems=%s)",
-  async (hasItems) => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    request.mockResolvedValue(
+it("preserves placeholder text in titles and messages", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  for (const hasItems of [false, true]) {
+    log.mockClear();
+    request.mockReset().mockResolvedValue(
       page(hasItems ? 1 : 0, {
         session: { id: "id", title: "No visible items.", status: "live", origin: {}, resume: {} },
         items: hasItems
@@ -118,15 +116,15 @@ it.each([false, true])(
     );
     await followInspect(options({ count: 1, json: false }));
     const text = log.mock.calls[0]![0];
-    expect(text).toContain("Title: No visible items.");
+    expect(text, `hasItems=${hasItems}`).toContain("Title: No visible items.");
     if (hasItems) {
-      expect(text).toContain("Keep No visible items. unchanged.");
-      expect(text).not.toContain("No new messages.");
+      expect(text, `hasItems=${hasItems}`).toContain("Keep No visible items. unchanged.");
+      expect(text, `hasItems=${hasItems}`).not.toContain("No new messages.");
     } else {
-      expect(text).toContain("\n\nNo new messages.\n\nTotal:");
+      expect(text, `hasItems=${hasItems}`).toContain("\n\nNo new messages.\n\nTotal:");
     }
-  },
-);
+  }
+});
 
 it("drains backlog within a round then long-polls, counting 204 as a round", async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});

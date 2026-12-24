@@ -117,13 +117,13 @@ export function createServer(
   const standalone = config.mode?.kind === "node";
   const hub = config.mode?.kind === "hub" ? config.mode : undefined;
   const clientRoot = standalone ? "" : realpathSync(config.clientDirectory);
-  const hosting = hostingRoutes(config.hostingDirectory, options);
+  const diffs = config.hostingDirectory ? new DiffStore(config.hostingDirectory) : undefined;
+  const files = config.hostingDirectory ? new FileStore(config.hostingDirectory) : undefined;
+  const hosting = hostingRoutes(config.hostingDirectory, options, { diffs, files });
   const uploadStore =
     options.uploads ??
     (config.uploadDirectory ? new UploadStore(config.uploadDirectory) : undefined);
   const uploadContent = uploadStore ? createUploadContentRoutes(uploadStore, options) : undefined;
-  const diffs = config.hostingDirectory ? new DiffStore(config.hostingDirectory) : undefined;
-  const files = config.hostingDirectory ? new FileStore(config.hostingDirectory) : undefined;
   const clientRootPrefix = `${clientRoot}${sep}`;
   const requestListener: RequestListener = async (request, response) => {
     const headOnly = request.method === "HEAD";

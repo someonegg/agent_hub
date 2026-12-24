@@ -233,29 +233,33 @@ it("falls back to full text for edit budget and resumes deltas from that frame",
   expect(applyPreview(applyPreview(null, baseline), delta)?.content).toBe(content);
 });
 
-it.each([8192, 8193])("enforces serialized UTF-8 delta byte boundary %i", async (size) => {
-  content = `old\n${"padding".repeat(4000)}`;
-  const viewer = subscribe();
-  await flush();
-  const first = viewer.frames[0]!;
-  const overhead = Buffer.byteLength(
-    JSON.stringify({
-      type: "delta",
-      baseRevision: first.revision,
-      revision: first.revision,
-      operations: [{ startLine: 0, deleteCount: 1, lines: [""] }],
-      truncated: false,
-      capturedAt: first.capturedAt,
-    }),
-  );
-  content = `${"x".repeat(size - overhead)}\n${"padding".repeat(4000)}`;
-  change(false);
-  await vi.advanceTimersByTimeAsync(350);
-  const next = viewer.frames.at(-1)!;
-  if (size === 8192) {
-    expect(next.type).toBe("delta");
-    expect(Buffer.byteLength(JSON.stringify(next))).toBe(size);
-  } else expect(next).toMatchObject({ type: "snapshot", content });
+it("enforces serialized UTF-8 delta byte boundary", async () => {
+  for (const size of [8192, 8193]) {
+    content = `old\n${"padding".repeat(4000)}`;
+    const viewer = subscribe();
+    await flush();
+    const first = viewer.frames[0]!;
+    const overhead = Buffer.byteLength(
+      JSON.stringify({
+        type: "delta",
+        baseRevision: first.revision,
+        revision: first.revision,
+        operations: [{ startLine: 0, deleteCount: 1, lines: [""] }],
+        truncated: false,
+        capturedAt: first.capturedAt,
+      }),
+    );
+    content = `${"x".repeat(size - overhead)}\n${"padding".repeat(4000)}`;
+    change(false);
+    await vi.advanceTimersByTimeAsync(350);
+    const next = viewer.frames.at(-1)!;
+    if (size === 8192) {
+      expect(next.type, `size=${size}`).toBe("delta");
+      expect(Buffer.byteLength(JSON.stringify(next)), `size=${size}`).toBe(size);
+    } else expect(next, `size=${size}`).toMatchObject({ type: "snapshot", content });
+    service.close();
+    service = new TerminalPreviewService(capture, listen);
+  }
 });
 
 it("captures a fresh HTTP screen without subscribing or returning the WebSocket cache", async () => {

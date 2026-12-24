@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { api } from "../../src/client/api/client";
 import { SESSION_ID, UPDATE_REVISION } from "./session.fixtures";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 it("serializes session list and message queries and maps 204 responses to null", async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));

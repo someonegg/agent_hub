@@ -209,7 +209,10 @@ export function parseSessionArguments(args: string[], environmentUrl?: string) {
 }
 
 /** One invocation owns one deadline and never retries a submitted mutation. */
-export async function runSessionCommand(args: string[]): Promise<void> {
+export async function runSessionCommand(
+  args: string[],
+  options: { pollIntervalMs?: number } = {},
+): Promise<void> {
   let json = args.includes("--json");
   let client: SessionClient | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -309,18 +312,24 @@ export async function runSessionCommand(args: string[]): Promise<void> {
         command === "delete" ? "DELETE" : "POST",
         body,
       );
-      operation = await waitForOperation(operation, api, abort.signal, (current) => {
-        if (launchDiagnostics) {
-          launchDiagnostics.sessionId = current.sessionId ?? launchDiagnostics.sessionId;
-          if (current.target)
-            launchDiagnostics.tmux = {
-              socketPath: current.target.socketPath,
-              sessionName: current.target.sessionName,
-            };
-        }
-      });
+      operation = await waitForOperation(
+        operation,
+        api,
+        abort.signal,
+        (current) => {
+          if (launchDiagnostics) {
+            launchDiagnostics.sessionId = current.sessionId ?? launchDiagnostics.sessionId;
+            if (current.target)
+              launchDiagnostics.tmux = {
+                socketPath: current.target.socketPath,
+                sessionName: current.target.sessionName,
+              };
+          }
+        },
+        options.pollIntervalMs,
+      );
       const nativeSessionId = launch
-        ? await waitForLaunch(operation.sessionId, api, abort.signal)
+        ? await waitForLaunch(operation.sessionId, api, abort.signal, options.pollIntervalMs)
         : null;
       result = {
         sessionId: operation.sessionId,

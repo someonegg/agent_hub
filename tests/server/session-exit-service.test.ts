@@ -88,17 +88,19 @@ describe("session exit state machine", () => {
     expect(await task.advance()).toBe(true);
   });
 
-  it.each([0, 3])("stops after natural exit following %i steps", async (count) => {
-    const { task, interaction, time } = setup();
-    for (let index = 0; index < count; index++) {
-      time([0, 2_400, 5_000][index]!);
-      await task.advance();
+  it("stops after natural exit following zero or multiple steps", async () => {
+    for (const count of [0, 3]) {
+      const { task, interaction, time } = setup();
+      for (let index = 0; index < count; index++) {
+        time([0, 2_400, 5_000][index]!);
+        await task.advance();
+      }
+      interaction.inspectTarget.mockResolvedValue("exited");
+      time(10_000);
+      expect(await task.advance(), `count=${count}`).toBe(true);
+      expect(interaction.sendExitKeys, `count=${count}`).toHaveBeenCalledTimes(count);
+      expect(interaction.killTarget, `count=${count}`).not.toHaveBeenCalled();
     }
-    interaction.inspectTarget.mockResolvedValue("exited");
-    time(10_000);
-    expect(await task.advance()).toBe(true);
-    expect(interaction.sendExitKeys).toHaveBeenCalledTimes(count);
-    expect(interaction.killTarget).not.toHaveBeenCalled();
   });
 
   it("does not turn an observation error into a kill", async () => {

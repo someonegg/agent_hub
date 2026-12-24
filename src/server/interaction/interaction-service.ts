@@ -272,7 +272,6 @@ export class SessionInteractionService {
   ): Promise<void> {
     this.#assertAvailable(sessionId);
     const { binding, keyBindings, interruptSteps } = await this.#prepare(sessionId);
-    this.#assertAvailable(sessionId);
     this.#assertInputAllowed(sessionId, binding, requireIdle);
     const mapped = keys.flatMap((key): readonly InteractionKeyStep[] =>
       key === "interrupt" ? interruptSteps() : [{ keys: keyBindings[key], delayMs: 0 }],

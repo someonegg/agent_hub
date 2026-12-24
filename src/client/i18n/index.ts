@@ -9,7 +9,7 @@ export const languageOptions = [
   { value: "zh-CN", label: "简体中文", locale: "zh-CN" },
   { value: "zh-TW", label: "繁體中文", locale: "zh-TW" },
 ] as const;
-export const languages = languageOptions.map(({ value }) => value);
+const languages = languageOptions.map(({ value }) => value);
 export type Language = (typeof languageOptions)[number]["value"];
 export function isLanguage(value: unknown): value is Language {
   return typeof value === "string" && languages.includes(value as Language);

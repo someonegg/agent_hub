@@ -25,10 +25,11 @@ export async function waitForOperation(
   api: SessionClient["request"],
   signal: AbortSignal,
   observe: (operation: HubOperation) => void = () => {},
+  pollIntervalMs = 500,
 ): Promise<HubOperation> {
   observe(operation);
   while (operation.status === "pending") {
-    await pauseSessionPolling(signal);
+    await pauseSessionPolling(signal, pollIntervalMs);
     operation = await api<HubOperation>(
       `/api/v1/operations/${encodeURIComponent(operation.operationId)}`,
     );
@@ -52,6 +53,7 @@ export async function waitForLaunch(
   sessionId: string | null | undefined,
   api: SessionClient["request"],
   signal: AbortSignal,
+  pollIntervalMs = 500,
 ): Promise<string | null> {
   if (!sessionId) throw new Error("Launch response has no session");
   for (;;) {
@@ -65,6 +67,6 @@ export async function waitForLaunch(
       observed.interaction.activity === "idle"
     )
       return observed.session.sourceId ?? null;
-    await pauseSessionPolling(signal);
+    await pauseSessionPolling(signal, pollIntervalMs);
   }
 }

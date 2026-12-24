@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SessionReader } from "../../src/client/components/SessionReader";
 import { firstPage } from "./session.fixtures";
@@ -27,12 +27,6 @@ function expectViewportBounds(host: HTMLElement, height: string, top: string) {
 }
 
 describe("session visual viewport", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
   it("defers to 100dvh during normal browsing and follows keyboard resize and iOS panning", () => {
     for (const inHub of [true, false]) {
       vi.stubGlobal("innerHeight", 800);

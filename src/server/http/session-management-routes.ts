@@ -38,7 +38,11 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
       const method = create || archive || exit ? "POST" : "DELETE";
       if (request.method !== method) return false;
       if (!isSameOrigin(request)) {
-        throw new ManagementError(403, "Cross-origin management requests are not allowed");
+        throw new ManagementError(
+          403,
+          "Cross-origin management requests are not allowed",
+          "forbidden",
+        );
       }
       const body = await readJsonObject(request);
       if (create) {

@@ -1065,7 +1065,6 @@ it("initializes creation options only when opening the dialog", () => {
   expect(screen.getByLabelText("Project directory")).toHaveValue("/project");
   expect(screen.getByRole("checkbox", { name: "Enable worktree" })).not.toBeChecked();
   expect(screen.getByRole("combobox", { name: "Permission mode" })).toHaveValue("default");
-  act(() => updatePreferences({ defaultAgent: "" }));
 });
 
 it("hides archive when management.archive is false while keeping delete and exit", async () => {

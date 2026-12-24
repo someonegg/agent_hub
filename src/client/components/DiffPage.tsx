@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { DiffResponse } from "../../shared/api-contract";
 import { type DiffLine, parseDiff } from "../../shared/diff";
+import { parseDiffPagePath } from "../../shared/workspace-path";
 
 import { api, ApiClientError } from "../api/client";
 import type { PlainMessageKey } from "../i18n";
@@ -44,9 +45,14 @@ export function DiffPage() {
   const [entry, setEntry] = useState<DiffResponse | null>(null);
   const [error, setError] = useState<PlainMessageKey | "">("");
   useEffect(() => {
+    const diffId = parseDiffPagePath(localPagePath());
+    if (!diffId) {
+      setError("diffNotFoundOrAlreadyCleanedUp");
+      return;
+    }
     const controller = new AbortController();
     api
-      .diff(decodeURIComponent(localPagePath().slice("/diffs/".length)), controller.signal)
+      .diff(diffId, controller.signal)
       .then(setEntry)
       .catch((error: Error) => {
         if (error.name !== "AbortError") {

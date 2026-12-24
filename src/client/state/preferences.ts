@@ -118,6 +118,12 @@ function reload() {
   node = currentNode();
   publish(read());
 }
+export function resetPreferencesForTests() {
+  sharedFallback = {};
+  agentFallback.clear();
+  node = currentNode();
+  publish({ ...defaults });
+}
 export function usePreferences() {
   return useSyncExternalStore(
     (listener) => {

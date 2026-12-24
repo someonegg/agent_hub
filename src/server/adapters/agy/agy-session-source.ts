@@ -66,7 +66,7 @@ function createHeadCheck(fileSize: number, onDecided: () => void): JsonlHeadChec
   };
 }
 
-export class AgySessionSource implements SessionSource {
+class AgySessionSource implements SessionSource {
   readonly descriptor: SessionSourceDescriptor;
   #decoder = new CheckpointedJsonlDecoder();
   #snapshot: SessionSourceSnapshot | null = null;

@@ -75,21 +75,24 @@ it("returns different revisions and backlog immediately", async () => {
   });
   expect(result?.items[0]?.ordinal).toBe(7);
 });
-it.each(["message", "state"])("wakes for %s changes from one observation", async (kind) => {
-  const f = fixture();
-  const pending = f.service.wait("s", {
-    after: 0,
-    wait: true,
-    revision: INITIAL_REVISION,
-  });
-  await vi.advanceTimersByTimeAsync(0);
-  if (kind === "message") f.append();
-  else f.change();
-  await vi.advanceTimersByTimeAsync(10);
-  const result = await pending;
-  expect(kind === "message" ? result?.items.length : result?.session.title).toBe(
-    kind === "message" ? 1 : "Changed",
-  );
+it("wakes for message and state changes from one observation", async () => {
+  for (const kind of ["message", "state"] as const) {
+    const f = fixture();
+    const pending = f.service.wait("s", {
+      after: 0,
+      wait: true,
+      revision: INITIAL_REVISION,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    if (kind === "message") f.append();
+    else f.change();
+    await vi.advanceTimersByTimeAsync(10);
+    const result = await pending;
+    expect(kind === "message" ? result?.items.length : result?.session.title, kind).toBe(
+      kind === "message" ? 1 : "Changed",
+    );
+    f.service.close();
+  }
 });
 it("times out, limits waiting capacity, and releases it on cancellation", async () => {
   const f = fixture();

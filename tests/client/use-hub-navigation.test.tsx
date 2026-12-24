@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import type { SessionListResponse } from "../../src/shared/api-contract";
 
@@ -17,11 +17,6 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState(null, "", "/app/");
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 it("debounces sidebar scroll saves and flushes pending positions when hidden or unmounted", () => {

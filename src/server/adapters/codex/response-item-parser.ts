@@ -6,8 +6,6 @@ import {
 } from "./user-input-normalizer.js";
 import { nonEmptyString } from "./value-readers.js";
 
-export type { ToolOutput };
-
 export type ParsedResponseItem =
   | { readonly kind: "tool_output"; readonly value: ToolOutput }
   | { readonly kind: "user_input_request"; readonly value: UserInputRequest }

@@ -14,7 +14,6 @@ import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 // @vitest-environment jsdom
 
 beforeEach(() => {
-  updatePreferences({ enterToSend: false });
   Object.defineProperty(URL, "createObjectURL", {
     configurable: true,
     value: vi.fn(() => "blob:preview"),

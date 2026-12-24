@@ -10,17 +10,15 @@ import { UploadStore } from "../uploads/store.js";
 import { HttpQueryError } from "./query-params.js";
 import { RequestBodyError } from "./request-body.js";
 import { reportRequestError, requestUrl } from "./request-errors.js";
-import { type ApiErrorLogger, type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
+import { type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
 import { createSessionInteractionRoutes } from "./session-interaction-routes.js";
 import { createSessionManagementRoutes } from "./session-management-routes.js";
 import { createSessionReadRoutes } from "./session-read-routes.js";
 import { createUploadRoutes } from "./upload-routes.js";
 
-export type { ApiErrorLogger, ApiRouterOptions };
-
 type InteractionApi = Pick<
   SessionInteractionService,
-  "describe" | "describeSnapshot" | "sendMessage" | "handoffPaneBinding" | "sendKeys"
+  "sendMessage" | "handoffPaneBinding" | "sendKeys"
 >;
 
 export interface ApiRouterDependencies {
