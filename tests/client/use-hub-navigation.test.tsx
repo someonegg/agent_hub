@@ -1,22 +1,27 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { SessionListResponse } from "../../src/shared/api-contract";
 
+import { navigateNode } from "../../src/client/node-path";
 import { browserStorage } from "../../src/client/state/browser-storage";
 import { useHubNavigation, useSessionRoute } from "../../src/client/state/use-hub-navigation";
 import { listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fixtures";
 
 function useNavigation(list: SessionListResponse | null) {
-  const { sessionId, setSessionId } = useSessionRoute();
-  return useHubNavigation(list, sessionId, setSessionId);
+  return useHubNavigation(list, useSessionRoute());
 }
 
 beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState(null, "", "/app/");
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it("debounces sidebar scroll saves and flushes pending positions when hidden or unmounted", () => {
@@ -129,4 +134,64 @@ it("expands Unknown project for sessions without an associated project", () => {
   const { result } = renderHook(() => useNavigation(list));
   act(() => result.current.navigate(SESSION_ID));
   expect(result.current.navigation.expanded).toEqual(["unknown"]);
+});
+
+it("replaces desktop session and node destinations without adding history", () => {
+  const { result } = renderHook(() => useNavigation(listBody));
+  const length = history.length;
+  act(() => result.current.navigate(SESSION_ID));
+  act(() => result.current.navigate(OTHER_SESSION_ID));
+  expect(result.current.sessionId).toBe(OTHER_SESSION_ID);
+  act(() => navigateNode("/app/nodes/Remote/"));
+  expect(location.pathname).toBe("/app/nodes/Remote/");
+  expect(history.length).toBe(length);
+});
+
+it("keeps one mobile list behind a deep link across remounts and session changes", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const home = "/app/nodes/Remote/";
+  const url = `${home}sessions/${SESSION_ID}?view=full#turn`;
+  history.replaceState(null, "", url);
+  const push = vi.spyOn(history, "pushState");
+  renderHook(() => useNavigation(listBody)).unmount();
+  const { result } = renderHook(() => useNavigation(listBody));
+  expect(location.href).toBe(new URL(url, location.origin).href);
+  act(() => result.current.navigate(OTHER_SESSION_ID));
+  expect(push).toHaveBeenCalledTimes(1);
+  async function traverse(action: () => void) {
+    await act(async () => {
+      const popped = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      action();
+      await popped;
+    });
+  }
+  async function back(expectedHome = home, action = () => history.back()) {
+    await traverse(action);
+    expect(location.pathname).toBe(expectedHome);
+    expect(history.state).toBeNull();
+    expect(result.current.sessionId).toBeNull();
+  }
+  await back();
+  act(() => result.current.navigate(SESSION_ID));
+  expect(push).toHaveBeenCalledTimes(2);
+  await back(home, () => result.current.navigate(null));
+
+  act(() => result.current.navigate(SESSION_ID));
+  const otherHome = "/app/nodes/Other/";
+  act(() => navigateNode(`${otherHome}sessions/${OTHER_SESSION_ID}`));
+  expect(result.current.sessionId).toBe(OTHER_SESSION_ID);
+  await back(otherHome);
+
+  act(() => navigateNode(home));
+  await traverse(() => history.forward());
+  expect(result.current.sessionId).toBe(OTHER_SESSION_ID);
+  await back(otherHome);
+
+  act(() => result.current.navigate(SESSION_ID));
+  await back(home, () => {
+    result.current.navigate(null);
+    navigateNode(home);
+  });
 });

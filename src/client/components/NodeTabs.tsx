@@ -103,7 +103,7 @@ export function NodeTabs({
   useEffect(() => {
     if (!node && nodes[0]) {
       const { search, hash } = window.location;
-      navigateNode(workspaceHome(nodes[0].id) + search + hash, "replace");
+      navigateNode(workspaceHome(nodes[0].id) + search + hash);
     }
   }, [node, nodes]);
 

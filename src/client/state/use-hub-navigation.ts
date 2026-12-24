@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { SessionListResponse } from "../../shared/api-contract";
 
@@ -7,6 +7,8 @@ import {
   currentWorkspace,
   navigateNode,
   sessionPath,
+  subscribeNode,
+  watchSessionHistory,
   workspaceHome,
 } from "../node-path";
 import { browserStorage } from "./browser-storage";
@@ -37,25 +39,11 @@ function saveNavigation(navigation: NavigationState, node: string | null) {
   }
 }
 export function useSessionRoute() {
-  const node = currentNode() ?? null;
-  const [sessionId, setSessionId] = useState(() => currentWorkspace()?.sessionId ?? null);
-  useEffect(() => {
-    const pop = () => {
-      const workspace = currentWorkspace();
-      if ((workspace?.node ?? null) !== node) return;
-      setSessionId(workspace?.sessionId ?? null);
-    };
-    window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, [node]);
-  return { sessionId, setSessionId };
+  useLayoutEffect(watchSessionHistory, []);
+  return useSyncExternalStore(subscribeNode, () => currentWorkspace()?.sessionId ?? null);
 }
 
-export function useHubNavigation(
-  list: SessionListResponse | null,
-  sessionId: string | null,
-  setSessionId: (id: string | null) => void,
-) {
+export function useHubNavigation(list: SessionListResponse | null, sessionId: string | null) {
   const node = currentNode() ?? null;
   const [navigation, setNavigation] = useState(readNavigation);
   const navigationRef = useRef(navigation);
@@ -67,7 +55,6 @@ export function useHubNavigation(
     const path = id === null ? workspaceHome() : sessionPath(id);
     if (window.location.pathname !== path) navigateNode(path);
     else window.scrollTo(0, 0);
-    setSessionId(id);
     if (id === null && sessionId !== null) {
       const target = sidebar.current?.querySelector<HTMLAnchorElement>(
         `a[href="${sessionPath(sessionId)}"]`,
