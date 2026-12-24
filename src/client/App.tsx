@@ -89,7 +89,7 @@ function SessionHub({
   headerControlsTarget: HTMLSpanElement | null;
 }) {
   useTranslation();
-  const { sessionId, setSessionId } = useSessionRoute();
+  const sessionId = useSessionRoute();
   const catalog = useSessionList(cache, sessionId);
   const [agentFilter, setAgentFilter] = useState(() => browserStorage.getItem("ahub.agent") ?? "");
   const agents = catalog.list?.agents ?? [];
@@ -110,7 +110,7 @@ function SessionHub({
     [catalog.list, selectedAgent],
   );
   const visibleCatalog = { ...catalog, list: visibleList };
-  const hub = useHubNavigation(catalog.list, sessionId, setSessionId);
+  const hub = useHubNavigation(catalog.list, sessionId);
   const { navigate } = hub;
   const watchedSession =
     sessionId !== null && catalog.watchedSession?.sessionId === sessionId

@@ -40,9 +40,53 @@ export function subscribeNode(listener: () => void) {
   return () => window.removeEventListener("popstate", listener);
 }
 
-export function navigateNode(path: string, mode: "push" | "replace" = "push") {
-  if (mode === "replace") window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
+let pendingListPath: string | undefined;
+
+export function watchSessionHistory() {
+  const media = window.matchMedia?.("(width < 768px)");
+  let sessionHome: string | undefined;
+
+  function syncSession() {
+    if (media?.matches && !history.state?.ahubSession && currentWorkspace()?.sessionId) {
+      const url = location.href;
+      history.replaceState(null, "", workspaceHome());
+      history.pushState({ ahubSession: true }, "", url);
+    }
+    sessionHome = history.state?.ahubSession ? workspaceHome() : undefined;
+  }
+
+  // The list underneath may belong to a different node after switching tabs.
+  function onPop() {
+    if (sessionHome && currentWorkspace()?.sessionId === null) {
+      history.replaceState(null, "", pendingListPath ?? sessionHome);
+      window.scrollTo(0, 0);
+    }
+    pendingListPath = undefined;
+    syncSession();
+  }
+  syncSession();
+  media?.addEventListener?.("change", syncSession);
+  // Restore the list URL before route subscribers read it.
+  window.addEventListener("popstate", onPop, true);
+  return () => {
+    pendingListPath = undefined;
+    media?.removeEventListener?.("change", syncSession);
+    window.removeEventListener("popstate", onPop, true);
+  };
+}
+
+export function navigateNode(path: string) {
+  const state = history.state;
+  const destination = state?.ahubSession
+    ? parseWorkspacePath(new URL(path, location.href).pathname)
+    : null;
+  if (destination?.sessionId === null) {
+    const needsBack = !pendingListPath;
+    pendingListPath = path;
+    if (needsBack) history.back();
+    return;
+  }
+  history.replaceState(destination ? state : null, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }
