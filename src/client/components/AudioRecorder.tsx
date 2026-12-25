@@ -44,8 +44,11 @@ function visualize(media: MediaRecorder, canvas: HTMLCanvasElement) {
     let peak = 0;
     for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
     const height = Math.max(2, Math.min(canvas.height, peak * 2));
+    // "copy" overwrites the bitmap: source-over would keep old bars and the
+    // scrolling waveform would accumulate into a solid rectangle.
+    ctx.globalCompositeOperation = "copy";
     ctx.drawImage(canvas, -6, 0);
-    ctx.clearRect(canvas.width - 6, 0, 6, canvas.height);
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillRect(canvas.width - 5, (canvas.height - height) / 2, 4, height);
   }, 75);
   return () => {
