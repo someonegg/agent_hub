@@ -92,7 +92,6 @@ export class SessionRuntime {
       if (!this.isCurrent(observed)) return deny("Pane binding changed during validation");
       return { status, resume: { allowed: true, reason: null }, directory: resolved.directory };
     } catch {
-      status = "normal";
       return deny("Runtime or working directory validation failed");
     }
   }

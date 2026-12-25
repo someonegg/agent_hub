@@ -4,9 +4,22 @@ export const WORKSPACE_HOME = "/app/";
 export const ARTIFACTS_PATH = "/artifacts";
 
 export const SESSION_ID_PATTERN = "[A-Za-z0-9_-]{20,100}";
+export const UUID_V4_SOURCE = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+export const UUID_V4_PATTERN = new RegExp(`^${UUID_V4_SOURCE}$`);
+export const ARTIFACT_ID_SOURCE = "[a-f0-9]{32}";
+export const ARTIFACT_ID_PATTERN = new RegExp(`^${ARTIFACT_ID_SOURCE}$`);
 
-const DIFF_PAGE_PATH = /^\/diffs\/([a-f0-9-]{36})$/;
-const FILE_VIEW_PATH = /^\/files\/([a-f0-9-]{36})\/view$/;
+const DIFF_PAGE_PATH = new RegExp(`^/diffs/(${UUID_V4_SOURCE})$`);
+const FILE_VIEW_PATH = new RegExp(`^/files/(${UUID_V4_SOURCE})/view$`);
+const WEB_ARTIFACT_ROOT_PATH = new RegExp(`^/web/${ARTIFACT_ID_SOURCE}/$`);
+
+export function isSafeHostedPath(pathname: string): boolean {
+  return (
+    WEB_ARTIFACT_ROOT_PATH.test(pathname) ||
+    DIFF_PAGE_PATH.test(pathname) ||
+    FILE_VIEW_PATH.test(pathname)
+  );
+}
 
 export function parseDiffPagePath(pathname: string): string | null {
   return DIFF_PAGE_PATH.exec(pathname)?.[1] ?? null;

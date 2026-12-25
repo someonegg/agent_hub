@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { CreateSessionRequest, HubOperation } from "../../shared/api-contract.js";
-import { isPermissionMode } from "../../shared/permission-mode.js";
+import { isPermissionMode, type PermissionMode } from "../../shared/permission-mode.js";
 import { parseLaunchOverrides } from "../../shared/session-launch-overrides.js";
 import type { SessionInteractionService } from "../interaction/interaction-service.js";
 import { PaneBindingManager } from "../interaction/pane-binding-manager.js";
@@ -45,6 +45,31 @@ export interface OperationServiceOptions {
   readonly bindings?: PaneBindingManager;
   readonly runtime?: RuntimeEvaluator;
   readonly uploads?: UploadCleanup;
+}
+
+export const RESUME_REQUEST_ERROR =
+  "Resume accepts only resumeSessionId, permissionMode, model, effort and requestId";
+const RESUME_REQUEST_FIELDS = new Set([
+  "resumeSessionId",
+  "permissionMode",
+  "requestId",
+  "model",
+  "effort",
+]);
+
+export function isValidResumeRequestBody(body: Record<string, unknown>): body is Record<
+  string,
+  unknown
+> & {
+  resumeSessionId: string;
+  permissionMode?: PermissionMode;
+} {
+  return (
+    typeof body.resumeSessionId === "string" &&
+    body.resumeSessionId.trim().length > 0 &&
+    Object.keys(body).every((key) => RESUME_REQUEST_FIELDS.has(key)) &&
+    (body.permissionMode === undefined || isPermissionMode(body.permissionMode))
+  );
 }
 
 export class OperationService {
@@ -158,17 +183,8 @@ export class OperationService {
   }
 
   #resume(input: Extract<CreateSessionRequest, { resumeSessionId: string }>): HubOperation {
-    if (
-      Object.keys(input).some(
-        (key) =>
-          !["resumeSessionId", "permissionMode", "requestId", "model", "effort"].includes(key),
-      ) ||
-      !input.resumeSessionId.trim()
-    )
-      throw new ManagementError(
-        400,
-        "Resume accepts only resumeSessionId, permissionMode, model, effort and requestId",
-      );
+    if (!isValidResumeRequestBody(input as unknown as Record<string, unknown>))
+      throw new ManagementError(400, RESUME_REQUEST_ERROR);
     const sessionId = input.resumeSessionId;
     const fingerprint = JSON.stringify([
       "resume",

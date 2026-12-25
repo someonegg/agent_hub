@@ -10,6 +10,7 @@ import type {
   SourceSessionEntry,
 } from "../../src/server/source/session-source.js";
 import { SessionUpdatesService } from "../../src/server/updates/session-updates-service.js";
+import { testUpdateRevision } from "../helpers/session-fixtures.js";
 import { normalizeRecords } from "./session-normalizer.fixtures.js";
 
 const warning: DomainDiagnostic = {
@@ -173,7 +174,7 @@ it("does not wake automatic updates when session or source diagnostics change", 
     const initial = await updates.wait(id, {
       after: page!.total,
       wait: true,
-      revision: "a".repeat(43) as never,
+      revision: testUpdateRevision("a".repeat(43)),
     });
     snapshot = { signature: "2", sessions: [entry([warning])], diagnostics: [warning] };
     await reader.refresh();

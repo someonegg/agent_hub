@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { LOOPBACK_HOST } from "../../src/server/config.js";
 import {
@@ -14,21 +14,8 @@ import {
 } from "../../src/server/http/compression.js";
 import { createServer, listenServer } from "../../src/server/http/create-server.js";
 import { sendJson } from "../../src/server/http/router.js";
+import { cleanupAfterEach } from "../helpers/cleanup.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
-
-const servers: ReturnType<typeof createServer>[] = [];
-
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
-          server.closeAllConnections();
-        }),
-    ),
-  );
-});
 
 function rawRequest(
   base: string,
@@ -167,7 +154,13 @@ describe("HTTP response compression", () => {
         return false;
       },
     );
-    servers.push(server);
+    cleanupAfterEach(
+      () =>
+        new Promise<void>((resolve) => {
+          server.close(() => resolve());
+          server.closeAllConnections();
+        }),
+    );
     await listenServer(server, 0, LOOPBACK_HOST);
     const base = `http://${LOOPBACK_HOST}:${(server.address() as AddressInfo).port}`;
 

@@ -20,7 +20,7 @@ import {
   TEST_CLIENT_KEY,
   TEST_SERVER_CERTIFICATE,
   TEST_SERVER_KEY,
-} from "../tests/server/tls-fixtures.ts";
+} from "../tests/helpers/tls-fixtures.ts";
 import { docsSession, docsTimestamp } from "./docs-fixtures.mjs";
 
 // Run after npm run build. Exercises real files over HTTP, mTLS and a cookie-gated proxy.

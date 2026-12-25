@@ -3,8 +3,7 @@ import { createAhub } from "./create-hub.js";
 import { createApiRouter } from "./http/api-router.js";
 import { startServer } from "./http/create-server.js";
 import { createTerminalPreviewWebSocket } from "./http/terminal-preview-websocket.js";
-import { uploadDirectory } from "./http/upload-routes.js";
-import { UploadStore } from "./uploads/store.js";
+import { uploadDirectory, UploadStore } from "./uploads/store.js";
 
 export async function startNode(config: ServerConfig) {
   const uploads = new UploadStore(await uploadDirectory(config.uploadDirectory));

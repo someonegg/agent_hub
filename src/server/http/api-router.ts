@@ -1,12 +1,9 @@
-import { join } from "node:path";
-
 import type { SessionReader } from "../application/session-reader.js";
 import type { SessionCatalogService } from "../catalog/session-catalog-service.js";
-import { resolveHomeDirectory } from "../config.js";
 import type { SessionInteractionService } from "../interaction/interaction-service.js";
 import type { OperationService } from "../management/operation-service.js";
 import type { SessionUpdatesService } from "../updates/session-updates-service.js";
-import { UploadStore } from "../uploads/store.js";
+import type { UploadStore } from "../uploads/store.js";
 import { HttpQueryError } from "./query-params.js";
 import { RequestBodyError } from "./request-body.js";
 import { reportRequestError, requestUrl } from "./request-errors.js";
@@ -28,7 +25,6 @@ export interface ApiRouterDependencies {
   readonly interaction?: InteractionApi &
     Partial<Pick<SessionInteractionService, "captureTerminal">>;
   readonly operations?: OperationService;
-  readonly uploadDirectory?: string;
   readonly uploads?: UploadStore;
 }
 
@@ -37,11 +33,9 @@ export function createApiRouter(
   options: ApiRouterOptions = {},
 ): ApiRouter {
   const handlers = [
-    createUploadRoutes(
-      dependencies.uploads ??
-        new UploadStore(dependencies.uploadDirectory ?? join(resolveHomeDirectory(), "uploads")),
-      dependencies.sessions,
-    ),
+    ...(dependencies.uploads
+      ? [createUploadRoutes(dependencies.uploads, dependencies.sessions)]
+      : []),
     createSessionManagementRoutes(dependencies.operations),
     createSessionInteractionRoutes(dependencies.interaction),
     createSessionReadRoutes(dependencies),

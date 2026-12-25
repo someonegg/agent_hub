@@ -4,13 +4,13 @@ import {
   appendClaudeRecords,
   createClaudeState,
 } from "../../src/server/adapters/claude/session-normalizer.js";
-import type { DomainTimelineRecord } from "../../src/server/domain/session-domain.js";
 import {
   MAX_ITEM_PAGE_BYTES,
   SessionQueries,
 } from "../../src/server/repository/session-queries.js";
+import type { TimelineItem } from "../../src/shared/domain.js";
 
-function message(index: number): Extract<DomainTimelineRecord, { kind: "message" }> {
+function message(index: number): Extract<TimelineItem, { kind: "message" }> {
   return {
     id: `item-${index}`,
     ordinal: index + 1,
@@ -22,7 +22,7 @@ function message(index: number): Extract<DomainTimelineRecord, { kind: "message"
     markdown: "text",
   };
 }
-function countedTimeline(length: number, onRead: () => void): DomainTimelineRecord[] {
+function countedTimeline(length: number, onRead: () => void): TimelineItem[] {
   return new Proxy(
     Array.from({ length }, (_, index) => message(index)),
     {

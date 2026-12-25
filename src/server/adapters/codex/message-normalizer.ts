@@ -1,4 +1,4 @@
-import type { DomainMessageRecord } from "../../domain/session-domain.js";
+import type { MessageItem } from "../../../shared/domain.js";
 import { truncateText } from "../../domain/session-text.js";
 import { isObject } from "../shared/jsonl-decoder.js";
 import { MAX_MESSAGE_CHARS } from "../shared/limits.js";
@@ -7,7 +7,7 @@ import { nonEmptyString } from "./value-readers.js";
 export function eventMessage(
   timestamp: string | null,
   payload: Record<string, unknown>,
-): Omit<DomainMessageRecord, "id" | "ordinal"> | null {
+): Omit<MessageItem, "id" | "ordinal"> | null {
   const type = nonEmptyString(payload.type);
   if (type === "user_message" || type === "agent_message") {
     const markdown = nonEmptyString(payload.message);
@@ -40,9 +40,9 @@ function messageItem(
   timestamp: string | null,
   role: "user" | "assistant",
   phase: "update" | "response" | null,
-  itemType: DomainMessageRecord["itemType"],
+  itemType: MessageItem["itemType"],
   markdown: string,
-): Omit<DomainMessageRecord, "id" | "ordinal"> {
+): Omit<MessageItem, "id" | "ordinal"> {
   return {
     kind: "message",
     timestamp,

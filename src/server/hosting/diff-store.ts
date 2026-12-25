@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
+import { UUID_V4_PATTERN } from "../../shared/workspace-path.js";
 import { HostingStore } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
 
-const DIFF_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export interface DiffMetadata {
   id: string;
   title: string;
@@ -21,7 +21,7 @@ export class DiffStore {
     return join(this.hosting.root, "diffs", id);
   }
   private async metadata(id: string): Promise<DiffMetadata | null> {
-    if (!DIFF_ID.test(id)) return null;
+    if (!UUID_V4_PATTERN.test(id)) return null;
     try {
       const directory = this.directory(id);
       const metadata = JSON.parse(
@@ -71,7 +71,7 @@ export class DiffStore {
       throw error;
     }
     const entries = await Promise.all(
-      names.filter((id) => DIFF_ID.test(id)).map((id) => this.metadata(id)),
+      names.filter((id) => UUID_V4_PATTERN.test(id)).map((id) => this.metadata(id)),
     );
     return entries.filter((entry) => entry !== null);
   }
@@ -100,7 +100,7 @@ export class DiffStore {
     });
   }
   async delete(id: string): Promise<void> {
-    if (!DIFF_ID.test(id)) throw new ResourceValidationError("Invalid diff UUID");
+    if (!UUID_V4_PATTERN.test(id)) throw new ResourceValidationError("Invalid diff UUID");
     await this.hosting.locked(() => rm(this.directory(id), { recursive: true, force: true }));
   }
 }

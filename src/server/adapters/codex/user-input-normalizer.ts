@@ -1,8 +1,4 @@
-import type {
-  DomainUserInputAnswer,
-  DomainUserInputQuestion,
-  DomainUserInputRecord,
-} from "../../domain/session-domain.js";
+import type { UserInputAnswer, UserInputItem, UserInputQuestion } from "../../../shared/domain.js";
 import { MAX_PREVIEW_CHARS, truncateText } from "../../domain/session-text.js";
 import { isObject } from "../shared/jsonl-decoder.js";
 import { nonEmptyString } from "./value-readers.js";
@@ -17,11 +13,11 @@ export interface ToolOutput {
 export interface UserInputRequest {
   readonly callId: string;
   readonly timestamp: string | null;
-  readonly questions: readonly DomainUserInputQuestion[];
+  readonly questions: readonly UserInputQuestion[];
   readonly malformed: boolean;
 }
 
-type UnnumberedUserInput<T = DomainUserInputRecord> = T extends DomainUserInputRecord
+type UnnumberedUserInput<T = UserInputItem> = T extends UserInputItem
   ? Omit<T, "id" | "ordinal">
   : never;
 
@@ -76,17 +72,17 @@ export function normalizeUserInputResponse(output: ToolOutput): NormalizedUserIn
   };
 }
 
-export function parseUserInputQuestions(value: unknown): readonly DomainUserInputQuestion[] | null {
+export function parseUserInputQuestions(value: unknown): readonly UserInputQuestion[] | null {
   const object = parseObject(value);
   if (object === null || !Array.isArray(object.questions)) return null;
   if (object.questions.length < 1 || object.questions.length > 3) return null;
   const questions = object.questions.map(parseQuestion);
   if (!questions.every((question) => question !== null)) return null;
-  const parsed = questions as DomainUserInputQuestion[];
+  const parsed = questions as UserInputQuestion[];
   return new Set(parsed.map((question) => question.id)).size === parsed.length ? parsed : null;
 }
 
-function parseQuestion(value: unknown): DomainUserInputQuestion | null {
+function parseQuestion(value: unknown): UserInputQuestion | null {
   if (!isObject(value) || !Array.isArray(value.options)) return null;
   if (value.options.length < 2 || value.options.length > 3) return null;
   const id = nonEmptyString(value.id);
@@ -105,7 +101,7 @@ function parseQuestion(value: unknown): DomainUserInputQuestion | null {
     !options.every((option) => option !== null)
   )
     return null;
-  const parsedOptions = options as DomainUserInputQuestion["options"];
+  const parsedOptions = options as UserInputQuestion["options"];
   if (new Set(parsedOptions.map((option) => option.label)).size !== parsedOptions.length) {
     return null;
   }
@@ -115,7 +111,7 @@ function parseQuestion(value: unknown): DomainUserInputQuestion | null {
 function parseResponse(
   value: string | null,
 ):
-  | { kind: "answered"; answers: readonly DomainUserInputAnswer[] }
+  | { kind: "answered"; answers: readonly UserInputAnswer[] }
   | { kind: "aborted" }
   | { kind: "unavailable" } {
   if (value === null) return { kind: "unavailable" };
@@ -124,7 +120,7 @@ function parseResponse(
   }
   const object = parseObject(value);
   if (object === null || !isObject(object.answers)) return { kind: "unavailable" };
-  const answers: DomainUserInputAnswer[] = [];
+  const answers: UserInputAnswer[] = [];
   for (const [questionId, rawAnswer] of Object.entries(object.answers)) {
     if (!isObject(rawAnswer) || !Array.isArray(rawAnswer.answers)) {
       return { kind: "unavailable" };

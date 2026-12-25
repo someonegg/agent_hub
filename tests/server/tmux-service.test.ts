@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:net";
+import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { normalizeMessage } from "../../src/server/interaction/message.js";
 import { SessionRuntime } from "../../src/server/interaction/session-runtime.js";
@@ -15,6 +15,7 @@ import {
 import { InteractionTransportError } from "../../src/server/interaction/transport.js";
 import { SessionManagerRegistry } from "../../src/server/management/session-manager.js";
 import { MAX_INTERACTION_MESSAGE_BYTES } from "../../src/shared/interaction.js";
+import { cleanupAfterEach } from "../helpers/cleanup.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
 interface Call {
@@ -55,25 +56,16 @@ class FakeRunner implements TmuxCommandRunner {
   }
 }
 
-const sockets: Server[] = [];
-
 function session(i: number) {
   return `ahub-00000000-0000-0000-0000-${String(i).padStart(12, "0")}`;
 }
 const MAIN = session(3);
-afterEach(async () => {
-  await Promise.all(
-    sockets
-      .splice(0)
-      .map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
-  );
-});
 
 async function unixSocket(): Promise<string> {
   const directory = await createTempDirectory("codex-tmux-socket-");
   const path = join(directory, "tmux.sock");
   const server = createServer();
-  sockets.push(server);
+  cleanupAfterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(path, resolve);

@@ -18,10 +18,10 @@ import type {
   FilePreviewResponse,
   TextFilePreviewKind,
 } from "../../shared/api-contract.js";
+import { UUID_V4_PATTERN } from "../../shared/workspace-path.js";
 import { HostingStore, inside } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
 
-const FILE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const PREVIEW_KINDS = new Set<FilePreviewKind>([
   "markdown",
   "json",
@@ -155,7 +155,7 @@ export class FileStore {
     return join(this.hosting.root, "files", id);
   }
   async metadata(id: string): Promise<HostedFileMetadata | null> {
-    if (!FILE_ID.test(id)) return null;
+    if (!UUID_V4_PATTERN.test(id)) return null;
     try {
       const directory = this.directory(id);
       const metadata = JSON.parse(
@@ -229,7 +229,7 @@ export class FileStore {
       throw error;
     }
     const entries = await Promise.all(
-      names.filter((id) => FILE_ID.test(id)).map((id) => this.metadata(id)),
+      names.filter((id) => UUID_V4_PATTERN.test(id)).map((id) => this.metadata(id)),
     );
     return entries.filter((entry) => entry !== null);
   }
@@ -274,7 +274,7 @@ export class FileStore {
     });
   }
   async delete(id: string): Promise<void> {
-    if (!FILE_ID.test(id)) throw new ResourceValidationError("Invalid file UUID");
+    if (!UUID_V4_PATTERN.test(id)) throw new ResourceValidationError("Invalid file UUID");
     await this.hosting.locked(() => rm(this.directory(id), { recursive: true, force: true }));
   }
 }

@@ -3,7 +3,7 @@ import { realpath, stat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream";
 
-import { parseFileViewPath } from "../../shared/workspace-path.js";
+import { ARTIFACT_ID_SOURCE, parseFileViewPath } from "../../shared/workspace-path.js";
 import { requestedByteRange, sendUnsatisfiableRange, setRangeHeaders } from "../http/byte-range.js";
 import { sendCompressedFile } from "../http/compression.js";
 import { matchesIfMatch, setETagAndCheckMatch } from "../http/file-etag.js";
@@ -24,6 +24,11 @@ import { HostingStore } from "./store.js";
 const crossOriginError = {
   error: { code: "forbidden", message: "Cross-origin requests are not allowed" },
 };
+
+const ARTIFACT_DELETE_PATH = new RegExp(`^/api/v1/artifacts/(${ARTIFACT_ID_SOURCE})$`);
+const WEB_ARTIFACT_PATH = new RegExp(
+  `^/web/(${ARTIFACT_ID_SOURCE})/(?:(${ARTIFACT_ID_SOURCE})/(.*))?$`,
+);
 
 export function hostingRoutes(
   directory?: string,
@@ -160,7 +165,7 @@ export function hostingRoutes(
       });
       return true;
     }
-    const deletion = /^\/api\/v1\/artifacts\/([a-f0-9]{32})$/.exec(path);
+    const deletion = ARTIFACT_DELETE_PATH.exec(path);
     if (deletion && request.method === "DELETE") {
       if (!isSameOrigin(request)) {
         sendJson(response, 403, crossOriginError);
@@ -170,7 +175,7 @@ export function hostingRoutes(
       else missing();
       return true;
     }
-    const match = /^\/web\/([a-f0-9]{32})\/(?:([a-f0-9]{32})\/(.*))?$/.exec(path);
+    const match = WEB_ARTIFACT_PATH.exec(path);
     if (!match || (request.method !== "GET" && !head)) {
       missing();
       return true;

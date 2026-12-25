@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import type { SessionAgent, SessionDetailResponse } from "../shared/api-contract";
 
 import { ErrorState } from "./components/ErrorState";
-import { ManageSession } from "./components/HubManagement";
 import { InternalLink } from "./components/InternalLink";
+import { ManageSession } from "./components/ManageSession";
 import { SessionReader } from "./components/SessionReader";
 import { t } from "./i18n";
 import { workspaceHome } from "./node-path";

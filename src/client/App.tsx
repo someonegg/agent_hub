@@ -10,9 +10,9 @@ import {
 } from "../shared/workspace-path";
 
 import { ArtifactsPage } from "./components/ArtifactsPage";
+import { CreateSession } from "./components/CreateSessionDialog";
 import { DiffPage } from "./components/DiffPage";
 import { FilePreviewPage } from "./components/FilePreviewPage";
-import { CreateSession } from "./components/HubManagement";
 import { HubSidebar } from "./components/HubSidebar";
 import { NodeTabs } from "./components/NodeTabs";
 import { SidebarToggle } from "./components/SidebarToggle";

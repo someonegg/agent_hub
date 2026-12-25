@@ -8,6 +8,7 @@ import { api, ApiClientError } from "../../src/client/api/client";
 import { App } from "../../src/client/App";
 import { navigateNode } from "../../src/client/node-path";
 import { browserStorage } from "../../src/client/state/browser-storage";
+import { flushClientTimers as flush } from "./client-test-state";
 import { baseSession, firstPage, listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fixtures";
 
 // @vitest-environment jsdom
@@ -25,19 +26,11 @@ const catalog: SessionListResponse = {
     },
   ],
 };
-const flush = async () => {
-  await act(async () => {
-    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
-    else await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-};
 beforeEach(() => {
-  sessionStorage.clear();
   browserStorage.setItem(
     "ahub.navigation",
     JSON.stringify({ includeArchived: false, expanded: ["/project/reader"], scroll: 0 }),
   );
-  Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.spyOn(api, "sessions")
     .mockResolvedValueOnce(catalog)

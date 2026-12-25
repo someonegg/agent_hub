@@ -22,7 +22,7 @@ import {
   TEST_SERVER_KEY,
   TEST_UNTRUSTED_CLIENT_CERTIFICATE,
   TEST_UNTRUSTED_CLIENT_KEY,
-} from "./tls-fixtures.js";
+} from "../helpers/tls-fixtures.js";
 
 function closeServerAfterEach(server: ReturnType<typeof createServer>) {
   cleanupAfterEach(

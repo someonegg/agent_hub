@@ -1,7 +1,12 @@
 import { isPermissionMode } from "../../shared/permission-mode.js";
 import { parseLaunchOverrides } from "../../shared/session-launch-overrides.js";
 import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
-import { ManagementError, type OperationService } from "../management/operation-service.js";
+import {
+  isValidResumeRequestBody,
+  ManagementError,
+  type OperationService,
+  RESUME_REQUEST_ERROR,
+} from "../management/operation-service.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
 import { isSameOrigin } from "./origin.js";
 import { readJsonObject, RequestBodyError } from "./request-body.js";
@@ -55,22 +60,8 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
           throw new RequestBodyError(400, "invalid_json", (error as Error).message);
         }
         if (body.resumeSessionId !== undefined) {
-          if (
-            typeof body.resumeSessionId !== "string" ||
-            !body.resumeSessionId.trim() ||
-            Object.keys(body).some(
-              (key) =>
-                !["resumeSessionId", "permissionMode", "requestId", "model", "effort"].includes(
-                  key,
-                ),
-            ) ||
-            (body.permissionMode !== undefined && !isPermissionMode(body.permissionMode))
-          )
-            throw new RequestBodyError(
-              400,
-              "invalid_json",
-              "Resume accepts only resumeSessionId, permissionMode, model, effort and requestId",
-            );
+          if (!isValidResumeRequestBody(body))
+            throw new RequestBodyError(400, "invalid_json", RESUME_REQUEST_ERROR);
           sendJson(
             response,
             202,

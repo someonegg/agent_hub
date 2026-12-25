@@ -25,9 +25,10 @@ export async function startHttpServer(routes: ApiRouter, closeServices: () => vo
   );
   cleanupAfterEach(async () => {
     if (!server.listening) return;
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    });
   });
   await listenServer(server, 0, LOOPBACK_HOST);
   return { server, base: `http://${LOOPBACK_HOST}:${(server.address() as AddressInfo).port}` };
