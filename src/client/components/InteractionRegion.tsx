@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -10,8 +10,12 @@ import type {
 import type { SessionContextWindow } from "../../shared/domain";
 
 import { t } from "../i18n";
+import { LocalizedError } from "../i18n/localized-error";
 import { useSessionComposerPreference } from "../state/composer-preferences";
-import { useSessionDraft } from "../state/session-drafts";
+import { type DraftAttachment, useSessionDraft } from "../state/session-drafts";
+import { useAttachmentUpload } from "../state/use-attachment-upload";
+import { formatVoiceInstructionMessage } from "../upload-lines";
+import { AudioRecorder, recordingFormat } from "./AudioRecorder";
 import { formatContextWindowCompact, formatContextWindowDetail } from "./context-window";
 import { InteractionComposer } from "./InteractionComposer";
 import { setScrollTopInstant } from "./scroll-position";
@@ -34,7 +38,7 @@ interface InteractionRegionProps {
   errorDetail?: unknown;
   onDismissError: () => void;
   onExpandPreview: () => void;
-  onSendMessage: (message: string) => Promise<void>;
+  onSendMessage: (message: string, options?: { reportError?: boolean }) => Promise<void>;
   onSendKeys: (keys: readonly InteractionKey[]) => Promise<void>;
   preview: TerminalPreviewSnapshot | null;
   previewBusy: boolean;
@@ -143,6 +147,56 @@ export function InteractionRegion({
     if (focus) setPreviewFocusRequest((value) => value + 1);
   };
   const contextCommandDisabled = actionsDisabled || interactionSending;
+  const voiceFormat = recordingFormat();
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [voiceError, setVoiceError] = useState<unknown>(null);
+  const voiceGeneration = useRef(0);
+  const uploadedVoice = useRef<DraftAttachment | null>(null);
+  const voiceButton = useRef<HTMLButtonElement | null>(null);
+  const voiceUpload = useAttachmentUpload(sessionId, contextCommandDisabled, (attachment) => {
+    uploadedVoice.current = attachment;
+  });
+  useEffect(() => {
+    setVoiceRecording(false);
+    setVoiceError(null);
+    uploadedVoice.current = null;
+    return () => {
+      voiceGeneration.current += 1;
+    };
+  }, [sessionId]);
+  const sendVoiceRecording = async (file: File): Promise<boolean> => {
+    if (voiceUpload.isUploading()) return false;
+    if (contextCommandDisabled) {
+      setVoiceError(new LocalizedError("sessionIsBusyTryAgainLater"));
+      return false;
+    }
+    const generation = voiceGeneration.current;
+    setVoiceError(null);
+    voiceUpload.setUploadError(null);
+    if (uploadedVoice.current?.file !== file) {
+      const uploaded = await voiceUpload.uploadFiles([file], "recording");
+      if (
+        !uploaded ||
+        voiceGeneration.current !== generation ||
+        uploadedVoice.current?.file !== file
+      )
+        return false;
+    }
+    const attachment = uploadedVoice.current;
+    try {
+      await onSendMessage(formatVoiceInstructionMessage(attachment), { reportError: false });
+      if (voiceGeneration.current !== generation) return false;
+      uploadedVoice.current = null;
+      requestAnimationFrame(() => {
+        if (voiceGeneration.current === generation) scrollToEnd();
+      });
+      return true;
+    } catch (reason) {
+      if (voiceGeneration.current === generation)
+        setVoiceError(reason instanceof Error ? reason : new LocalizedError("sendFailed"));
+      return false;
+    }
+  };
   const sendContextCommand = async () => {
     if (!onSendContextCommand || contextCommandDisabled) return;
     const previousFocus = document.activeElement;
@@ -223,6 +277,40 @@ export function InteractionRegion({
             {t(activity)}
           </span>
         ) : null}
+        {voiceFormat ? (
+          <button
+            type="button"
+            ref={voiceButton}
+            className="voice-instruction-trigger"
+            aria-label={t("voiceInstruction")}
+            title={t("voiceInstruction")}
+            aria-disabled={contextCommandDisabled}
+            onClick={() => {
+              if (contextCommandDisabled) return;
+              setVoiceError(null);
+              voiceUpload.setUploadError(null);
+              setVoiceRecording(true);
+            }}
+          >
+            <svg
+              className="voice-instruction-icon"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0" />
+              <path d="M12 18v3" />
+              <path d="M8 21h8" />
+            </svg>
+          </button>
+        ) : null}
         <button
           type="button"
           ref={previewToggle}
@@ -266,6 +354,24 @@ export function InteractionRegion({
           scrollToEnd={scrollToEnd}
         />
       </div>
+      {voiceRecording && voiceFormat ? (
+        <AudioRecorder
+          format={voiceFormat}
+          mode="send"
+          disabled={contextCommandDisabled}
+          uploadProgress={voiceUpload.uploadProgress}
+          error={voiceError ?? voiceUpload.uploadError}
+          errorSummary={voiceError ? "sendFailed" : "uploadFailed"}
+          onUpload={sendVoiceRecording}
+          onClose={() => {
+            setVoiceRecording(false);
+            setVoiceError(null);
+            voiceUpload.setUploadError(null);
+            uploadedVoice.current = null;
+            voiceButton.current?.focus({ preventScroll: true });
+          }}
+        />
+      ) : null}
     </section>
   );
   return (

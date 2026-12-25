@@ -156,6 +156,8 @@ const namespaceKeys = {
     "sessionInteraction",
     "sessionIsBusyTryAgainLater",
     "recordAudio",
+    "voiceInstruction",
+    "sendFailed",
     "requestMic",
     "micDenied",
     "recordFailed",

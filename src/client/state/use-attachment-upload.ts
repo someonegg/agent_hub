@@ -20,9 +20,13 @@ export function useAttachmentUpload(
   );
   const [uploadError, setUploadError] = useState<Error | null>(null);
   useEffect(() => {
-    upload.current = null;
-    return () => upload.current?.abort();
-  }, []);
+    setUploadProgress(null);
+    setUploadError(null);
+    return () => {
+      upload.current?.abort();
+      upload.current = null;
+    };
+  }, [sessionId]);
   const uploadFiles = async (files: File[], source?: "recording") => {
     if (!files.length || upload.current || interactionBlocked) return false;
     setUploadError(null);

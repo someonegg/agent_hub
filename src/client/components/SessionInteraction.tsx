@@ -50,12 +50,12 @@ function SessionInteractionPanel({
     return controller.sendMessage(command, { reportError: false }).catch(() => undefined);
   };
 
-  const sendMessage = async (message: string) => {
+  const sendMessage = async (message: string, options?: { reportError?: boolean }) => {
     const kind = slashCommandKind(message);
     if (kind === "preview") return sendPreviewCommand(message);
     const dismissPreview = kind === "exit" ? undefined : onMessagePreview?.(message);
     try {
-      await controller.sendMessage(message);
+      await controller.sendMessage(message, options);
     } catch (reason) {
       dismissPreview?.();
       if (reason instanceof ApiClientError && reason.code === "message_not_submitted")

@@ -449,9 +449,10 @@ async function capture(
         json: { items: historyDeleted ? [] : [historyAttachment] },
       });
     if (path.endsWith("/uploads") && route.request().method() === "POST") {
-      uploadedNames.push(url.searchParams.get("filename"));
+      const filename = url.searchParams.get("filename");
+      uploadedNames.push(filename);
       return route.fulfill({
-        json: historyAttachment,
+        json: { ...historyAttachment, filename: filename || historyAttachment.filename },
       });
     }
     if (path.endsWith("/messages") && route.request().method() === "POST") {
@@ -583,7 +584,7 @@ async function capture(
         "base64",
       ),
     });
-    const expected = `1. "${historyAttachment.path}" (upload: "${historyAttachment.filename}", ${historyAttachment.type})\n\nbefore replace after`;
+    const expected = `1. "${historyAttachment.path}" (upload: "photo.png", ${historyAttachment.type})\n\nbefore replace after`;
     try {
       await demo.waitForFunction(
         (value) => document.querySelector("textarea")?.value === value,
