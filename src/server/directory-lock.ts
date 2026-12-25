@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { UUID_V4_PATTERN } from "../shared/workspace-path.js";
+
 /** A complete owner directory is atomically installed; stale owners move to permanent tombstones.
  * Keeping tombstones prevents a second reclaimer from renaming a new owner's lock. */
 export class DirectoryLock {
@@ -36,7 +38,12 @@ export class DirectoryLock {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
         throw error;
       }
-      if (!Number.isInteger(owner.pid) || owner.pid <= 0 || !/^[a-f0-9-]{36}$/.test(owner.token))
+      if (
+        !Number.isInteger(owner.pid) ||
+        owner.pid <= 0 ||
+        typeof owner.token !== "string" ||
+        !UUID_V4_PATTERN.test(owner.token)
+      )
         throw new Error("Invalid directory lock owner");
       try {
         process.kill(owner.pid, 0);

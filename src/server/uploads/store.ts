@@ -16,12 +16,15 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path
 import sharp from "sharp";
 
 import {
+  ATTACHMENT_ID_SOURCE,
   supportsUploadThumbnail,
   type UploadAttachment,
   validAttachmentId,
 } from "../../shared/uploads.js";
 import { resolveHomeDirectory } from "../config.js";
 import { isOpaqueId } from "../security/opaque-id.js";
+
+const ORPHAN_UPLOAD_FILE = new RegExp(`^${ATTACHMENT_ID_SOURCE}(?:\\.[a-zA-Z0-9]{1,16})?$`);
 
 export { validAttachmentId };
 
@@ -200,7 +203,7 @@ export class UploadStore implements UploadCleanup {
         name.endsWith(".thumb.webp.pending") ||
         (name.endsWith(".thumb.webp") && !names.includes(name.slice(0, 36) + ".meta.json")) ||
         name.endsWith(".meta.pending") ||
-        (/^[a-f0-9-]{36}(?:\.[a-zA-Z0-9]{1,16})?$/.test(name) &&
+        (ORPHAN_UPLOAD_FILE.test(name) &&
           !names.includes(name.slice(0, 36) + ".meta.json") &&
           !names.includes(name.slice(0, 36) + ".meta.deleting"))
       ) {

@@ -54,7 +54,7 @@ it("serializes concurrent publishes and deletes and recovers a dead writer", asy
   await mkdir(join(store.root, ".write-lock"));
   await writeFile(
     join(store.root, ".write-lock", "owner.json"),
-    JSON.stringify({ pid: 2147483647, token: "00000000-0000-0000-0000-000000000000" }),
+    JSON.stringify({ pid: 2147483647, token: "00000000-0000-4000-8000-000000000000" }),
   );
   const entries = await Promise.all(
     Array.from({ length: 6 }, () => store.publish(source, project)),
