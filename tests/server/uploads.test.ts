@@ -7,6 +7,7 @@ import { isAbsolute, join } from "node:path";
 import { OggOutputFormat } from "mediabunny";
 import { describe, expect, it, vi } from "vitest";
 
+import { MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
 import { RequestBodyError } from "../../src/server/http/request-body.js";
 import { sendJson } from "../../src/server/http/router.js";
 import {
@@ -272,8 +273,8 @@ it("restricts upload routes to their supported methods", async () => {
     ["/api/v1/sessions/one-00000000000000000/uploads", "DELETE", "GET, POST"],
     [
       "/api/v1/sessions/one-00000000000000000/uploads/00000000-0000-4000-8000-000000000001",
-      "GET",
-      "DELETE",
+      "POST",
+      "GET, DELETE",
     ],
     ["/api/v1/sessions/one-00000000000000000/uploads", "HEAD", "GET, POST"],
     ["/uploads/one-00000000000000000/00000000-0000-4000-8000-000000000001", "DELETE", "GET, HEAD"],
@@ -673,12 +674,16 @@ it("generates small thumbnails after upload and serves cached WebP without chang
   const bytes = Buffer.from(await thumbnail.arrayBuffer());
   expect(await sharp(bytes).metadata()).toMatchObject({ width: 360, height: 270, format: "webp" });
   expect(bytes.length).toBeLessThan(original.length);
-  const content = await fetch(`${url}?inline=1`, { headers: { Range: "bytes=0-3" } });
+  const content = await fetch(`${url}?inline=1`);
   expect(content.status).toBe(200);
+  expect(content.headers.get("accept-ranges")).toBe("bytes");
   expect(content.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   expect(content.headers.get("cache-control")).toBe(thumbnail.headers.get("cache-control"));
   expect(content.headers.get("content-disposition")).toMatch(/^inline;/);
   expect(Buffer.from(await content.arrayBuffer())).toEqual(original);
+  const partial = await fetch(`${url}?inline=1`, { headers: { Range: "bytes=0-3" } });
+  expect(partial.status).toBe(206);
+  expect(Buffer.from(await partial.arrayBuffer())).toEqual(original.subarray(0, 4));
   const contentHead = await fetch(`${url}?inline=1`, { method: "HEAD" });
   expect(contentHead.status).toBe(200);
   expect(await contentHead.text()).toBe("");
@@ -909,8 +914,9 @@ it("streams allowed audio inline with byte ranges and preserves downloads", asyn
     "audio/ogg",
     "audio/html",
   ]) {
+    const filename = type === "audio/html" ? "clip.html" : "clip.webm";
     const result = await fetch(
-      origin + "/api/v1/sessions/one-00000000000000000/uploads?filename=clip.webm",
+      origin + `/api/v1/sessions/one-00000000000000000/uploads?filename=${filename}`,
       { method: "POST", headers: { "Content-Type": type }, body: "abcdefgh" },
     );
     const { sessionId, id } = (await result.json()) as UploadAttachment;
@@ -931,5 +937,78 @@ it("streams allowed audio inline with byte ranges and preserves downloads", asyn
     expect(invalid.headers.get("cache-control")).toBe("private, no-store");
     expect(invalid.headers.get("etag")).toBeNull();
     expect((await fetch(url)).headers.get("content-disposition")).toMatch(/^attachment;/);
+  }
+});
+
+it("serves unified file previews for uploaded markdown, pdf, video, and binary attachments", async () => {
+  const { origin } = await fixture();
+  const baseApi = `${origin}${uploadApiPath}`;
+  const upload = async (filename: string, contentType: string, body: BodyInit) =>
+    (await (
+      await fetch(`${baseApi}?filename=${encodeURIComponent(filename)}`, {
+        method: "POST",
+        headers: { "Content-Type": contentType },
+        body,
+      })
+    ).json()) as UploadAttachment;
+
+  const missing = await fetch(`${baseApi}/00000000-0000-4000-8000-000000000099`);
+  expect(missing.status).toBe(404);
+
+  const mdUpload = await upload("notes.md", "text/markdown", "# Title\n\nHello");
+  const mdPreview = await fetch(`${baseApi}/${mdUpload.id}`);
+  expect(mdPreview.status).toBe(200);
+  expect(await mdPreview.json()).toMatchObject({
+    id: mdUpload.id,
+    filename: "notes.md",
+    title: "notes.md",
+    preview: "markdown",
+    content: "# Title\n\nHello",
+    url: `/uploads/${uploadSessionId}/${mdUpload.id}/view`,
+    downloadUrl: `/uploads/${uploadSessionId}/${mdUpload.id}`,
+  });
+
+  const pdfUpload = await upload("manual.pdf", "application/pdf", "%PDF-1.4\n");
+  expect(await (await fetch(`${baseApi}/${pdfUpload.id}`)).json()).toMatchObject({
+    preview: "pdf",
+    content: null,
+  });
+  const pdfInline = await fetch(`${origin}/uploads/${uploadSessionId}/${pdfUpload.id}?inline=1`);
+  expect(pdfInline.status).toBe(200);
+  expect(pdfInline.headers.get("content-type")).toBe("application/pdf");
+  expect(pdfInline.headers.get("content-disposition")).toMatch(/^inline;/);
+  expect(pdfInline.headers.get("content-security-policy")).toBeNull();
+
+  const videoUpload = await upload("demo.mp4", "video/mp4", "0123456789");
+  expect(await (await fetch(`${baseApi}/${videoUpload.id}`)).json()).toMatchObject({
+    preview: "video",
+    content: null,
+  });
+  const videoRange = await fetch(
+    `${origin}/uploads/${uploadSessionId}/${videoUpload.id}?inline=1`,
+    { headers: { Range: "bytes=2-5" } },
+  );
+  expect(videoRange.status).toBe(206);
+  expect(videoRange.headers.get("content-type")).toBe("video/mp4");
+  expect(videoRange.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(await videoRange.text()).toBe("2345");
+
+  const audioWebm = await upload("clip.webm", "audio/webm; codecs=opus", "audio-data");
+  expect(await (await fetch(`${baseApi}/${audioWebm.id}`)).json()).toMatchObject({
+    preview: "audio",
+    content: null,
+  });
+
+  for (const [filename, body] of [
+    ["archive.zip", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])],
+    ["nul.txt", Buffer.from([0x61, 0x00, 0x62])],
+    ["bad-utf8.md", Buffer.from([0xff, 0xfe, 0xfd])],
+    ["oversize.txt", Buffer.alloc(MAX_PREVIEW_BYTES + 1, 0x61)],
+  ] as const) {
+    const uploaded = await upload(filename, "application/octet-stream", body);
+    expect(await (await fetch(`${baseApi}/${uploaded.id}`)).json(), filename).toMatchObject({
+      preview: null,
+      content: null,
+    });
   }
 });

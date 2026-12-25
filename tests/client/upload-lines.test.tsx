@@ -144,7 +144,7 @@ describe("upload-lines", () => {
 });
 
 describe("MessageItem upload rendering", () => {
-  it("renders ordered upload links to upload history and thumbnails only when supported", () => {
+  it("renders ordered upload links to unified preview and thumbnails only when supported", () => {
     const markdown = [
       formatUploadLine(1, {
         path: `/tmp/uploads/${SESSION_ID}/${PNG_ID}.png`,
@@ -168,12 +168,12 @@ describe("MessageItem upload rendering", () => {
     render(<MessageItem item={userMessage(markdown)} sessionId={SESSION_ID} />);
 
     const pngLink = screen.getByRole("link", { name: "photo.png" });
-    expect(pngLink).toHaveAttribute("href", `/uploads/${SESSION_ID}#upload-${PNG_ID}`);
+    expect(pngLink).toHaveAttribute("href", `/uploads/${SESSION_ID}/${PNG_ID}/view`);
     expect(pngLink).toHaveAttribute("target", "_blank");
     const pdfLink = screen.getByRole("link", { name: "spec.pdf" });
-    expect(pdfLink).toHaveAttribute("href", `/uploads/${SESSION_ID}#upload-${PDF_ID}`);
+    expect(pdfLink).toHaveAttribute("href", `/uploads/${SESSION_ID}/${PDF_ID}/view`);
     const bmpLink = screen.getByRole("link", { name: "raw.bmp" });
-    expect(bmpLink).toHaveAttribute("href", `/uploads/${SESSION_ID}#upload-${BMP_ID}`);
+    expect(bmpLink).toHaveAttribute("href", `/uploads/${SESSION_ID}/${BMP_ID}/view`);
 
     const images = screen.getAllByRole("img");
     expect(images).toHaveLength(1);
@@ -230,7 +230,7 @@ describe("MessageItem upload rendering", () => {
     expect(audio).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "recording.webm" })).toHaveAttribute(
       "href",
-      `/uploads/${SESSION_ID}#upload-${id}`,
+      `/uploads/${SESSION_ID}/${id}/view`,
     );
   });
 
@@ -250,7 +250,7 @@ describe("MessageItem upload rendering", () => {
       const view = render(<MessageItem item={userMessage(firstLine)} sessionId={SESSION_ID} />);
       expect(screen.getByRole("link", { name: "first.png" })).toHaveAttribute(
         "href",
-        `/nodes/node-a/uploads/${SESSION_ID}#upload-${PNG_ID}`,
+        `/nodes/node-a/uploads/${SESSION_ID}/${PNG_ID}/view`,
       );
       const firstImg = screen.getByRole("img", { name: "first.png" });
       expect(firstImg).toHaveAttribute(

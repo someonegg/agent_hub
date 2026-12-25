@@ -54,18 +54,15 @@ it("preserves failed deletion, supports inline retry, and keeps the matching dra
     </StrictMode>,
   );
   await screen.findByText(item.filename);
+  const viewHref = `/uploads/${item.sessionId}/${item.id}/view`;
+  expect(screen.getByRole("link", { name: item.filename })).toHaveAttribute("href", viewHref);
+  expect(screen.getByRole("link", { name: `Preview ${item.filename}` })).toHaveAttribute(
+    "href",
+    viewHref,
+  );
   expect(screen.getByRole("img")).toHaveAttribute("src", expect.stringContaining("/thumbnail"));
   expect(screen.getByRole("img")).toHaveAttribute("loading", "lazy");
   fireEvent.click(screen.getByText("Stage"));
-  fireEvent.click(screen.getByRole("button", { name: "Expand photo.png" }));
-  expect(screen.getByRole("button", { name: "Collapse photo.png" })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
-  expect(screen.getByRole("img")).toHaveAttribute(
-    "src",
-    `/uploads/${item.sessionId}/${item.id}?inline=1`,
-  );
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -90,11 +87,10 @@ it("retries initial errors, loads the full history, and aborts requests on unmou
   fireEvent.click(screen.getByText("Retry"));
   await screen.findByText(item.filename);
   fireEvent.error(screen.getByRole("img"));
-  expect(screen.getByText(/Preview unavailable/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Expand photo.png" }));
-  expect(screen.getByRole("img")).toHaveAttribute(
-    "src",
-    `/uploads/${item.sessionId}/${item.id}?inline=1`,
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: item.filename })).toHaveAttribute(
+    "href",
+    `/uploads/${item.sessionId}/${item.id}/view`,
   );
   expect(screen.queryByText("Load more")).not.toBeInTheDocument();
   await screen.findByText("other.txt");
@@ -104,22 +100,16 @@ it("retries initial errors, loads the full history, and aborts requests on unmou
   expect(signal.aborted).toBe(true);
 });
 
-it("shows the same unavailable label for BMP without requesting a thumbnail and keeps original expansion", async () => {
+it("links BMP directly to the unified preview page without requesting a thumbnail", async () => {
   vi.spyOn(api, "uploads").mockResolvedValue({
     items: [{ ...item, filename: "photo.bmp", type: "image/bmp" }],
   });
   render(<UploadsPage sessionId={item.sessionId} />);
   await screen.findByText("photo.bmp");
-  expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Expand photo.bmp" }));
-  expect(screen.getByRole("img")).toHaveAttribute(
-    "src",
-    `/uploads/${item.sessionId}/${item.id}?inline=1`,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Collapse photo.bmp" }));
-  expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
-  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  const preview = screen.getByRole("link", { name: "photo.bmp" });
+  expect(preview).toHaveAttribute("href", `/uploads/${item.sessionId}/${item.id}/view`);
+  expect(preview).toHaveAttribute("target", "_blank");
   const download = screen.getByRole("link", { name: "Download" });
   expect(download).toHaveAttribute("href", `/uploads/${item.sessionId}/${item.id}`);
   expect(download).toHaveAttribute("download", "photo.bmp");

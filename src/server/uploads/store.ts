@@ -15,13 +15,18 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path
 
 import sharp from "sharp";
 
+import type { FilePreviewResponse } from "../../shared/api-contract.js";
 import {
+  ATTACHMENT_ID_SOURCE,
   supportsUploadThumbnail,
   type UploadAttachment,
   validAttachmentId,
 } from "../../shared/uploads.js";
 import { resolveHomeDirectory } from "../config.js";
+import { detectAndReadFilePreview } from "../file-preview.js";
 import { isOpaqueId } from "../security/opaque-id.js";
+
+const ORPHAN_UPLOAD_FILE = new RegExp(`^${ATTACHMENT_ID_SOURCE}(?:\\.[a-zA-Z0-9]{1,16})?$`);
 
 export { validAttachmentId };
 
@@ -200,7 +205,7 @@ export class UploadStore implements UploadCleanup {
         name.endsWith(".thumb.webp.pending") ||
         (name.endsWith(".thumb.webp") && !names.includes(name.slice(0, 36) + ".meta.json")) ||
         name.endsWith(".meta.pending") ||
-        (/^[a-f0-9-]{36}(?:\.[a-zA-Z0-9]{1,16})?$/.test(name) &&
+        (ORPHAN_UPLOAD_FILE.test(name) &&
           !names.includes(name.slice(0, 36) + ".meta.json") &&
           !names.includes(name.slice(0, 36) + ".meta.deleting"))
       ) {
@@ -232,6 +237,34 @@ export class UploadStore implements UploadCleanup {
     if (!validAttachmentId(attachmentId)) throw new Error("Invalid attachment ID");
     try {
       return await this.metadata(join(folder, attachmentId + ".meta.json"), id, attachmentId);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+  async getPreview(id: string, attachmentId: string): Promise<FilePreviewResponse | null> {
+    const attachment = await this.get(id, attachmentId);
+    if (!attachment) return null;
+    try {
+      const info = await lstat(attachment.path);
+      if (!info.isFile()) return null;
+      const detected = await detectAndReadFilePreview(
+        attachment.path,
+        attachment.filename,
+        info.size,
+        attachment.type,
+      );
+      const downloadUrl = `/uploads/${encodeURIComponent(id)}/${encodeURIComponent(attachmentId)}`;
+      return {
+        id: attachment.id,
+        filename: attachment.filename,
+        title: attachment.filename,
+        size: attachment.size,
+        createdAt: attachment.uploadedAt,
+        url: `${downloadUrl}/view`,
+        downloadUrl,
+        ...detected,
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;

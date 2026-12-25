@@ -273,11 +273,13 @@ it("isolates routes and preserves streams, upstream status, query, and response 
       expect(response.headers.get("location")).toBe(`/app/nodes/${id}/?tag=a%2Fb`);
     }
   }
+  const attachmentId = "00000000-0000-4000-8000-000000000001";
   for (const path of [
     "/app/",
     "/app/nodes/local/",
     `/app/nodes/Remote/sessions/${session}`,
     `/nodes/Remote/uploads/${session}`,
+    `/nodes/Remote/uploads/${session}/${attachmentId}/view`,
   ]) {
     const response = await fetch(url + path);
     expect(response.status).toBe(200);
@@ -297,8 +299,10 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     `/nodes/Remote/sessions/${session}/uploads`,
     `/app/nodes/Remote/sessions/${session}/uploads`,
     `/nodes/missing/uploads/${session}`,
+    `/nodes/missing/uploads/${session}/${attachmentId}/view`,
     `/nodes/remote/uploads/${session}`,
     `/uploads/${session}`,
+    `/uploads/${session}/${attachmentId}/view`,
     `/app/sessions/${session}`,
     `/app/sessions/${session}/uploads`,
   ])
@@ -307,7 +311,6 @@ it("isolates routes and preserves streams, upstream status, query, and response 
 
   const remote = upstreams[1]!;
   const remoteHost = new URL(address(remote.server)).host;
-  const attachmentId = "00000000-0000-4000-8000-000000000001";
   for (const [uploadPath, cacheControl] of [
     [`/uploads/${session}/${attachmentId}`, "private, no-store"],
     [`/uploads/${session}/${attachmentId}?inline=1`, "private, max-age=86400"],

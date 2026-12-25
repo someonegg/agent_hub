@@ -231,10 +231,10 @@ function MessageUploads({
 
 function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: ParsedUploadLine }) {
   const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
-  const historyPath = nodePagePath(`/uploads/${encodeURIComponent(sessionId)}`);
-  const encodedAttachmentId = encodeURIComponent(upload.id);
-  const historyHref = `${historyPath}#upload-${encodedAttachmentId}`;
-  const attachmentUrl = `${historyPath}/${encodedAttachmentId}`;
+  const attachmentUrl = nodePagePath(
+    `/uploads/${encodeURIComponent(sessionId)}/${encodeURIComponent(upload.id)}`,
+  );
+  const previewHref = `${attachmentUrl}/view`;
   const thumbnailUrl = `${attachmentUrl}/thumbnail`;
   const audioUrl = `${attachmentUrl}?inline=1`;
   const showThumbnail = supportsUploadThumbnail(upload.type) && failedPreviewUrl !== thumbnailUrl;
@@ -242,7 +242,7 @@ function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: P
     <li className="message-upload-item" value={upload.ordinal}>
       <a
         className="message-upload-link"
-        href={historyHref}
+        href={previewHref}
         target="_blank"
         rel="noreferrer"
         aria-label={upload.filename}

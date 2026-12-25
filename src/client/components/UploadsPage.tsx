@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  isPreviewableUploadType,
   isUploadAudio,
   supportsUploadThumbnail,
   type UploadAttachment,
@@ -113,8 +112,7 @@ function UploadEntry({
   onDeleted: () => void;
 }) {
   useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  const [broken, setBroken] = useState(false);
+  const [audioBroken, setAudioBroken] = useState(false);
   const [thumbnailBroken, setThumbnailBroken] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -143,9 +141,9 @@ function UploadEntry({
   const attachmentUrl = nodePagePath(
     `/uploads/${encodeURIComponent(item.sessionId)}/${encodeURIComponent(item.id)}`,
   );
-  const previewUrl = `${attachmentUrl}?inline=1`;
-  const thumbnailUnavailable = !supportsUploadThumbnail(item.type) || thumbnailBroken;
-  const image = isPreviewableUploadType(item.type);
+  const previewHref = `${attachmentUrl}/view`;
+  const inlineUrl = `${attachmentUrl}?inline=1`;
+  const showThumbnail = supportsUploadThumbnail(item.type) && !thumbnailBroken;
   return (
     <article
       id={`upload-${item.id}`}
@@ -153,48 +151,42 @@ function UploadEntry({
       aria-current={targeted ? "location" : undefined}
       className={`upload-entry${targeted ? " upload-entry-targeted" : ""}`}
     >
-      <strong>{item.filename}</strong>
+      <a href={previewHref} target="_blank" rel="noreferrer">
+        <strong>{item.filename}</strong>
+      </a>
       <p>
         {t("uploadBytes", { size: formatNumber(item.size) })} ·{" "}
         <time dateTime={item.uploadedAt}>
           {formatDate(new Date(item.uploadedAt), { dateStyle: "short", timeStyle: "medium" })}
         </time>
       </p>
-      {isUploadAudio(item.type) && !broken ? (
+      {isUploadAudio(item.type) && !audioBroken ? (
         <audio
           aria-label={item.filename}
           controls
           preload="none"
-          src={previewUrl}
-          onError={() => setBroken(true)}
+          src={inlineUrl}
+          onError={() => setAudioBroken(true)}
         />
       ) : null}
-      {image && !broken ? (
-        <button
-          type="button"
-          className={`upload-preview${expanded ? " expanded" : ""}`}
-          aria-expanded={expanded}
-          aria-label={t(expanded ? "collapseFile" : "expandFile", { filename: item.filename })}
-          onClick={() => setExpanded((value) => !value)}
+      {showThumbnail ? (
+        <a
+          className="upload-preview"
+          href={previewHref}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t("previewFile", { filename: item.filename })}
         >
-          {!expanded && thumbnailUnavailable ? (
-            t("previewUnavailable")
-          ) : (
-            <img
-              key={expanded ? "original" : "thumbnail"}
-              src={expanded ? previewUrl : `${attachmentUrl}/thumbnail`}
-              alt={item.filename}
-              loading="lazy"
-              decoding="async"
-              onError={() => {
-                if (expanded) setBroken(true);
-                else setThumbnailBroken(true);
-              }}
-            />
-          )}
-        </button>
+          <img
+            src={`${attachmentUrl}/thumbnail`}
+            alt={item.filename}
+            loading="lazy"
+            decoding="async"
+            onError={() => setThumbnailBroken(true)}
+          />
+        </a>
       ) : null}
-      {broken ? <p>{t("previewUnavailableDownloadTheFileBelow")}</p> : null}
+      {audioBroken ? <p>{t("previewUnavailableDownloadTheFileBelow")}</p> : null}
       <div className="upload-actions">
         <a href={attachmentUrl} download={item.filename}>
           {t("download")}

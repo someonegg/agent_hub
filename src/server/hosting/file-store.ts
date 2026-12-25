@@ -11,67 +11,21 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { basename, extname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
-import type {
-  FilePreviewKind,
-  FilePreviewResponse,
-  TextFilePreviewKind,
-} from "../../shared/api-contract.js";
+import type { FilePreviewKind, FilePreviewResponse } from "../../shared/api-contract.js";
 import { UUID_V4_PATTERN } from "../../shared/workspace-path.js";
+import {
+  detectFilePreview,
+  inlinePreviewMimeType,
+  isTextPreview,
+  MAX_PREVIEW_BYTES,
+  PREVIEW_KINDS,
+} from "../file-preview.js";
 import { HostingStore, inside } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
 
-const PREVIEW_KINDS = new Set<FilePreviewKind>([
-  "markdown",
-  "json",
-  "text",
-  "audio",
-  "video",
-  "pdf",
-  "image",
-]);
-const TEXT_EXTENSIONS = new Set([
-  ".txt",
-  ".log",
-  ".csv",
-  ".tsv",
-  ".yaml",
-  ".yml",
-  ".toml",
-  ".ini",
-  ".cfg",
-  ".conf",
-]);
-const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
-const IMAGE_MIME_TYPES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".avif": "image/avif",
-};
-const AUDIO_MIME_TYPES: Record<string, string> = {
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".ogg": "audio/ogg",
-  ".m4a": "audio/mp4",
-  ".aac": "audio/aac",
-  ".flac": "audio/flac",
-  ".weba": "audio/webm",
-  ".opus": "audio/opus",
-};
-const VIDEO_MIME_TYPES: Record<string, string> = {
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".mov": "video/quicktime",
-  ".m4v": "video/x-m4v",
-  ".ogv": "video/ogg",
-};
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
-
-export const MAX_PREVIEW_BYTES = 1024 * 1024;
+export { inlinePreviewMimeType, MAX_PREVIEW_BYTES };
 
 export interface HostedFileMetadata {
   id: string;
@@ -98,52 +52,6 @@ function resolveFilename(sourcePath: string, filename = basename(sourcePath)): s
   if (!isSafeFilename(filename))
     throw new ResourceValidationError("Filename must be a valid single filename");
   return filename;
-}
-
-export function inlinePreviewMimeType(
-  filename: string,
-  preview: FilePreviewKind | null,
-): string | null {
-  const extension = extname(filename).toLowerCase();
-  if (preview === "image") return IMAGE_MIME_TYPES[extension] ?? null;
-  if (preview === "audio") return AUDIO_MIME_TYPES[extension] ?? null;
-  if (preview === "video") return VIDEO_MIME_TYPES[extension] ?? null;
-  if (preview === "pdf" && extension === ".pdf") return "application/pdf";
-  return null;
-}
-
-function previewKindForExtension(filename: string): FilePreviewKind | null {
-  const extension = extname(filename).toLowerCase();
-  if (MARKDOWN_EXTENSIONS.has(extension)) return "markdown";
-  if (extension === ".json") return "json";
-  if (TEXT_EXTENSIONS.has(extension)) return "text";
-  if (extension in IMAGE_MIME_TYPES) return "image";
-  if (extension in AUDIO_MIME_TYPES) return "audio";
-  if (extension in VIDEO_MIME_TYPES) return "video";
-  if (extension === ".pdf") return "pdf";
-  return null;
-}
-
-function isTextPreview(preview: FilePreviewKind | null): preview is TextFilePreviewKind {
-  return preview === "markdown" || preview === "json" || preview === "text";
-}
-
-async function detectPreview(
-  source: string,
-  filename: string,
-  size: number,
-): Promise<FilePreviewKind | null> {
-  const candidate = previewKindForExtension(filename);
-  if (!isTextPreview(candidate)) return candidate;
-  if (size > MAX_PREVIEW_BYTES) return null;
-  const bytes = await readFile(source);
-  if (bytes.includes(0)) return null;
-  try {
-    utf8Decoder.decode(bytes);
-    return candidate;
-  } catch {
-    return null;
-  }
 }
 
 export class FileStore {
@@ -248,7 +156,7 @@ export class FileStore {
       throw new ResourceValidationError("Source must not overlap hosting storage");
     const filename = resolveFilename(resolvedInput, options.filename);
     const { size } = sourceInfo;
-    const preview = await detectPreview(source, filename, size);
+    const preview = await detectFilePreview(source, filename, size);
     return this.hosting.locked(async () => {
       const id = randomUUID();
       const metadata: HostedFileMetadata = {

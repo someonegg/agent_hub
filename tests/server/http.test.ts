@@ -240,6 +240,7 @@ describe("secure HTTP foundation", () => {
   it("serves the unified hub with restrictive headers and no CORS", async () => {
     const base = await start();
     const sessionId = "abcdefghijklmnopqrstuvwx";
+    const attachmentId = "00000000-0000-4000-8000-000000000001";
     const query = "?tag=a%2Fb&tag=c+d";
     for (const alias of ["/", "/index.html", "/app"]) {
       for (const method of ["GET", "HEAD"]) {
@@ -254,6 +255,8 @@ describe("secure HTTP foundation", () => {
       `/app/sessions/${sessionId}/uploads`,
       `/app/sessions/${sessionId}/uploads/`,
       `/nodes/local/uploads/${sessionId}`,
+      `/nodes/local/uploads/${sessionId}/${attachmentId}/view`,
+      `/uploads/${sessionId}/not-a-uuid/view`,
       "/app/nodes/local",
       "/app/nodes/local/",
     ]) {
@@ -262,11 +265,15 @@ describe("secure HTTP foundation", () => {
     const response = await fetch(`${base}/app/sessions/${sessionId}`);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("trace notebook");
-    const uploadsUrl = `${base}/uploads/${sessionId}`;
-    const uploadsPage = await fetch(uploadsUrl);
-    expect(uploadsPage.url).toBe(uploadsUrl);
-    expect(uploadsPage.status).toBe(200);
-    expect(await uploadsPage.text()).toContain("trace notebook");
+    for (const url of [
+      `${base}/uploads/${sessionId}`,
+      `${base}/uploads/${sessionId}/${attachmentId}/view`,
+    ]) {
+      const page = await fetch(url);
+      expect(page.url).toBe(url);
+      expect(page.status).toBe(200);
+      expect(await page.text()).toContain("trace notebook");
+    }
     const contentSecurityPolicy = response.headers.get("content-security-policy");
     expect(contentSecurityPolicy).toContain("default-src 'self'");
     expect(contentSecurityPolicy).toContain("font-src 'self' data:");

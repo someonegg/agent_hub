@@ -4,8 +4,9 @@ import type { IncomingMessage } from "node:http";
 import { pipeline } from "node:stream";
 import { buffer } from "node:stream/consumers";
 
-import { isPreviewableUploadType, isUploadAudio, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
+import { isUploadAudio, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
 import type { SessionReader } from "../application/session-reader.js";
+import { inlinePreviewMimeType, previewKindCandidate } from "../file-preview.js";
 import { normalizeRecording } from "../uploads/recording.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
@@ -83,7 +84,7 @@ export function createUploadRoutes(
       const method = request.method;
       if ((method === "POST" || method === "DELETE") && !isSameOrigin(request))
         throw new RequestBodyError(403, "forbidden", "Cross-origin uploads are not allowed");
-      const allowed = attachmentId ? ["DELETE"] : ["GET", "POST"];
+      const allowed = attachmentId ? ["GET", "DELETE"] : ["GET", "POST"];
       if (!method || !allowed.includes(method)) {
         response.setHeader("Allow", allowed.join(", "));
         sendJson(
@@ -95,6 +96,17 @@ export function createUploadRoutes(
         return true;
       }
       if (attachmentId) {
+        if (method === "GET") {
+          const preview = await store.getPreview(id, attachmentId);
+          if (!preview) {
+            sendJson(response, 404, {
+              error: { code: "not_found", message: "Attachment not found" },
+            });
+            return true;
+          }
+          sendJson(response, 200, preview);
+          return true;
+        }
         await store.delete(id, attachmentId);
         sendJson(response, 200, { deleted: true });
         return true;
@@ -161,15 +173,19 @@ export function createUploadContentRoutes(
         thumbnailPath ? "Thumbnail unavailable" : "Attachment not found",
       );
 
-    const inline =
-      attachment !== null &&
-      url.searchParams.get("inline") === "1" &&
-      (isPreviewableUploadType(attachment.type) || isUploadAudio(attachment.type));
-    const previewType = thumbnailPath ? "image/webp" : inline ? attachment.type : null;
+    const inlineMime =
+      attachment !== null && url.searchParams.get("inline") === "1"
+        ? inlinePreviewMimeType(
+            attachment.filename,
+            previewKindCandidate(attachment.filename, attachment.type),
+            attachment.type,
+          )
+        : null;
+    const previewType = thumbnailPath ? "image/webp" : inlineMime;
     const { handle, info } = opened;
     const etag = thumbnailPath
       ? weakFileETag(info, `${attachmentId}-thumbnail-`)
-      : inline
+      : inlineMime
         ? `"upload-${attachmentId}-original"`
         : null;
     if (etag && !matchesIfMatch(response, etag)) {
@@ -179,7 +195,11 @@ export function createUploadContentRoutes(
       response.end();
       return true;
     }
-    applyResponsePolicy(response, { kind: "binary", preview: previewType !== null });
+    applyResponsePolicy(response, {
+      kind: "binary",
+      preview: previewType !== null,
+      sandbox: previewType !== "application/pdf",
+    });
     if (etag && setETagAndCheckMatch(response, etag)) {
       response.statusCode = 304;
       await handle.close();
@@ -187,19 +207,18 @@ export function createUploadContentRoutes(
       return true;
     }
 
-    const audio = previewType && isUploadAudio(previewType);
-    const range = requestedByteRange(request, audio ? etag : null, info.size);
+    const range = requestedByteRange(request, inlineMime ? etag : null, info.size);
     if (range === "invalid") {
       await handle.close();
       sendUnsatisfiableRange(response, info.size);
       return true;
     }
-    if (audio) response.setHeader("Accept-Ranges", "bytes");
+    if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
     response.setHeader("Content-Type", previewType ?? "application/octet-stream");
     if (attachment)
       response.setHeader(
         "Content-Disposition",
-        contentDisposition(inline ? "inline" : "attachment", attachment.filename),
+        contentDisposition(inlineMime ? "inline" : "attachment", attachment.filename),
       );
     setRangeHeaders(response, info.size, range);
     if (head || response.destroyed) {

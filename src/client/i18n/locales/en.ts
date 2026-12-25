@@ -262,8 +262,6 @@ export const messages = {
   newProjectSession: "New session in {{project}}",
   previewFile: "Preview {{filename}}",
   removeFile: "Remove {{filename}}",
-  expandFile: "Expand {{filename}}",
-  collapseFile: "Collapse {{filename}}",
   diffFor: "Diff for {{path}}",
   deleteArtifact: "Delete “{{title}}” and all its snapshots?",
 
