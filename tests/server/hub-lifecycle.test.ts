@@ -20,7 +20,7 @@ async function config(): Promise<ServerConfig> {
   return {
     host: "127.0.0.1",
     port: 0,
-    agents: [{ nickname: "default", path: agent }],
+    agents: [{ nickname: "default", path: agent, adapter: "codex" }],
     clientDirectory,
     tls: { enabled: false },
     interactionEnabled: false,

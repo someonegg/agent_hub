@@ -1,22 +1,18 @@
-import type { Stats } from "node:fs";
-import { type FileHandle, open } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import { pipeline } from "node:stream";
 import { buffer } from "node:stream/consumers";
 
-import { isUploadAudio, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
+import { isUploadAudio, MAX_UPLOAD_BYTES, validAttachmentId } from "../../shared/uploads.js";
 import type { SessionReader } from "../application/session-reader.js";
 import { inlinePreviewMimeType, previewKindCandidate } from "../file-preview.js";
 import { normalizeRecording } from "../uploads/recording.js";
-import { type UploadStore, validAttachmentId } from "../uploads/store.js";
+import type { UploadStore } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
-import { requestedByteRange, sendUnsatisfiableRange, setRangeHeaders } from "./byte-range.js";
-import { matchesIfMatch, setETagAndCheckMatch, weakFileETag } from "./file-etag.js";
+import { openRegularFile, sendBinaryFile } from "./binary-response.js";
+import { weakFileETag } from "./file-etag.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
-import { isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
+import { requestUrl } from "./request-errors.js";
 import { type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
-import { applyResponsePolicy, contentDisposition } from "./security.js";
 import { isOpaqueId } from "./session-path.js";
 
 const SESSION_UPLOAD_API_PATH = /^\/api\/v1\/sessions\/([^/]+)\/uploads(?:\/([^/]+))?$/;
@@ -42,29 +38,6 @@ function decodeSessionId(encoded: string): string | null {
     return isOpaqueId(id) ? id : null;
   } catch {
     return null;
-  }
-}
-
-async function openAttachmentFile(
-  filePath: string,
-): Promise<{ handle: FileHandle; info: Stats } | null> {
-  let handle: FileHandle;
-  try {
-    handle = await open(filePath, "r");
-  } catch (error) {
-    if (isMissingFile(error)) return null;
-    throw error;
-  }
-  try {
-    const info = await handle.stat();
-    if (!info.isFile()) {
-      await handle.close();
-      return null;
-    }
-    return { handle, info };
-  } catch (error) {
-    await handle.close().catch(() => {});
-    throw error;
   }
 }
 
@@ -165,7 +138,7 @@ export function createUploadContentRoutes(
       return fail(400, "invalid_attachment", "Invalid attachment ID");
     const attachment = thumbnailPath ? null : await store.get(id, attachmentId);
     const path = thumbnailPath ? await store.thumbnail(id, attachmentId) : attachment?.path;
-    const opened = path ? await openAttachmentFile(path) : null;
+    const opened = path ? await openRegularFile(path) : null;
     if (!opened)
       return fail(
         404,
@@ -182,54 +155,31 @@ export function createUploadContentRoutes(
           )
         : null;
     const previewType = thumbnailPath ? "image/webp" : inlineMime;
-    const { handle, info } = opened;
     const etag = thumbnailPath
-      ? weakFileETag(info, `${attachmentId}-thumbnail-`)
+      ? weakFileETag(opened.info, `${attachmentId}-thumbnail-`)
       : inlineMime
         ? `"upload-${attachmentId}-original"`
         : null;
-    if (etag && !matchesIfMatch(response, etag)) {
-      await handle.close();
-      response.statusCode = 412;
-      applyResponsePolicy(response, { kind: "api" });
-      response.end();
-      return true;
-    }
-    applyResponsePolicy(response, {
-      kind: "binary",
-      preview: previewType !== null,
-      sandbox: previewType !== "application/pdf",
-    });
-    if (etag && setETagAndCheckMatch(response, etag)) {
-      response.statusCode = 304;
-      await handle.close();
-      response.end();
-      return true;
-    }
-
-    const range = requestedByteRange(request, inlineMime ? etag : null, info.size);
-    if (range === "invalid") {
-      await handle.close();
-      sendUnsatisfiableRange(response, info.size);
-      return true;
-    }
-    if (inlineMime) response.setHeader("Accept-Ranges", "bytes");
-    response.setHeader("Content-Type", previewType ?? "application/octet-stream");
-    if (attachment)
-      response.setHeader(
-        "Content-Disposition",
-        contentDisposition(inlineMime ? "inline" : "attachment", attachment.filename),
-      );
-    setRangeHeaders(response, info.size, range);
-    if (head || response.destroyed) {
-      await handle.close();
-      if (head) response.end();
-    } else {
-      pipeline(handle.createReadStream(range ?? undefined), response, (error) => {
-        if (error && (error as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE")
-          reportRequestError(request, response, error, options);
-      });
-    }
+    await sendBinaryFile(
+      request,
+      response,
+      {
+        file: opened,
+        etag,
+        contentType: previewType ?? "application/octet-stream",
+        preview: previewType !== null,
+        acceptRanges: Boolean(inlineMime),
+        ...(attachment
+          ? {
+              disposition: {
+                type: inlineMime ? "inline" : "attachment",
+                filename: attachment.filename,
+              },
+            }
+          : {}),
+      },
+      options,
+    );
     return true;
   };
 }

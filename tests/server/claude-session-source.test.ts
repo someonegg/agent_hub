@@ -179,7 +179,7 @@ it("keeps Codex and Claude agents independently routed while merging project ass
   await cp(join(import.meta.dirname, "../fixtures/codex-home"), codex, { recursive: true });
   const hub = await createAhub({
     agents: [
-      { nickname: "codex", path: codex },
+      { nickname: "codex", path: codex, adapter: "codex" },
       { nickname: "glm", path: fixture, adapter: "claude" },
     ],
   });

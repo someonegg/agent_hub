@@ -20,7 +20,6 @@ export function opaqueIdForPath(path: string): OpaqueSessionId {
 
 const OPAQUE_ID_PATTERN = new RegExp(`^${SESSION_ID_PATTERN}$`);
 
-export { SESSION_ID_PATTERN };
 export function isOpaqueId(value: string): boolean {
   return OPAQUE_ID_PATTERN.test(value);
 }

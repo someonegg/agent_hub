@@ -3,11 +3,8 @@ import { join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
-import {
-  FileStore,
-  inlinePreviewMimeType,
-  MAX_PREVIEW_BYTES,
-} from "../../src/server/hosting/file-store.js";
+import { inlinePreviewMimeType, MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
+import { FileStore } from "../../src/server/hosting/file-store.js";
 import { createServer, listenServer } from "../../src/server/http/create-server.js";
 import { createNodeProxy } from "../../src/server/http/node-proxy.js";
 import { cleanupAfterEach } from "../helpers/cleanup.js";
@@ -258,7 +255,9 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   // Short markdown file has both preview page, preview API, and forced download URL.
   const viewRes = await fetch(origin + mdEntry.url);
   expect(viewRes.status).toBe(200);
-  expect(viewRes.headers.get("content-security-policy")).toBeTruthy();
+  const viewCsp = viewRes.headers.get("content-security-policy");
+  expect(viewCsp).toContain("default-src 'self'");
+  expect(viewCsp).toContain("frame-ancestors 'none'");
   expect(viewRes.headers.get("cache-control")).toBe("private, no-store");
   expect(await viewRes.text()).toContain("<title>Hub</title>");
 

@@ -346,7 +346,9 @@ describe("session turn indexing and navigation", () => {
     expect(dialog.getAttribute("aria-modal")).toBeNull();
     expect(document.querySelector(".turn-picker-backdrop")).toBeNull();
     const listbox = within(dialog).getByRole("listbox", { name: "Conversation turns" });
-    expect(within(dialog).getByText("Loaded 14 turns; scroll down to load more…")).toBeTruthy();
+    expect(
+      within(dialog).getByText("Loaded 14 turns; scroll down to load more…"),
+    ).toBeInTheDocument();
     expect(listbox.querySelector(".turn-picker-more")).toBeNull();
     expect(dialog.querySelectorAll(".turn-picker-day-divider")).toHaveLength(2);
     expect(
@@ -403,7 +405,7 @@ describe("session turn indexing and navigation", () => {
     expect(trigger).toHaveFocus();
 
     fireEvent.click(trigger);
-    expect(getByRole("dialog", { name: "Turn navigation" })).toBeTruthy();
+    expect(getByRole("dialog", { name: "Turn navigation" })).toBeInTheDocument();
     fireEvent.pointerDown(document.body);
     expect(queryByRole("dialog")).toBeNull();
   });
@@ -443,7 +445,7 @@ describe("session turn indexing and navigation", () => {
     const backdrop = document.querySelector<HTMLElement>(".turn-picker-backdrop");
     expect(backdrop).not.toBeNull();
     fireEvent.pointerDown(backdrop!);
-    expect(getByRole("dialog", { name: "Turn navigation" })).toBeTruthy();
+    expect(getByRole("dialog", { name: "Turn navigation" })).toBeInTheDocument();
     fireEvent.click(backdrop!);
     expect(queryByRole("dialog", { name: "Turn navigation" })).toBeNull();
     expect(mediaListeners.size).toBe(0);
@@ -495,9 +497,9 @@ describe("session turn indexing and navigation", () => {
     );
 
     // At bottom while hasMore is true, keeps top-of-viewport turn (#2); once hasMore becomes false, snaps to #4
-    expect(getByRole("button", { name: "Jump to turn (2 of 4+)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (2 of 4+)" })).toBeInTheDocument();
     rerender(<ScrollEdgeButton scrollTarget={scroll} turns={turns} hasMore={false} />);
-    expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeInTheDocument();
 
     const pinTurn3 = () => {
       fireEvent.click(getByRole("button", { name: /Jump to turn/ }));
@@ -506,36 +508,36 @@ describe("session turn indexing and navigation", () => {
           name: /#3/,
         }),
       );
-      expect(getByRole("button", { name: "Jump to turn (3 of 4)" })).toBeTruthy();
+      expect(getByRole("button", { name: "Jump to turn (3 of 4)" })).toBeInTheDocument();
     };
 
     // Manually select #3 inside the last screen; passive scroll and child clicks keep it pinned to #3
     pinTurn3();
     fireEvent.scroll(scroll);
     fireEvent.pointerDown(scroll.firstElementChild!);
-    expect(getByRole("button", { name: "Jump to turn (3 of 4)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (3 of 4)" })).toBeInTheDocument();
 
     // Pointer down directly on scroll container (e.g. scrollbar drag) clears the pin
     fireEvent.pointerDown(scroll);
-    expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeInTheDocument();
 
     // User wheel input clears the pin and restores viewport tracking
     pinTurn3();
     scroll.scrollTop = 100;
     fireEvent.wheel(scroll);
     fireEvent.scroll(scroll);
-    expect(getByRole("button", { name: "Jump to turn (2 of 4)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (2 of 4)" })).toBeInTheDocument();
 
     // Keyboard scroll clears the pin
     pinTurn3();
     fireEvent.keyDown(scroll, { key: "PageDown" });
-    expect(getByRole("button", { name: "Jump to turn (2 of 4)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (2 of 4)" })).toBeInTheDocument();
 
     // Programmatic scroll adjustment (e.g. send-message scrollToEnd) clears the pin
     pinTurn3();
     scroll.scrollTop = 400;
     act(() => setScrollTopInstant(scroll, 400, "restore"));
-    expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (4 of 4)" })).toBeInTheDocument();
   });
 
   it("hides navigation when not scrollable and gates turn picker at 2 turns", () => {
@@ -556,11 +558,11 @@ describe("session turn indexing and navigation", () => {
     const { rerender, getByRole, queryByRole } = render(
       <ScrollEdgeButton scrollTarget={scroll} turns={oneTurn} />,
     );
-    expect(getByRole("button", { name: "Scroll to bottom" })).toBeTruthy();
+    expect(getByRole("button", { name: "Scroll to bottom" })).toBeInTheDocument();
     expect(queryByRole("button", { name: /Jump to turn/ })).toBeNull();
 
     rerender(<ScrollEdgeButton scrollTarget={scroll} turns={twoTurns} />);
-    expect(getByRole("button", { name: "Jump to turn (1 of 2)" })).toBeTruthy();
+    expect(getByRole("button", { name: "Jump to turn (1 of 2)" })).toBeInTheDocument();
   });
 
   it("floats turn navigation inside message-region below terminal preview and leaves archived dock empty", () => {

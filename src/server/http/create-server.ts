@@ -20,10 +20,10 @@ import {
   WORKSPACE_HOME,
 } from "../../shared/workspace-path.js";
 import { LOOPBACK_HOST, type ServerConfig } from "../config.js";
-import { hostingRoutes } from "../hosting/routes.js";
-import { UploadStore } from "../uploads/store.js";
+import type { UploadStore } from "../uploads/store.js";
 import { sendCompressedBuffer, sendCompressedFile } from "./compression.js";
 import { setFileETagAndCheckMatch } from "./file-etag.js";
+import { createHostingRoutes, createHostingStores, type HostingStores } from "./hosting-routes.js";
 import { mimeTypeForPath } from "./mime-types.js";
 import {
   decodePath,
@@ -44,6 +44,7 @@ const NODE_PAGE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/.*)?$`);
 
 type ServerOptions = ApiRouterOptions & {
   uploads?: UploadStore;
+  hosting?: HostingStores;
 };
 
 function sendText(
@@ -110,11 +111,13 @@ export function createServer(
   const standalone = config.mode?.kind === "node";
   const hub = config.mode?.kind === "hub" ? config.mode : undefined;
   const clientRoot = standalone ? "" : realpathSync(config.clientDirectory);
-  const hosting = hostingRoutes(config.hostingDirectory, options);
-  const uploadStore =
-    options.uploads ??
-    (config.uploadDirectory ? new UploadStore(config.uploadDirectory) : undefined);
-  const uploadContent = uploadStore ? createUploadContentRoutes(uploadStore, options) : undefined;
+  const hostingStores =
+    options.hosting ??
+    (config.hostingDirectory ? createHostingStores(config.hostingDirectory) : undefined);
+  const hosting = createHostingRoutes(hostingStores, options);
+  const uploadContent = options.uploads
+    ? createUploadContentRoutes(options.uploads, options)
+    : undefined;
   const clientRootPrefix = `${clientRoot}${sep}`;
   const requestListener: RequestListener = async (request, response) => {
     const headOnly = request.method === "HEAD";

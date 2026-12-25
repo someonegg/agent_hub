@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { NODE_ID_PATTERN } from "../shared/node-id.js";
+import { parseHttpOrigin } from "./http/origin.js";
 
 const NODE_ID = new RegExp(`^${NODE_ID_PATTERN}$`);
 
@@ -28,7 +29,7 @@ export type ServerTlsConfig =
 export interface AgentConfig {
   nickname: string;
   path: string;
-  adapter?: "codex" | "claude" | "agy";
+  adapter: "codex" | "claude" | "agy";
   command?: string;
 }
 
@@ -225,8 +226,8 @@ function parseNodes(values: readonly string[]): NodeTarget[] {
         "--node requires id=http(s)://host with an ID containing only ASCII letters, digits, or hyphens",
       );
     }
-    const url = URL.parse(address);
-    if (!url || !/^https?:\/\/[^/@?#\s\\]+\/?$/i.test(address)) {
+    const url = parseHttpOrigin(address);
+    if (!url) {
       throw new Error(`Invalid upstream address for node ${id}; expected an HTTP(S) origin`);
     }
     if (ids.has(id)) throw new Error(`Duplicate node ID: ${id}`);
@@ -282,7 +283,7 @@ function parseAgents(
     }
     return {
       ...parseAgent(value, option, names, paths),
-      ...(option === "claude-agent" ? { adapter: "claude" as const } : {}),
+      adapter: option === "claude-agent" ? "claude" : "codex",
     };
   });
   for (const value of commands) {
@@ -354,7 +355,7 @@ function parseAgent(
   option: string,
   names: Set<string>,
   paths: Set<string>,
-): AgentConfig {
+): Pick<AgentConfig, "nickname" | "path"> {
   const separator = value.indexOf("=");
   const nickname = value.slice(0, separator).trim();
   const agentPath = value.slice(separator + 1).trim();

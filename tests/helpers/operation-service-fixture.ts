@@ -26,7 +26,7 @@ export function managementSnapshot(
   return { ...value, byId: new Map(value.sessions.map((session) => [session.id, session])) };
 }
 
-export function createSessionFixture(
+function createSessionFixture(
   bindings: PaneBindingManager,
   id = "session",
   operationId?: string,

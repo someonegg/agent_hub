@@ -116,8 +116,12 @@ it("gates routes, keeps CSP on the viewer, and returns 404 after deletion", asyn
       const response = await fetch(origin + path);
       expect(response.status).toBe(enabled ? 200 : 404);
       const policy = response.headers.get("content-security-policy");
-      if (enabled && path === entry.url) expect(policy).toBeTruthy();
-      else expect(policy).toBeNull();
+      if (enabled && path === entry.url) {
+        expect(policy).toContain("default-src 'self'");
+        expect(policy).toContain("frame-ancestors 'none'");
+      } else {
+        expect(policy).toBeNull();
+      }
       expect(response.headers.get("cache-control")).toBe("private, no-store");
     }
     if (enabled) {

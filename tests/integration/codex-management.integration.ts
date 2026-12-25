@@ -354,8 +354,8 @@ it("composes the Hub with shared adapter, interaction, and operation bindings", 
   await mkdir(emptyAgent);
   const hub = await createAhub({
     agents: [
-      { nickname: "empty", path: emptyAgent },
-      { nickname: "work", path: agent },
+      { nickname: "empty", path: emptyAgent, adapter: "codex" },
+      { nickname: "work", path: agent, adapter: "codex" },
     ],
     socket,
   });
@@ -448,7 +448,10 @@ it("runs the HTTP session CLI through native create, local input, observation, r
     input: "test-only-not-a-real-key",
     stdio: ["pipe", "pipe", "pipe"],
   });
-  const hub = await createAhub({ agents: [{ nickname: "work", path: agent }], socket: socket });
+  const hub = await createAhub({
+    agents: [{ nickname: "work", path: agent, adapter: "codex" }],
+    socket: socket,
+  });
   const { base } = await startHttpServer(createApiRouter(hub), hub.close);
   const cli = async (...args: string[]) => {
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [

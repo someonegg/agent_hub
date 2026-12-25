@@ -18,6 +18,7 @@ it("isolates native identities, names while merging projects and retaining empty
   const agents = ["personal", "work", "empty"].map((nickname) => ({
     nickname,
     path: join(root, nickname),
+    adapter: "codex" as const,
   }));
   for (const agent of agents.slice(0, 2)) {
     await cp(resolve("tests/fixtures/codex-home"), agent.path, { recursive: true });
@@ -79,7 +80,11 @@ it("isolates native identities, names while merging projects and retaining empty
 
 it("keeps automatic updates reads isolated and resolves tmux takeover across agents", async () => {
   const root = await createTempDirectory("multi-agent-updates-");
-  const agents = ["personal", "work"].map((nickname) => ({ nickname, path: join(root, nickname) }));
+  const agents = ["personal", "work"].map((nickname) => ({
+    nickname,
+    path: join(root, nickname),
+    adapter: "codex" as const,
+  }));
   const rollout = (index: number) =>
     join(
       agents[index]!.path,

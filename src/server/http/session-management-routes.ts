@@ -1,6 +1,7 @@
 import { isPermissionMode } from "../../shared/permission-mode.js";
 import { parseLaunchOverrides } from "../../shared/session-launch-overrides.js";
 import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
+import { SESSION_ID_PATTERN } from "../../shared/workspace-path.js";
 import {
   isValidResumeRequestBody,
   ManagementError,
@@ -11,7 +12,7 @@ import type { ApiRouteHandler } from "./api-route-handler.js";
 import { isSameOrigin } from "./origin.js";
 import { readJsonObject, RequestBodyError } from "./request-body.js";
 import { sendJson } from "./router.js";
-import { SESSION_ID_PATTERN, SESSION_ROOT, sessionPath } from "./session-path.js";
+import { SESSION_ROOT, sessionPath } from "./session-path.js";
 
 const OPERATION_PATH = /^\/api\/v1\/operations\/[^/]+$/;
 const SESSION_PATH = new RegExp(`^${SESSION_ROOT}/${SESSION_ID_PATTERN}(?:/(?:archive|exit))?$`);

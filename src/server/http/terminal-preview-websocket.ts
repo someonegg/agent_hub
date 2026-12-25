@@ -4,13 +4,14 @@ import type { Duplex } from "node:stream";
 import WebSocket, { WebSocketServer } from "ws";
 
 import type { TerminalPreviewError, TerminalPreviewMessage } from "../../shared/api-contract.js";
+import { SESSION_ID_PATTERN } from "../../shared/workspace-path.js";
 import {
   SessionInteractionError,
   type SessionInteractionService,
 } from "../interaction/interaction-service.js";
 import { InteractionTransportError } from "../interaction/transport.js";
 import { isSameOrigin } from "./origin.js";
-import { SESSION_ID_PATTERN, SESSION_ROOT } from "./session-path.js";
+import { SESSION_ROOT } from "./session-path.js";
 
 export interface ServerUpgradeHandler {
   handle(request: IncomingMessage, socket: Duplex, head: Buffer): void;

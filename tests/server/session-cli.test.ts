@@ -860,32 +860,37 @@ it("rejects invalid permission flags", () => {
   }
 });
 
-it("sends the requested permission mode for create and resume", async () => {
+it("parses and forwards permission modes for create and resume", async () => {
+  for (const args of [
+    ["create", "--project", "/project"],
+    ["resume", "id"],
+  ]) {
+    for (const [flags, permissionMode] of [
+      [[], "default"],
+      [["--permission-mode", "default"], "default"],
+      [["--permission-mode", "auto"], "auto"],
+      [["--permission-mode", "yolo"], "yolo"],
+      [["--yolo"], "yolo"],
+    ] as const) {
+      expect(
+        parseSessionArguments([...args, ...flags]),
+        JSON.stringify([...args, ...flags]),
+      ).toMatchObject({ permissionMode });
+    }
+  }
+
   const seen: unknown[] = [];
   const base = await serve((_req, res, body) => {
     seen.push(body);
     reply(res, { status: "failed", error: "stop after submission" });
   });
-  for (const [flags, permissionMode] of [
-    [[], "default"],
-    [["--permission-mode", "default"], "default"],
-    [["--permission-mode", "auto"], "auto"],
-    [["--permission-mode", "yolo"], "yolo"],
-    [["--yolo"], "yolo"],
-  ] as const) {
-    seen.length = 0;
-    const context = JSON.stringify(flags);
-    for (const args of [
-      ["create", "--project", "/project"],
-      ["resume", "id"],
-    ]) {
-      await cli([...args, ...flags, "--url", base, "--json"]);
-    }
-    expect(seen, context).toHaveLength(2);
-    for (const body of seen) {
-      expect(body, context).toMatchObject({ permissionMode });
-    }
+  for (const args of [
+    ["create", "--project", "/project", "--yolo"],
+    ["resume", "id", "--permission-mode", "auto"],
+  ]) {
+    await cli([...args, "--url", base, "--json"]);
   }
+  expect(seen).toMatchObject([{ permissionMode: "yolo" }, { permissionMode: "auto" }]);
 });
 
 it("normalizes project and working paths consistently without expanding shell variables", () => {
