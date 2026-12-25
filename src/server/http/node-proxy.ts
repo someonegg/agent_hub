@@ -49,8 +49,6 @@ export function createNodeProxy(
   timeoutMs = 35_000,
 ): ServerUpgradeHandler & {
   route: ApiRouter;
-  diffPageStatus: (nodeId: string, diffId: string, signal: AbortSignal) => Promise<number>;
-  filePreviewStatus: (nodeId: string, fileId: string, signal: AbortSignal) => Promise<number>;
 } {
   const nodes = new Map(config.nodes.map((node) => [node.id, node]));
   const identity = config.clientIdentity && {
@@ -60,22 +58,6 @@ export function createNodeProxy(
   const active = new Set<() => void>();
   const httpAgent = new HttpAgent({ keepAlive: true });
   const httpsAgent = new HttpsAgent({ keepAlive: true });
-
-  function requestNode(
-    node: NodeTarget,
-    path: string,
-    method: string | undefined,
-    headers: OutgoingHttpHeaders,
-  ) {
-    const secure = node.url.protocol === "https:";
-    return (secure ? httpsRequest : httpRequest)(node.url, {
-      method,
-      path,
-      headers,
-      agent: secure ? httpsAgent : httpAgent,
-      ...(secure ? { ...identity, rejectUnauthorized: true } : {}),
-    });
-  }
 
   function connect(request: IncomingMessage, node: NodeTarget, path: string, upgrade = false) {
     const headers = endToEnd(request.headers);
@@ -90,48 +72,17 @@ export function createNodeProxy(
     ) {
       headers["transfer-encoding"] = "chunked";
     }
-    return requestNode(node, path, request.method, headers);
-  }
-
-  async function headResourceStatus(nodeId: string, path: string, signal: AbortSignal) {
-    const node = nodes.get(nodeId);
-    if (!node) return 404;
-    if (signal.aborted) return 502;
-    return new Promise<number>((resolve) => {
-      const upstream = requestNode(node, path, "HEAD", {});
-      const abort = () => {
-        finish(502);
-        upstream.destroy();
-      };
-      const finish = (status: number) => {
-        clearTimeout(timer);
-        active.delete(abort);
-        signal.removeEventListener("abort", abort);
-        resolve(status);
-      };
-      const timer = setTimeout(() => {
-        finish(504);
-        upstream.destroy();
-      }, timeoutMs);
-      active.add(abort);
-      signal.addEventListener("abort", abort, { once: true });
-      upstream.once("error", () => finish(502));
-      upstream.once("response", (incoming) => {
-        incoming.resume();
-        const status = incoming.statusCode;
-        finish(status === 200 || status === 404 ? status : 502);
-      });
-      upstream.end();
+    const secure = node.url.protocol === "https:";
+    return (secure ? httpsRequest : httpRequest)(node.url, {
+      method: request.method,
+      path,
+      headers,
+      agent: secure ? httpsAgent : httpAgent,
+      ...(secure ? { ...identity, rejectUnauthorized: true } : {}),
     });
   }
 
   return {
-    diffPageStatus(nodeId, diffId, signal) {
-      return headResourceStatus(nodeId, `/api/v1/diffs/${encodeURIComponent(diffId)}`, signal);
-    },
-    filePreviewStatus(nodeId, fileId, signal) {
-      return headResourceStatus(nodeId, `/api/v1/files/${encodeURIComponent(fileId)}`, signal);
-    },
     route(request, response) {
       const url = requestUrl(request);
       const { pathname, search } = url;

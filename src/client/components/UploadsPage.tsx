@@ -15,15 +15,6 @@ import { LocalizedError } from "../i18n/localized-error";
 import { nodePagePath } from "../node-path";
 import { RequestError } from "./RequestError";
 
-function targetUploadId(hash: string): string | null {
-  if (!hash.startsWith("#upload-")) return null;
-  try {
-    return decodeURIComponent(hash.slice("#upload-".length)) || null;
-  } catch {
-    return null;
-  }
-}
-
 export function UploadsPage({ sessionId }: { sessionId: string }) {
   const { i18n } = useTranslation();
   useEffect(() => {
@@ -33,21 +24,8 @@ export function UploadsPage({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
-  const [targetedId, setTargetedId] = useState<string | null>(() =>
-    targetUploadId(window.location.hash),
-  );
-  const scrolledTarget = useRef<string | null>(null);
-  useEffect(() => {
-    const updateTarget = () => {
-      scrolledTarget.current = null;
-      setTargetedId(targetUploadId(window.location.hash));
-    };
-    window.addEventListener("hashchange", updateTarget);
-    return () => window.removeEventListener("hashchange", updateTarget);
-  }, []);
   useEffect(() => {
     const controller = new AbortController();
-    scrolledTarget.current = null;
     setLoading(true);
     setError(null);
     api
@@ -65,14 +43,6 @@ export function UploadsPage({ sessionId }: { sessionId: string }) {
       });
     return () => controller.abort();
   }, [sessionId, retry]);
-  useEffect(() => {
-    if (loading || !targetedId || scrolledTarget.current === targetedId) return;
-    const element = document.getElementById(`upload-${targetedId}`);
-    if (!element) return;
-    scrolledTarget.current = targetedId;
-    element.scrollIntoView?.({ block: "center" });
-    element.focus?.({ preventScroll: true });
-  }, [loading, items, targetedId]);
   return (
     <main className="uploads-page">
       <h1>{t("uploadHistory")}</h1>
@@ -81,7 +51,6 @@ export function UploadsPage({ sessionId }: { sessionId: string }) {
         <UploadEntry
           key={item.id}
           item={item}
-          targeted={item.id === targetedId}
           onDeleted={() => {
             setItems((current) => current.filter((entry) => entry.id !== item.id));
           }}
@@ -102,15 +71,7 @@ export function UploadsPage({ sessionId }: { sessionId: string }) {
     </main>
   );
 }
-function UploadEntry({
-  item,
-  targeted,
-  onDeleted,
-}: {
-  item: UploadAttachment;
-  targeted: boolean;
-  onDeleted: () => void;
-}) {
+function UploadEntry({ item, onDeleted }: { item: UploadAttachment; onDeleted: () => void }) {
   useTranslation();
   const [audioBroken, setAudioBroken] = useState(false);
   const [thumbnailBroken, setThumbnailBroken] = useState(false);
@@ -145,12 +106,7 @@ function UploadEntry({
   const inlineUrl = `${attachmentUrl}?inline=1`;
   const showThumbnail = supportsUploadThumbnail(item.type) && !thumbnailBroken;
   return (
-    <article
-      id={`upload-${item.id}`}
-      tabIndex={targeted ? -1 : undefined}
-      aria-current={targeted ? "location" : undefined}
-      className={`upload-entry${targeted ? " upload-entry-targeted" : ""}`}
-    >
+    <article className="upload-entry">
       <a href={previewHref} target="_blank" rel="noreferrer">
         <strong>{item.filename}</strong>
       </a>

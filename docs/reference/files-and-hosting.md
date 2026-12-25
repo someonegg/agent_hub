@@ -89,7 +89,7 @@ Session Markdown accepts canonical `/web/<id>/` links.
 | Endpoint                           | Contract                                                                                                                                 |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET` / `HEAD /files/:uuid`        | Forced download by default (`application/octet-stream`, `attachment`); `?inline=1` serves supported images, audio, video, and PDF inline |
-| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page; `404` when missing                                                                                                 |
+| `GET` / `HEAD /files/:uuid/view`   | Hub SPA preview page                                                                                                                     |
 | `GET` / `HEAD /api/v1/files/:uuid` | `GET` returns metadata and UTF-8 `content` for Markdown, JSON and text previews (`null` otherwise); `HEAD` checks availability           |
 
 Each `file publish <file>` atomically creates `<hosting>/files/<UUID-v4>/` under
@@ -133,6 +133,6 @@ Damaged metadata is diagnosed/treated as missing; other filesystem errors propag
 `/diffs/<uuid>` serves the HTML viewer with the Hub CSP and renders diff content
 as text. `GET /api/v1/diffs/:uuid` returns metadata and `raw` as JSON. `HEAD`
 checks existence without reading the raw diff, and `DELETE` returns `204`.
-Missing diffs and disabled hosting return `404`. Responses use `private, no-store`.
+Missing diffs return `404` from the API; disabled hosting returns `404`. Responses use `private, no-store`.
 The viewer supports Git unified diffs, renames, modes, binary markers, and C-quoted
 paths; unsupported/incomplete input warns and retains raw-text access.

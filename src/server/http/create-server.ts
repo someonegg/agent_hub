@@ -11,10 +11,8 @@ import { resolve, sep } from "node:path";
 
 import { NODE_ID_PATTERN } from "../../shared/node-id.js";
 import {
-  ARTIFACTS_PATH,
+  isHostingPagePath,
   isWorkspaceEntryAlias,
-  parseDiffPagePath,
-  parseFileViewPath,
   parseNodeWorkspaceAlias,
   parseUploadsPath,
   parseUploadViewPath,
@@ -22,8 +20,6 @@ import {
   WORKSPACE_HOME,
 } from "../../shared/workspace-path.js";
 import { LOOPBACK_HOST, type ServerConfig } from "../config.js";
-import { DiffStore } from "../hosting/diff-store.js";
-import { FileStore } from "../hosting/file-store.js";
 import { hostingRoutes } from "../hosting/routes.js";
 import { UploadStore } from "../uploads/store.js";
 import { sendCompressedBuffer, sendCompressedFile } from "./compression.js";
@@ -47,8 +43,6 @@ const CACHEABLE_APP_IMAGE =
 const NODE_PAGE_PATH = new RegExp(`^/nodes/(${NODE_ID_PATTERN})(/.*)?$`);
 
 type ServerOptions = ApiRouterOptions & {
-  diffPageStatus?: (nodeId: string, diffId: string, signal: AbortSignal) => Promise<number>;
-  filePreviewStatus?: (nodeId: string, fileId: string, signal: AbortSignal) => Promise<number>;
   uploads?: UploadStore;
 };
 
@@ -76,17 +70,15 @@ async function serveFile(
   response: ServerResponse,
   filePath: string,
   headOnly: boolean,
-  status: number,
   policy: ResponsePolicy,
   onStreamError: (error: unknown) => void,
 ): Promise<boolean> {
   try {
     const info = await stat(filePath);
     if (!info.isFile()) return false;
-    response.statusCode = status;
+    response.statusCode = 200;
     applyResponsePolicy(response, policy);
     if (
-      status === 200 &&
       policy.kind === "static-asset" &&
       policy.cache === "publicImage" &&
       setFileETagAndCheckMatch(response, info)
@@ -118,9 +110,7 @@ export function createServer(
   const standalone = config.mode?.kind === "node";
   const hub = config.mode?.kind === "hub" ? config.mode : undefined;
   const clientRoot = standalone ? "" : realpathSync(config.clientDirectory);
-  const diffs = config.hostingDirectory ? new DiffStore(config.hostingDirectory) : undefined;
-  const files = config.hostingDirectory ? new FileStore(config.hostingDirectory) : undefined;
-  const hosting = hostingRoutes(config.hostingDirectory, options, { diffs, files });
+  const hosting = hostingRoutes(config.hostingDirectory, options);
   const uploadStore =
     options.uploads ??
     (config.uploadDirectory ? new UploadStore(config.uploadDirectory) : undefined);
@@ -162,9 +152,7 @@ export function createServer(
         return;
       }
       const decodedPath = decodePath(nodePage ? (nodePage[2] ?? "/") : pathname);
-      const diffId = parseDiffPagePath(decodedPath);
-      const fileViewId = parseFileViewPath(decodedPath);
-      const hostingPage = decodedPath === ARTIFACTS_PATH || diffId !== null || fileViewId !== null;
+      const hostingPage = isHostingPagePath(decodedPath);
       const workspacePage =
         workspace &&
         (hub ? workspace.node !== undefined || pathname === WORKSPACE_HOME : !workspace.node);
@@ -193,28 +181,9 @@ export function createServer(
       if (hub && appPage && canonicalPath.startsWith(clientRootPrefix)) {
         const index = await readFile(canonicalPath, "utf8");
         if (response.destroyed) return;
-        let status = 200;
-        if (nodePage && (diffId || fileViewId)) {
-          const controller = new AbortController();
-          const abort = () => controller.abort();
-          response.once("close", abort);
-          try {
-            if (diffId) {
-              status =
-                (await options.diffPageStatus?.(nodePage[1], diffId, controller.signal)) ?? 502;
-            } else if (fileViewId) {
-              status =
-                (await options.filePreviewStatus?.(nodePage[1], fileViewId, controller.signal)) ??
-                502;
-            }
-          } finally {
-            response.off("close", abort);
-          }
-        }
-        if (response.destroyed) return;
         sendText(
           response,
-          status,
+          200,
           index.replace("</head>", '<meta name="ahub-multi-node"></head>'),
           headOnly,
           "text/html; charset=utf-8",
@@ -222,11 +191,6 @@ export function createServer(
         );
         return;
       }
-      const pageStatus =
-        (diffId && diffs && !(await diffs.exists(diffId))) ||
-        (fileViewId && files && !(await files.previewExists(fileViewId)))
-          ? 404
-          : 200;
       if (canonicalPath.startsWith(clientRootPrefix)) {
         const assetPath = canonicalPath.slice(clientRootPrefix.length).split(sep).join("/");
         const cache = assetPath.startsWith("assets/")
@@ -239,7 +203,6 @@ export function createServer(
             response,
             canonicalPath,
             headOnly,
-            pageStatus,
             appPage ? { kind: "app-document", request } : { kind: "static-asset", cache },
             (error) => reportRequestError(request, response, error, options),
           )

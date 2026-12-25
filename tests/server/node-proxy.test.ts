@@ -10,8 +10,6 @@ import { expect, it } from "vitest";
 import WebSocket, { WebSocketServer } from "ws";
 
 import { loadConfig, type ServerConfig } from "../../src/server/config.js";
-import { DiffStore } from "../../src/server/hosting/diff-store.js";
-import { hostingRoutes } from "../../src/server/hosting/routes.js";
 import { listenServer, startServer } from "../../src/server/http/create-server.js";
 import { createNodeProxy } from "../../src/server/http/node-proxy.js";
 import { cleanupAfterEach } from "../helpers/cleanup.js";
@@ -19,8 +17,6 @@ import { createTempDirectory } from "../helpers/temp-directories.js";
 
 const session = "same-session-id-on-both-nodes";
 const terminalPath = `/sessions/${session}/terminal-preview`;
-const missingDiff = "f9be0848-0db4-44ca-98aa-e04d197bf63d";
-const stalledDiff = "3d505c23-b325-4942-b933-c92952aa8ee8";
 
 function address(server: { address(): unknown }) {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -64,16 +60,12 @@ it("rejects invalid node arguments", () => {
 });
 
 async function fixture(timeoutMs = 5000) {
-  const hostingDirectory = await createTempDirectory("node-proxy-hosting-");
   const upstreams = ["local", "Remote"].map((id) => {
     const requests: IncomingMessage[] = [];
     const upgrades = new WebSocketServer({ noServer: true });
-    const hosting = hostingRoutes(id === "local" ? hostingDirectory : undefined);
     const server = createHttpServer(async (request, response) => {
       requests.push(request);
       if (request.url?.endsWith("/hanging")) return;
-      if (request.url === `/api/v1/diffs/${stalledDiff}`) return;
-      if (request.url?.startsWith("/api/v1/diffs/") && (await hosting(request, response))) return;
       if (request.url?.endsWith("/rejected-upload")) {
         response.writeHead(413).end("Upload too large");
         return;
@@ -168,7 +160,6 @@ async function fixture(timeoutMs = 5000) {
     proxy.route,
     () => {},
     proxy,
-    { diffPageStatus: proxy.diffPageStatus },
   );
   const stop = () => new Promise<void>((resolve) => hub.close(() => resolve()));
   let cleaned = false;
@@ -191,67 +182,9 @@ async function fixture(timeoutMs = 5000) {
     url: address(hub),
     proxy,
     upstreams,
-    hostingDirectory,
     stop,
   };
 }
-
-it("uses the target Node's diff status for both GET and HEAD without fetching the raw diff", async () => {
-  const { url, upstreams, hostingDirectory } = await fixture();
-  const source = join(hostingDirectory, "source.diff");
-  await writeFile(source, "diff --git a/file b/file\n");
-  const store = new DiffStore(hostingDirectory);
-  const entry = await store.publish(source);
-  async function check(node: string, id: string, status: number) {
-    for (const method of ["GET", "HEAD"]) {
-      const response = await fetch(`${url}/nodes/${node}/diffs/${id}`, { method });
-      expect(response.status).toBe(status);
-      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-      const body = await response.text();
-      if (method === "HEAD") expect(body).toBe("");
-      else expect(body).toContain("ahub-multi-node");
-    }
-  }
-  await check("local", entry.id, 200);
-  await check("local", missingDiff, 404);
-  await check("Remote", entry.id, 404);
-  await store.delete(entry.id);
-  await check("local", entry.id, 404);
-  await check("offline", entry.id, 502);
-  expect(upstreams[0]!.requests.map(({ url, method }) => [url, method])).toEqual(
-    [entry.id, entry.id, missingDiff, missingDiff, entry.id, entry.id].map((id) => [
-      `/api/v1/diffs/${id}`,
-      "HEAD",
-    ]),
-  );
-  expect(upstreams[1]!.requests).toHaveLength(2);
-});
-
-it("returns a gateway timeout when the Node does not respond to a diff probe", async () => {
-  const { url } = await fixture(100);
-  const response = await fetch(`${url}/nodes/local/diffs/${stalledDiff}`, { method: "HEAD" });
-  expect(response.status).toBe(504);
-});
-
-it("cancels an in-flight diff probe when the client disconnects", async () => {
-  const { url, upstreams } = await fixture(35_000);
-  const server = upstreams[0]!.server;
-  const client = request(`${url}/nodes/local/diffs/${stalledDiff}`);
-  client.on("error", () => {});
-  try {
-    const probing = once(server, "request");
-    client.end();
-    const [incoming] = await probing;
-    expect(incoming.method).toBe("HEAD");
-    const upstreamClosed = once(incoming.socket, "close");
-    client.destroy();
-    await expect(Promise.race([upstreamClosed.then(() => true), delay(1000, false)])).resolves.toBe(
-      true,
-    );
-  } finally {
-    client.destroy();
-  }
-});
 
 it("isolates routes and preserves streams, upstream status, query, and response headers", async () => {
   const { url, upstreams } = await fixture();
@@ -278,6 +211,8 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     "/app/",
     "/app/nodes/local/",
     `/app/nodes/Remote/sessions/${session}`,
+    `/nodes/Remote/diffs/${attachmentId}`,
+    `/nodes/Remote/files/${attachmentId}/view`,
     `/nodes/Remote/uploads/${session}`,
     `/nodes/Remote/uploads/${session}/${attachmentId}/view`,
   ]) {
@@ -286,6 +221,7 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     expect(response.url).toBe(url + path);
     expect(await response.text()).toContain("ahub-multi-node");
   }
+  expect(upstreams[1]!.requests).toHaveLength(0);
   for (const path of [
     "/api/v1/capabilities",
     "/api/nodes/missing/v1/sessions",
@@ -298,9 +234,12 @@ it("isolates routes and preserves streams, upstream status, query, and response 
     `/nodes/Remote/sessions/${session}`,
     `/nodes/Remote/sessions/${session}/uploads`,
     `/app/nodes/Remote/sessions/${session}/uploads`,
+    `/nodes/missing/diffs/${attachmentId}`,
     `/nodes/missing/uploads/${session}`,
     `/nodes/missing/uploads/${session}/${attachmentId}/view`,
     `/nodes/remote/uploads/${session}`,
+    `/diffs/${attachmentId}`,
+    `/files/${attachmentId}/view`,
     `/uploads/${session}`,
     `/uploads/${session}/${attachmentId}/view`,
     `/app/sessions/${session}`,

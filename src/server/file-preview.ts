@@ -101,7 +101,9 @@ export function inlinePreviewMimeType(
   }
   if (preview === "audio") {
     return (
-      (fallbackMimeType && isUploadAudio(fallbackMimeType) ? fallbackMimeType : null) ??
+      (fallbackMimeType && isUploadAudio(fallbackMimeType)
+        ? fallbackMimeType.split(";", 1)[0]!.trim().toLowerCase()
+        : null) ??
       AUDIO_MIME_TYPES[extension] ??
       null
     );
