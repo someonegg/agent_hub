@@ -28,7 +28,53 @@ function formatTime(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-function visualize(media: MediaRecorder, canvas: HTMLCanvasElement) {
+const waveformMinDb = -50;
+const waveformMaxDb = -4;
+const waveformCurve = 1.15;
+const waveformAttack = 0.65;
+const waveformRelease = 0.3;
+const waveformStepMs = 60;
+const waveformBarWidth = 3;
+const waveformBarGap = 3;
+const waveformBarPitch = waveformBarWidth + waveformBarGap;
+const waveformPaddingY = 4;
+const waveformMinBarHeight = 3;
+
+export function computeRms(samples: ArrayLike<number>) {
+  if (!samples.length) return 0;
+  let sumSquares = 0;
+  for (let index = 0; index < samples.length; index++) {
+    const sample = samples[index]!;
+    sumSquares += sample * sample;
+  }
+  return Math.sqrt(sumSquares / samples.length);
+}
+
+export function mapRmsToLevel(rms: number) {
+  if (!Number.isFinite(rms) || rms <= 0) return 0;
+  const db = 20 * Math.log10(rms);
+  const normalized = Math.max(
+    0,
+    Math.min(1, (db - waveformMinDb) / (waveformMaxDb - waveformMinDb)),
+  );
+  return Math.pow(normalized, waveformCurve);
+}
+
+export function smoothWaveformLevel(previous: number, next: number) {
+  const factor = next > previous ? waveformAttack : waveformRelease;
+  return previous + (next - previous) * factor;
+}
+
+export interface WaveformVisualizer {
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+}
+
+export function visualize(
+  media: MediaRecorder,
+  canvas: HTMLCanvasElement,
+): WaveformVisualizer | undefined {
   if (!window.AudioContext) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -36,25 +82,102 @@ function visualize(media: MediaRecorder, canvas: HTMLCanvasElement) {
   void context.resume();
   const analyser = context.createAnalyser();
   context.createMediaStreamSource(media.stream).connect(analyser);
-  analyser.fftSize = 512;
-  const samples = new Uint8Array(analyser.fftSize);
-  ctx.fillStyle = getComputedStyle(canvas).color;
-  const timer = setInterval(() => {
-    if (media.state !== "recording") return;
-    analyser.getByteTimeDomainData(samples);
-    let peak = 0;
-    for (const value of samples) peak = Math.max(peak, Math.abs(value - 128));
-    const height = Math.max(2, Math.min(canvas.height, peak * 2));
-    // "copy" overwrites the bitmap: source-over would keep old bars and the
-    // scrolling waveform would accumulate into a solid rectangle.
-    ctx.globalCompositeOperation = "copy";
-    ctx.drawImage(canvas, -6, 0);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillRect(canvas.width - 5, (canvas.height - height) / 2, 4, height);
-  }, 75);
-  return () => {
-    clearInterval(timer);
-    void context.close();
+  analyser.fftSize = 1024;
+  const samples = new Float32Array(analyser.fftSize);
+  const bars: number[] = [];
+  let smoothed = 0;
+  let windowPeakRms = 0;
+  let lastStepAt: number | null = null;
+  let frameId: number | null = null;
+  let disposed = false;
+
+  const draw = () => {
+    const cssWidth = canvas.clientWidth || 300;
+    const cssHeight = canvas.clientHeight || 48;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const pixelWidth = Math.round(cssWidth * dpr);
+    const pixelHeight = Math.round(cssHeight * dpr);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    const maxBars = Math.max(1, Math.floor((cssWidth + waveformBarGap) / waveformBarPitch));
+    if (bars.length > maxBars) bars.splice(0, bars.length - maxBars);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssWidth, cssHeight);
+    ctx.fillStyle = getComputedStyle(canvas).color;
+
+    const usableHeight = Math.max(waveformMinBarHeight, cssHeight - waveformPaddingY * 2);
+    const radius = waveformBarWidth / 2;
+    for (let index = 0; index < bars.length; index++) {
+      const level = bars[index]!;
+      const barHeight = waveformMinBarHeight + level * (usableHeight - waveformMinBarHeight);
+      const x = cssWidth - waveformBarWidth - (bars.length - 1 - index) * waveformBarPitch;
+      const y = (cssHeight - barHeight) / 2;
+      if (typeof ctx.roundRect === "function") {
+        ctx.beginPath();
+        ctx.roundRect(x, y, waveformBarWidth, barHeight, radius);
+        ctx.fill();
+      } else {
+        ctx.fillRect(x, y, waveformBarWidth, barHeight);
+      }
+    }
+  };
+
+  function resetWindow() {
+    lastStepAt = null;
+    windowPeakRms = 0;
+  }
+
+  function cancelFrame() {
+    if (frameId !== null) {
+      cancelAnimationFrame(frameId);
+      frameId = null;
+    }
+  }
+
+  function schedule() {
+    if (disposed || frameId !== null) return;
+    frameId = requestAnimationFrame(tick);
+  }
+
+  function tick(now: number) {
+    frameId = null;
+    if (disposed || media.state !== "recording") {
+      resetWindow();
+      return;
+    }
+    if (lastStepAt === null) lastStepAt = now;
+    analyser.getFloatTimeDomainData(samples);
+    const rms = computeRms(samples);
+    if (Number.isFinite(rms)) windowPeakRms = Math.max(windowPeakRms, rms);
+    if (now - lastStepAt >= waveformStepMs) {
+      lastStepAt = now - lastStepAt > waveformStepMs * 3 ? now : lastStepAt + waveformStepMs;
+      smoothed = smoothWaveformLevel(smoothed, mapRmsToLevel(windowPeakRms));
+      windowPeakRms = 0;
+      bars.push(smoothed);
+      draw();
+    }
+    schedule();
+  }
+
+  schedule();
+  return {
+    pause() {
+      cancelFrame();
+      resetWindow();
+    },
+    resume() {
+      if (disposed) return;
+      resetWindow();
+      schedule();
+    },
+    stop() {
+      disposed = true;
+      cancelFrame();
+      void context.close();
+    },
   };
 }
 
@@ -135,14 +258,14 @@ export function AudioRecorder({
     let url: string | undefined;
     let deadline: ReturnType<typeof setTimeout> | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
-    let stopVisualization: (() => void) | undefined;
+    let visualization: WaveformVisualizer | undefined;
     const chunks: Blob[] = [];
     let size = 0;
     function release() {
       clearInterval(timer);
       clearTimeout(deadline);
-      stopVisualization?.();
-      stopVisualization = undefined;
+      visualization?.stop();
+      visualization = undefined;
       const media = recorder.current;
       recorder.current = null;
       if (media && media.state !== "inactive") media.stop();
@@ -192,11 +315,13 @@ export function AudioRecorder({
         clearTimeout(deadline);
         elapsed = activeDuration();
         since = null;
+        visualization?.pause();
         setPhase("paused");
       };
       media.onresume = () => {
         since = performance.now();
         beginSegment();
+        visualization?.resume();
       };
       media.ondataavailable = ({ data }) => {
         if (disposed) return;
@@ -229,7 +354,7 @@ export function AudioRecorder({
       media.start(1000);
       beginSegment();
       timer = setInterval(tick, 200);
-      if (canvas.current) stopVisualization = visualize(media, canvas.current);
+      if (canvas.current) visualization = visualize(media, canvas.current);
     }
     void start().catch((error) =>
       fail(error?.name === "NotAllowedError" ? "micDenied" : "recordFailed"),
