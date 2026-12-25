@@ -7,7 +7,9 @@ Business commands write to stdout; human-readable diagnostics use stderr.
 newline to stdout; help stays text. Local validation fails before requests with
 `invalid_arguments`; transport errors use `query_failed`, definite HTTP errors
 map to `request_failed` (preserving `ordinal_out_of_range` and
-`message_not_submitted`), and uncertain mutations use `operation_result_unknown`.
+`message_not_submitted`), failed backend operations report `operation_failed`,
+stalled `inspect --follow` pagination reports `pagination_stalled`, and
+uncertain mutations use `operation_result_unknown`.
 
 ## Client behavior and timeouts
 

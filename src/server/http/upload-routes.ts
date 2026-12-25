@@ -1,13 +1,11 @@
 import type { Stats } from "node:fs";
-import { type FileHandle, mkdir, open, realpath } from "node:fs/promises";
+import { type FileHandle, open } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import { join } from "node:path";
 import { pipeline } from "node:stream";
 import { buffer } from "node:stream/consumers";
 
 import { isPreviewableUploadType, isUploadAudio, MAX_UPLOAD_BYTES } from "../../shared/uploads.js";
 import type { SessionReader } from "../application/session-reader.js";
-import { resolveHomeDirectory } from "../config.js";
 import { normalizeRecording } from "../uploads/recording.js";
 import { type UploadStore, validAttachmentId } from "../uploads/store.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
@@ -35,13 +33,6 @@ async function* uploadChunks(request: IncomingMessage): AsyncIterable<Uint8Array
     yield buffer;
   }
   if (!request.complete || request.aborted) throw new Error("Upload interrupted");
-}
-
-export async function uploadDirectory(
-  configured = join(resolveHomeDirectory(), "uploads"),
-): Promise<string> {
-  await mkdir(configured, { recursive: true });
-  return realpath(configured);
 }
 
 function decodeSessionId(encoded: string): string | null {

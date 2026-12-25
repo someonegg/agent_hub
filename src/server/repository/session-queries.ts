@@ -1,5 +1,5 @@
+import type { TimelineItem } from "../../shared/domain.js";
 import { MAX_SESSION_MESSAGES_LIMIT } from "../../shared/session-messages.js";
-import type { DomainTimelineRecord } from "../domain/session-domain.js";
 
 export const MAX_ITEM_PAGE_BYTES = 4 * 1024 * 1024;
 
@@ -14,10 +14,10 @@ export class RepositoryQueryError extends Error {
 
 export class SessionQueries {
   // Published timeline records are immutable; release cached sizes with their records.
-  readonly #itemBytes = new WeakMap<DomainTimelineRecord, number>();
+  readonly #itemBytes = new WeakMap<TimelineItem, number>();
 
   messages(
-    timeline: readonly DomainTimelineRecord[],
+    timeline: readonly TimelineItem[],
     query: { after?: number; before?: number; limit?: number },
   ) {
     const { after, before, limit = 100 } = query;
@@ -50,8 +50,8 @@ export class SessionQueries {
       : this.#readPage(timeline, after, 1, limit);
   }
 
-  #readPage(timeline: readonly DomainTimelineRecord[], index: number, step: number, limit: number) {
-    const items: DomainTimelineRecord[] = [];
+  #readPage(timeline: readonly TimelineItem[], index: number, step: number, limit: number) {
+    const items: TimelineItem[] = [];
     let bytes = 0;
     for (; index >= 0 && index < timeline.length && items.length < limit; index += step) {
       const item = timeline[index]!;

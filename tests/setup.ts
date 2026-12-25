@@ -17,22 +17,9 @@ if (typeof window !== "undefined") {
     this.scrollTop = typeof options === "number" ? (y ?? 0) : (options?.top ?? this.scrollTop);
   };
   await import("@testing-library/jest-dom/vitest");
-  const { cleanup } = await import("@testing-library/react/pure");
-  const { resetPreferencesForTests } = await import("../src/client/state/preferences");
+  const { resetClientTestState } = await import("./client/client-test-state");
   afterEach(() => {
-    cleanup();
-    if (typeof window.localStorage?.clear === "function") window.localStorage.clear();
-    window.sessionStorage.clear();
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      value: false,
-    });
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      value: "visible",
-    });
-    window.history.replaceState(null, "", "/");
-    resetPreferencesForTests();
+    resetClientTestState();
   });
 }
 afterEach(() => vi.useRealTimers());

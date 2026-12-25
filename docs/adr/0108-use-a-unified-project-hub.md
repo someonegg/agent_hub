@@ -41,3 +41,12 @@ paginated filtering workflow in [0013](legacy-index.md#adr-0013).
 No navigation or storage migration is introduced. Current storage fields and
 responsive behavior belong to [usage](../usage.md#read-conversations) and
 [browser state](../reference/web-client.md#browser-state).
+
+## Scope update (2026-12-24)
+
+The URL entry contract changed in
+[ADR-116](0116-scope-the-session-workspace-to-app.md): the session workspace is
+now scoped under `/app/` (and `/app/nodes/<id>/`), root `/` redirects to
+`/app/`, and legacy direct `/sessions/<id>` paths return `404`. The unified
+single-application hub, History API navigation, and tab-local restoration
+decisions remain in effect.

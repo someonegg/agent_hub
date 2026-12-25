@@ -4,8 +4,17 @@ import { join, resolve } from "node:path";
 import type { DomainDiagnostic as Diagnostic } from "../../domain/session-domain.js";
 import { opaqueIdForPath } from "../../security/opaque-id.js";
 import { isExpectedIoError } from "../shared/io-errors.js";
-import type { CatalogDiscovery, CatalogEntry } from "./catalog-source.js";
+import { MAX_SESSION_DIAGNOSTICS } from "../shared/limits.js";
 import type { RolloutDescriptor } from "./rollout-descriptor.js";
+
+export interface CatalogEntry {
+  descriptor: RolloutDescriptor;
+}
+
+export interface CatalogDiscovery {
+  entries: CatalogEntry[];
+  diagnostics: Diagnostic[];
+}
 
 const MAX_DEPTH = 8;
 const ROLLOUT_NAME = /^rollout-[A-Za-z0-9][A-Za-z0-9._-]*\.jsonl$/;
@@ -20,7 +29,7 @@ export class JsonlCatalogSource {
     const entries: CatalogEntry[] = [];
     const diagnostics: Diagnostic[] = [];
     const unreadable = (code: string) => {
-      if (diagnostics.length < 50)
+      if (diagnostics.length < MAX_SESSION_DIAGNOSTICS)
         diagnostics.push({
           code,
           severity: "warning",

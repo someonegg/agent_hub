@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  type FileHandle,
   lstat,
   mkdir,
   open,
@@ -19,16 +20,34 @@ import {
   type UploadAttachment,
   validAttachmentId,
 } from "../../shared/uploads.js";
+import { resolveHomeDirectory } from "../config.js";
 import { isOpaqueId } from "../security/opaque-id.js";
 
 export { validAttachmentId };
+
+export async function uploadDirectory(
+  configured = join(resolveHomeDirectory(), "uploads"),
+): Promise<string> {
+  await mkdir(configured, { recursive: true });
+  return realpath(configured);
+}
 
 export interface UploadCleanup {
   cleanup(id: string): Promise<void>;
 }
 
+export interface UploadStoreOptions {
+  readonly writeChunk?: (file: FileHandle, chunk: Uint8Array) => Promise<void>;
+}
+
 export class UploadStore implements UploadCleanup {
-  constructor(readonly directory: string) {}
+  private readonly writeChunk: (file: FileHandle, chunk: Uint8Array) => Promise<void>;
+  constructor(
+    readonly directory: string,
+    options: UploadStoreOptions = {},
+  ) {
+    this.writeChunk = options.writeChunk ?? ((file, chunk) => file.writeFile(chunk));
+  }
   private readonly thumbnails = new Map<string, Promise<string | null>>();
   private thumbnailQueue: Promise<unknown> = Promise.resolve();
 
@@ -124,7 +143,7 @@ export class UploadStore implements UploadCleanup {
       let size = 0;
       for await (const chunk of chunks) {
         size += chunk.byteLength;
-        await file.writeFile(chunk);
+        await this.writeChunk(file, chunk);
       }
       await file.sync();
       await file.close();

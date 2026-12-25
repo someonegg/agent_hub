@@ -13,6 +13,7 @@ import { SessionManagerRegistry } from "../../src/server/management/session-mana
 import { CatalogSnapshotStore } from "../../src/server/repository/catalog-snapshot-store.js";
 import { SessionUpdatesService } from "../../src/server/updates/session-updates-service.js";
 import { closeAfterEach } from "../helpers/cleanup.js";
+import { testUpdateRevision } from "../helpers/session-fixtures.js";
 import { createTestPreviewListener } from "../helpers/terminal-listener.js";
 
 async function setup() {
@@ -106,7 +107,7 @@ describe("request-scoped session responses", () => {
             ? await f.updates.wait(f.session.id, {
                 after: f.initialPage.items.at(-1)!.ordinal,
                 wait: true,
-                revision: "different" as never,
+                revision: testUpdateRevision("different"),
               })
             : kind === "metadata"
               ? await f.reader.getSession(f.session.id)

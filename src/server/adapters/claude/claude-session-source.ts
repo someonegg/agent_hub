@@ -12,7 +12,11 @@ import type {
 } from "../../source/session-source.js";
 import { discoverArchivedFiles, readSessionFiles } from "../shared/file-archive.js";
 import { isExpectedIoError as expectedIo } from "../shared/io-errors.js";
-import { CheckpointedJsonlDecoder, type JsonlCheckpoint } from "../shared/jsonl-decoder.js";
+import {
+  CheckpointedJsonlDecoder,
+  type JsonlCheckpoint,
+  normalizeDecoderDiagnostics,
+} from "../shared/jsonl-decoder.js";
 import { MAX_SESSION_DIAGNOSTICS } from "../shared/limits.js";
 import {
   acceptedPathOrder,
@@ -22,12 +26,7 @@ import {
 } from "../shared/source-cache.js";
 import { validClaudeId } from "./identity.js";
 import { claudeInteraction, type ParsedClaudeBindingRecord } from "./interaction.js";
-import {
-  appendClaudeRecords,
-  claudeDecoderDiagnostics,
-  type ClaudeState,
-  createClaudeState,
-} from "./session-normalizer.js";
+import { appendClaudeRecords, type ClaudeState, createClaudeState } from "./session-normalizer.js";
 
 type RejectedCacheEntry = Omit<CacheEntry, "entry"> & { readonly entry?: never };
 
@@ -143,7 +142,7 @@ class ClaudeSessionSource implements SessionSource {
       const state = appendClaudeRecords(
         base,
         decoded.records,
-        claudeDecoderDiagnostics(decoded.diagnostics),
+        normalizeDecoderDiagnostics(decoded.diagnostics),
         (binding) => parsedBindings.push(binding),
       );
       this.#telemetry.normalizeMs += performance.now() - started;

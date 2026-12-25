@@ -45,15 +45,6 @@ export interface AgyState {
   readonly contextWindow: SessionContextWindow | null;
 }
 
-/** Decoder codes are renamed to adapter-neutral session diagnostics. */
-export function agyDecoderDiagnostics(
-  diagnostics: readonly DomainDiagnostic[],
-): DomainDiagnostic[] {
-  return diagnostics.map((d) =>
-    d.code === "malformed_json" ? { ...d, code: "invalid_jsonl" } : d,
-  );
-}
-
 export function createAgyState(nativeId: string): AgyState {
   return {
     nativeId,

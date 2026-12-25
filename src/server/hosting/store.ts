@@ -14,10 +14,10 @@ import {
 import { homedir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
+import { ARTIFACT_ID_PATTERN } from "../../shared/workspace-path.js";
 import { DirectoryLock } from "../directory-lock.js";
 import { ResourceValidationError } from "./validation-error.js";
 
-const ID = /^[a-f0-9]{32}$/;
 const defaultHostingDirectory = join(homedir(), ".agent-hub", "hosting");
 export interface Artifact {
   id: string;
@@ -38,8 +38,8 @@ function parseArtifact(json: string): Artifact {
   const value = JSON.parse(json) as Artifact;
   if (
     !value ||
-    !ID.test(value.id) ||
-    !ID.test(value.snapshotId) ||
+    !ARTIFACT_ID_PATTERN.test(value.id) ||
+    !ARTIFACT_ID_PATTERN.test(value.snapshotId) ||
     typeof value.project !== "string" ||
     typeof value.source !== "string" ||
     typeof value.name !== "string" ||
@@ -85,7 +85,7 @@ export class HostingStore {
     }
   }
   async get(id: string): Promise<ArtifactEntry | undefined> {
-    if (!ID.test(id)) return undefined;
+    if (!ARTIFACT_ID_PATTERN.test(id)) return undefined;
     const directory = join(this.root, "artifacts", id);
     let directoryExists = false;
     try {
@@ -115,7 +115,7 @@ export class HostingStore {
     }
     const results: ArtifactEntry[] = [];
     for (const child of children) {
-      if (!child.isDirectory() || !ID.test(child.name)) continue;
+      if (!child.isDirectory() || !ARTIFACT_ID_PATTERN.test(child.name)) continue;
       const entry = await this.get(child.name);
       if (entry) results.push(entry);
     }

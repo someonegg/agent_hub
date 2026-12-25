@@ -6,6 +6,13 @@ import { MAX_JSONL_LINE_BYTES, MAX_SESSION_DIAGNOSTICS } from "./limits.js";
 
 export const PROBE_BYTES = 4 * 1024;
 
+/** Decoder codes are renamed to adapter-neutral session diagnostics. */
+export function normalizeDecoderDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[] {
+  return diagnostics.map((d) =>
+    d.code === "malformed_json" ? { ...d, code: "invalid_jsonl" } : d,
+  );
+}
+
 export interface JsonlDescriptor {
   path: string;
 }

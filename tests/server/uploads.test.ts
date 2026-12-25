@@ -12,9 +12,12 @@ import { sendJson } from "../../src/server/http/router.js";
 import {
   createUploadContentRoutes,
   createUploadRoutes,
-  uploadDirectory,
 } from "../../src/server/http/upload-routes.js";
-import { UploadStore } from "../../src/server/uploads/store.js";
+import {
+  uploadDirectory,
+  UploadStore,
+  type UploadStoreOptions,
+} from "../../src/server/uploads/store.js";
 import type { UploadAttachment } from "../../src/shared/uploads.js";
 import { MAX_UPLOAD_BYTES } from "../../src/shared/uploads.js";
 import { cleanupAfterEach } from "../helpers/cleanup.js";
@@ -32,14 +35,14 @@ async function* uploadChunks(content: string) {
   yield Buffer.from(content);
 }
 
-async function storeFixture() {
+async function storeFixture(options?: UploadStoreOptions) {
   const root = await createTempDirectory("hub-upload-test-");
   const directory = join(root, "space ' quote", "uploads");
-  const store = new UploadStore(directory);
+  const store = new UploadStore(directory, options);
   return { store, directory };
 }
-async function fixture() {
-  const { store, directory } = await storeFixture();
+async function fixture(options?: UploadStoreOptions) {
+  const { store, directory } = await storeFixture(options);
   const route = createUploadRoutes(store, {
     getSession: vi
       .fn()
@@ -186,25 +189,16 @@ it("returns a storage error without creating an upload when its directory is a f
 });
 
 it("removes the partial file when a disk write fails", async () => {
-  const { origin, directory, store } = await fixture();
+  const writeChunk = vi.fn().mockRejectedValueOnce(new Error("Disk full"));
+  const { origin, directory, store } = await fixture({ writeChunk });
   await uploadDirectory(directory);
-  const { open } = await import("node:fs/promises");
-  const probe = await open(join(directory, "probe"), "wx");
-  const prototype = Object.getPrototypeOf(probe) as { writeFile: typeof probe.writeFile };
-  await probe.close();
-  await rm(join(directory, "probe"));
-  const write = vi.spyOn(prototype, "writeFile").mockRejectedValueOnce(new Error("Disk full"));
-  try {
-    const response = await fetch(`${origin}${uploadApiPath}`, {
-      method: "POST",
-      body: "payload",
-    });
-    expect(response.status).toBe(500);
-    expect(write).toHaveBeenCalledOnce();
-    expect(await store.list(uploadSessionId)).toEqual([]);
-  } finally {
-    write.mockRestore();
-  }
+  const response = await fetch(`${origin}${uploadApiPath}`, {
+    method: "POST",
+    body: "payload",
+  });
+  expect(response.status).toBe(500);
+  expect(writeChunk).toHaveBeenCalledOnce();
+  expect(await store.list(uploadSessionId)).toEqual([]);
 });
 
 it.skipIf(process.getuid?.() === 0 || process.platform === "win32")(

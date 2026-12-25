@@ -7,10 +7,7 @@ import { codexInteraction } from "../../src/server/adapters/codex/interaction-pa
 import { CatalogInteractionSessionReader } from "../../src/server/application/interaction-session-reader.js";
 import { SessionReadService } from "../../src/server/application/session-read-service.js";
 import { SessionCatalogService } from "../../src/server/catalog/session-catalog-service.js";
-import type {
-  DomainTimelineRecord,
-  NormalizedSession,
-} from "../../src/server/domain/session-domain.js";
+import type { NormalizedSession } from "../../src/server/domain/session-domain.js";
 import { SessionInteractionService } from "../../src/server/interaction/interaction-service.js";
 import { PaneBindingManager } from "../../src/server/interaction/pane-binding-manager.js";
 import { SessionRuntime } from "../../src/server/interaction/session-runtime.js";
@@ -19,7 +16,9 @@ import { SessionManagerRegistry } from "../../src/server/management/session-mana
 import { CatalogSnapshotStore } from "../../src/server/repository/catalog-snapshot-store.js";
 import type { SessionSource, SourceSessionEntry } from "../../src/server/source/session-source.js";
 import { SessionUpdatesService } from "../../src/server/updates/session-updates-service.js";
+import type { TimelineItem } from "../../src/shared/domain.js";
 import { closeAfterEach } from "../helpers/cleanup.js";
+import { testUpdateRevision } from "../helpers/session-fixtures.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import { createTestPreviewListener } from "../helpers/terminal-listener.js";
 import { createCodexSessionReadService } from "./codex-read-helper.js";
@@ -213,7 +212,7 @@ describe("SessionReadService", () => {
   });
 
   it("maps public identity and passes cursors across consecutive reads", async () => {
-    const timeline: DomainTimelineRecord[] = [1, 2, 3].map((ordinal) => ({
+    const timeline: TimelineItem[] = [1, 2, 3].map((ordinal) => ({
       kind: "message",
       id: `message-${ordinal}`,
       ordinal,
@@ -252,7 +251,7 @@ function normalizedSession(
   id: string,
   title: string,
   cwd: string | null,
-  timeline: readonly DomainTimelineRecord[],
+  timeline: readonly TimelineItem[],
   timestamp = "2026-01-01T00:00:00Z",
 ): NormalizedSession {
   return {
@@ -442,7 +441,7 @@ it("pushes runtime status and resume changes without a source revision or JSONL 
     const baseline = (await updates.wait(initial.id, {
       after: page.total,
       wait: true,
-      revision: "different" as never,
+      revision: testUpdateRevision("different"),
     }))!;
     const changedCatalog = catalog.wait({ revision: live.revision });
     const changedDetail = updates.wait(initial.id, {

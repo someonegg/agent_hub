@@ -17,6 +17,7 @@ import {
   type DecodedRecord,
   type JsonlCheckpoint,
   type JsonlHeadCheck,
+  normalizeDecoderDiagnostics,
 } from "../shared/jsonl-decoder.js";
 import { MAX_SESSION_DIAGNOSTICS } from "../shared/limits.js";
 import {
@@ -33,12 +34,7 @@ import {
   type ParsedAgyBindingRecord,
 } from "./interaction.js";
 import { agyTranscriptPath } from "./paths.js";
-import {
-  agyDecoderDiagnostics,
-  type AgyState,
-  appendAgyRecords,
-  createAgyState,
-} from "./session-normalizer.js";
+import { type AgyState, appendAgyRecords, createAgyState } from "./session-normalizer.js";
 
 const HEAD_BYTES = 64 * 1024;
 
@@ -190,7 +186,7 @@ class AgySessionSource implements SessionSource {
       const state = appendAgyRecords(
         base,
         decoded.records,
-        agyDecoderDiagnostics(decoded.diagnostics),
+        normalizeDecoderDiagnostics(decoded.diagnostics),
         (binding) => parsedBindings.push(binding),
       );
       this.#telemetry.normalizeMs += performance.now() - started;

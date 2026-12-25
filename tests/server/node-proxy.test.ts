@@ -193,57 +193,48 @@ async function fixture(timeoutMs = 5000) {
     upstreams,
     hostingDirectory,
     stop,
-    cleanup,
   };
 }
 
 it("uses the target Node's diff status for both GET and HEAD without fetching the raw diff", async () => {
-  const { url, upstreams, hostingDirectory, cleanup } = await fixture();
-  try {
-    const source = join(hostingDirectory, "source.diff");
-    await writeFile(source, "diff --git a/file b/file\n");
-    const store = new DiffStore(hostingDirectory);
-    const entry = await store.publish(source);
-    async function check(node: string, id: string, status: number) {
-      for (const method of ["GET", "HEAD"]) {
-        const response = await fetch(`${url}/nodes/${node}/diffs/${id}`, { method });
-        expect(response.status).toBe(status);
-        expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-        const body = await response.text();
-        if (method === "HEAD") expect(body).toBe("");
-        else expect(body).toContain("ahub-multi-node");
-      }
+  const { url, upstreams, hostingDirectory } = await fixture();
+  const source = join(hostingDirectory, "source.diff");
+  await writeFile(source, "diff --git a/file b/file\n");
+  const store = new DiffStore(hostingDirectory);
+  const entry = await store.publish(source);
+  async function check(node: string, id: string, status: number) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await fetch(`${url}/nodes/${node}/diffs/${id}`, { method });
+      expect(response.status).toBe(status);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      const body = await response.text();
+      if (method === "HEAD") expect(body).toBe("");
+      else expect(body).toContain("ahub-multi-node");
     }
-    await check("local", entry.id, 200);
-    await check("local", missingDiff, 404);
-    await check("Remote", entry.id, 404);
-    await store.delete(entry.id);
-    await check("local", entry.id, 404);
-    await check("offline", entry.id, 502);
-    expect(upstreams[0]!.requests.map(({ url, method }) => [url, method])).toEqual(
-      [entry.id, entry.id, missingDiff, missingDiff, entry.id, entry.id].map((id) => [
-        `/api/v1/diffs/${id}`,
-        "HEAD",
-      ]),
-    );
-    expect(upstreams[1]!.requests).toHaveLength(2);
-  } finally {
-    await cleanup();
   }
+  await check("local", entry.id, 200);
+  await check("local", missingDiff, 404);
+  await check("Remote", entry.id, 404);
+  await store.delete(entry.id);
+  await check("local", entry.id, 404);
+  await check("offline", entry.id, 502);
+  expect(upstreams[0]!.requests.map(({ url, method }) => [url, method])).toEqual(
+    [entry.id, entry.id, missingDiff, missingDiff, entry.id, entry.id].map((id) => [
+      `/api/v1/diffs/${id}`,
+      "HEAD",
+    ]),
+  );
+  expect(upstreams[1]!.requests).toHaveLength(2);
 });
 
 it("returns a gateway timeout when the Node does not respond to a diff probe", async () => {
-  const { url, cleanup } = await fixture(100);
-  try {
-    const response = await fetch(`${url}/nodes/local/diffs/${stalledDiff}`, { method: "HEAD" });
-    expect(response.status).toBe(504);
-  } finally {
-    await cleanup();
-  }
+  const { url } = await fixture(100);
+  const response = await fetch(`${url}/nodes/local/diffs/${stalledDiff}`, { method: "HEAD" });
+  expect(response.status).toBe(504);
 });
 
 it("cancels an in-flight diff probe when the client disconnects", async () => {
-  const { url, upstreams, cleanup } = await fixture(35_000);
+  const { url, upstreams } = await fixture(35_000);
   const server = upstreams[0]!.server;
   const client = request(`${url}/nodes/local/diffs/${stalledDiff}`);
   client.on("error", () => {});
@@ -259,261 +250,244 @@ it("cancels an in-flight diff probe when the client disconnects", async () => {
     );
   } finally {
     client.destroy();
-    await cleanup();
   }
 });
 
 it("isolates routes and preserves streams, upstream status, query, and response headers", async () => {
-  const { url, upstreams, cleanup } = await fixture();
-  try {
-    expect(await (await fetch(url + "/api/nodes")).json()).toEqual({
-      nodes: [{ id: "local" }, { id: "Remote" }, { id: "offline" }],
-    });
-    for (const alias of ["/", "/index.html", "/app"]) {
-      const response = await fetch(url + alias + "?tag=a%2Fb", { redirect: "manual" });
-      expect(response.status).toBe(302);
-      expect(response.headers.get("location")).toBe("/app/?tag=a%2Fb");
-    }
-    for (const id of ["local", "Remote"]) {
-      for (const method of ["GET", "HEAD"]) {
-        const response = await fetch(url + `/app/nodes/${id}?tag=a%2Fb`, {
-          method,
-          redirect: "manual",
-        });
-        expect(response.status).toBe(302);
-        expect(response.headers.get("location")).toBe(`/app/nodes/${id}/?tag=a%2Fb`);
-      }
-    }
-    for (const path of [
-      "/app/",
-      "/app/nodes/local/",
-      `/app/nodes/Remote/sessions/${session}`,
-      `/nodes/Remote/uploads/${session}`,
-    ]) {
-      const response = await fetch(url + path);
-      expect(response.status).toBe(200);
-      expect(response.url).toBe(url + path);
-      expect(await response.text()).toContain("ahub-multi-node");
-    }
-    for (const path of [
-      "/api/v1/capabilities",
-      "/api/nodes/missing/v1/sessions",
-      "/api/nodes/remote/v1/sessions",
-      "/app/nodes/remote",
-      "/app/nodes/remote/",
-      "/app/nodes/missing",
-      "/app/nodes/missing/",
-      "/nodes/local/",
-      `/nodes/Remote/sessions/${session}`,
-      `/nodes/Remote/sessions/${session}/uploads`,
-      `/app/nodes/Remote/sessions/${session}/uploads`,
-      `/nodes/missing/uploads/${session}`,
-      `/nodes/remote/uploads/${session}`,
-      `/uploads/${session}`,
-      `/app/sessions/${session}`,
-      `/app/sessions/${session}/uploads`,
-    ])
-      expect((await fetch(url + path)).status).toBe(404);
-    expect((await fetch(url + "/api/nodes/offline/v1/sessions")).status).toBe(502);
-
-    const remote = upstreams[1]!;
-    const remoteHost = new URL(address(remote.server)).host;
-    const attachmentId = "00000000-0000-4000-8000-000000000001";
-    for (const [uploadPath, cacheControl] of [
-      [`/uploads/${session}/${attachmentId}`, "private, no-store"],
-      [`/uploads/${session}/${attachmentId}?inline=1`, "private, max-age=86400"],
-      [`/uploads/${session}/${attachmentId}/thumbnail`, "private, max-age=86400"],
-    ] as const) {
-      const proxied = await fetch(url + "/nodes/Remote" + uploadPath);
-      expect(proxied.status).toBe(200);
-      expect(proxied.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
-      expect(proxied.headers.get("cache-control")).toBe(cacheControl);
-      expect(proxied.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(proxied.headers.get("referrer-policy")).toBe("no-referrer");
-      expect(proxied.headers.get("x-frame-options")).toBe("DENY");
-      expect(await proxied.text()).toBe(`Remote:${remoteHost}:${uploadPath}`);
-    }
-    const missingUpload = await fetch(
-      `${url}/nodes/Remote/uploads/${session}/${attachmentId}?missing=1`,
-    );
-    expect(missingUpload.status).toBe(404);
-    expect(missingUpload.headers.get("content-security-policy")).toBeNull();
-    expect(missingUpload.headers.get("cache-control")).toBe("private, no-store");
-    const path = `/v1/sessions/${session}/uploads?filename=hello.txt`;
-    const response = await fetch(url + "/api/nodes/Remote" + path, {
-      method: "POST",
-      headers: { Origin: url },
-      body: "hello",
-    });
-    expect(response.headers.get("content-security-policy")).toBeNull();
-    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(response.headers.get("x-frame-options")).toBe("DENY");
-    expect(await response.json()).toEqual({
-      id: "Remote",
-      host: remoteHost,
-      request: "/api" + path,
-      method: "POST",
-      body: "hello",
-    });
-    const { body } = await new Promise<{ body: string }>((resolve, reject) => {
-      const streaming = request(
-        url + "/api/nodes/Remote" + path,
-        {
-          method: "DELETE",
-          headers: { "Transfer-Encoding": "chunked" },
-        },
-        async (response) => {
-          try {
-            const chunks: Buffer[] = [];
-            for await (const chunk of response) chunks.push(chunk);
-            resolve(JSON.parse(Buffer.concat(chunks).toString()));
-          } catch (error) {
-            reject(error);
-          }
-        },
-      );
-      streaming.once("error", reject);
-      streaming.write("streamed ");
-      streaming.end("delete");
-    });
-    expect(body).toBe("streamed delete");
-    expect(upstreams[0]!.requests).toHaveLength(0);
-    const catalog = await fetch(
-      url + `/api/nodes/local/v1/sessions?wait=true&revision=${"a".repeat(43)}`,
-    );
-    expect(catalog.status).toBe(204);
-    expect(catalog.headers.get("retry-after")).toBe("2");
-    expect(catalog.headers.get("content-security-policy")).toBeNull();
-    expect(upstreams[0]!.requests[0]?.headers.origin).toBeUndefined();
-    const hosted = await fetch(url + "/nodes/Remote/web/page/?view=1", { redirect: "manual" });
-    expect(hosted.status).toBe(302);
-    expect(hosted.headers.get("location")).toBe("/nodes/Remote/web/page/snapshot/?view=1");
-    expect(hosted.headers.get("content-security-policy")).toBeNull();
-    expect(hosted.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(hosted.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(hosted.headers.get("x-frame-options")).toBe("DENY");
-  } finally {
-    await cleanup();
+  const { url, upstreams } = await fixture();
+  expect(await (await fetch(url + "/api/nodes")).json()).toEqual({
+    nodes: [{ id: "local" }, { id: "Remote" }, { id: "offline" }],
+  });
+  for (const alias of ["/", "/index.html", "/app"]) {
+    const response = await fetch(url + alias + "?tag=a%2Fb", { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/app/?tag=a%2Fb");
   }
+  for (const id of ["local", "Remote"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await fetch(url + `/app/nodes/${id}?tag=a%2Fb`, {
+        method,
+        redirect: "manual",
+      });
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(`/app/nodes/${id}/?tag=a%2Fb`);
+    }
+  }
+  for (const path of [
+    "/app/",
+    "/app/nodes/local/",
+    `/app/nodes/Remote/sessions/${session}`,
+    `/nodes/Remote/uploads/${session}`,
+  ]) {
+    const response = await fetch(url + path);
+    expect(response.status).toBe(200);
+    expect(response.url).toBe(url + path);
+    expect(await response.text()).toContain("ahub-multi-node");
+  }
+  for (const path of [
+    "/api/v1/capabilities",
+    "/api/nodes/missing/v1/sessions",
+    "/api/nodes/remote/v1/sessions",
+    "/app/nodes/remote",
+    "/app/nodes/remote/",
+    "/app/nodes/missing",
+    "/app/nodes/missing/",
+    "/nodes/local/",
+    `/nodes/Remote/sessions/${session}`,
+    `/nodes/Remote/sessions/${session}/uploads`,
+    `/app/nodes/Remote/sessions/${session}/uploads`,
+    `/nodes/missing/uploads/${session}`,
+    `/nodes/remote/uploads/${session}`,
+    `/uploads/${session}`,
+    `/app/sessions/${session}`,
+    `/app/sessions/${session}/uploads`,
+  ])
+    expect((await fetch(url + path)).status).toBe(404);
+  expect((await fetch(url + "/api/nodes/offline/v1/sessions")).status).toBe(502);
+
+  const remote = upstreams[1]!;
+  const remoteHost = new URL(address(remote.server)).host;
+  const attachmentId = "00000000-0000-4000-8000-000000000001";
+  for (const [uploadPath, cacheControl] of [
+    [`/uploads/${session}/${attachmentId}`, "private, no-store"],
+    [`/uploads/${session}/${attachmentId}?inline=1`, "private, max-age=86400"],
+    [`/uploads/${session}/${attachmentId}/thumbnail`, "private, max-age=86400"],
+  ] as const) {
+    const proxied = await fetch(url + "/nodes/Remote" + uploadPath);
+    expect(proxied.status).toBe(200);
+    expect(proxied.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+    expect(proxied.headers.get("cache-control")).toBe(cacheControl);
+    expect(proxied.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(proxied.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(proxied.headers.get("x-frame-options")).toBe("DENY");
+    expect(await proxied.text()).toBe(`Remote:${remoteHost}:${uploadPath}`);
+  }
+  const missingUpload = await fetch(
+    `${url}/nodes/Remote/uploads/${session}/${attachmentId}?missing=1`,
+  );
+  expect(missingUpload.status).toBe(404);
+  expect(missingUpload.headers.get("content-security-policy")).toBeNull();
+  expect(missingUpload.headers.get("cache-control")).toBe("private, no-store");
+  const path = `/v1/sessions/${session}/uploads?filename=hello.txt`;
+  const response = await fetch(url + "/api/nodes/Remote" + path, {
+    method: "POST",
+    headers: { Origin: url },
+    body: "hello",
+  });
+  expect(response.headers.get("content-security-policy")).toBeNull();
+  expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(response.headers.get("x-frame-options")).toBe("DENY");
+  expect(await response.json()).toEqual({
+    id: "Remote",
+    host: remoteHost,
+    request: "/api" + path,
+    method: "POST",
+    body: "hello",
+  });
+  const { body } = await new Promise<{ body: string }>((resolve, reject) => {
+    const streaming = request(
+      url + "/api/nodes/Remote" + path,
+      {
+        method: "DELETE",
+        headers: { "Transfer-Encoding": "chunked" },
+      },
+      async (response) => {
+        try {
+          const chunks: Buffer[] = [];
+          for await (const chunk of response) chunks.push(chunk);
+          resolve(JSON.parse(Buffer.concat(chunks).toString()));
+        } catch (error) {
+          reject(error);
+        }
+      },
+    );
+    streaming.once("error", reject);
+    streaming.write("streamed ");
+    streaming.end("delete");
+  });
+  expect(body).toBe("streamed delete");
+  expect(upstreams[0]!.requests).toHaveLength(0);
+  const catalog = await fetch(
+    url + `/api/nodes/local/v1/sessions?wait=true&revision=${"a".repeat(43)}`,
+  );
+  expect(catalog.status).toBe(204);
+  expect(catalog.headers.get("retry-after")).toBe("2");
+  expect(catalog.headers.get("content-security-policy")).toBeNull();
+  expect(upstreams[0]!.requests[0]?.headers.origin).toBeUndefined();
+  const hosted = await fetch(url + "/nodes/Remote/web/page/?view=1", { redirect: "manual" });
+  expect(hosted.status).toBe(302);
+  expect(hosted.headers.get("location")).toBe("/nodes/Remote/web/page/snapshot/?view=1");
+  expect(hosted.headers.get("content-security-policy")).toBeNull();
+  expect(hosted.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(hosted.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(hosted.headers.get("x-frame-options")).toBe("DENY");
 });
 
 it("checks Origin on API writes, Web writes, and upgrades and omits it upstream", async () => {
-  const { url, upstreams, cleanup } = await fixture();
-  try {
-    const routes = [
-      ["POST", "/sessions", { requestId: "new" }],
-      ["POST", "/sessions", { requestId: "resume", resumeSessionId: session }],
-      ["POST", `/sessions/${session}/archive`],
-      ["POST", `/sessions/${session}/exit`],
-      ["DELETE", `/sessions/${session}`],
-      ["POST", `/sessions/${session}/uploads`],
-      ["DELETE", `/sessions/${session}/uploads/item`],
-    ] as const;
-    for (const [method, path] of routes) {
+  const { url, upstreams } = await fixture();
+  const routes = [
+    ["POST", "/sessions", { requestId: "new" }],
+    ["POST", "/sessions", { requestId: "resume", resumeSessionId: session }],
+    ["POST", `/sessions/${session}/archive`],
+    ["POST", `/sessions/${session}/exit`],
+    ["DELETE", `/sessions/${session}`],
+    ["POST", `/sessions/${session}/uploads`],
+    ["DELETE", `/sessions/${session}/uploads/item`],
+  ] as const;
+  for (const [method, path] of routes) {
+    const response = await fetch(url + "/api/nodes/local/v1" + path, {
+      method,
+      headers: { Origin: "https://elsewhere.test", "X-Forwarded-Proto": "https" },
+    });
+    expect(response.status).toBe(403);
+  }
+
+  const webUrl = url + "/nodes/local/web/page/snapshot/";
+  const deniedWeb = await fetch(webUrl, {
+    method: "POST",
+    headers: { Origin: "https://elsewhere.test" },
+    redirect: "manual",
+  });
+  expect(deniedWeb.status).toBe(403);
+
+  const wsUrl = url.replace("http:", "ws:") + "/api/nodes/local/v1" + terminalPath;
+  const denied = new WebSocket(wsUrl, { origin: "https://elsewhere.test" });
+  expect((await once(denied, "error"))[0]).toMatchObject({ message: /403/ });
+  expect(upstreams[0]!.requests).toHaveLength(0);
+
+  for (const [method, path, body] of routes) {
+    for (const origin of [url, undefined]) {
       const response = await fetch(url + "/api/nodes/local/v1" + path, {
         method,
-        headers: { Origin: "https://elsewhere.test", "X-Forwarded-Proto": "https" },
+        ...(origin ? { headers: { Origin: origin } } : {}),
+        ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        id: "local",
+        body: body ? JSON.stringify(body) : "",
+      });
     }
-
-    const webUrl = url + "/nodes/local/web/page/snapshot/";
-    const deniedWeb = await fetch(webUrl, {
-      method: "POST",
-      headers: { Origin: "https://elsewhere.test" },
-      redirect: "manual",
-    });
-    expect(deniedWeb.status).toBe(403);
-
-    const wsUrl = url.replace("http:", "ws:") + "/api/nodes/local/v1" + terminalPath;
-    const denied = new WebSocket(wsUrl, { origin: "https://elsewhere.test" });
-    expect((await once(denied, "error"))[0]).toMatchObject({ message: /403/ });
-    expect(upstreams[0]!.requests).toHaveLength(0);
-
-    for (const [method, path, body] of routes) {
-      for (const origin of [url, undefined]) {
-        const response = await fetch(url + "/api/nodes/local/v1" + path, {
-          method,
-          ...(origin ? { headers: { Origin: origin } } : {}),
-          ...(body ? { body: JSON.stringify(body) } : {}),
-        });
-        expect(await response.json()).toMatchObject({
-          id: "local",
-          body: body ? JSON.stringify(body) : "",
-        });
-      }
-    }
-    for (const origin of [url, undefined]) {
-      const ws = new WebSocket(wsUrl, { origin });
-      const [data] = await once(ws, "message");
-      expect(JSON.parse(data.toString())).toEqual({ id: "local" });
-      const closed = once(ws, "close");
-      ws.close();
-      await closed;
-    }
-    const allowedWeb = await fetch(webUrl, {
-      method: "POST",
-      headers: { Origin: url },
-      redirect: "manual",
-    });
-    expect(allowedWeb.status).toBe(302);
-    for (const request of upstreams[0]!.requests) {
-      expect(request.headers.origin).toBeUndefined();
-    }
-
-    const ws = new WebSocket(wsUrl, { origin: url });
-    await once(ws, "open");
-    const closed = once(ws, "close");
-    for (const peer of upstreams[0]!.upgrades.clients) peer.terminate();
-    await closed;
-  } finally {
-    await cleanup();
   }
+  for (const origin of [url, undefined]) {
+    const ws = new WebSocket(wsUrl, { origin });
+    const [data] = await once(ws, "message");
+    expect(JSON.parse(data.toString())).toEqual({ id: "local" });
+    const closed = once(ws, "close");
+    ws.close();
+    await closed;
+  }
+  const allowedWeb = await fetch(webUrl, {
+    method: "POST",
+    headers: { Origin: url },
+    redirect: "manual",
+  });
+  expect(allowedWeb.status).toBe(302);
+  for (const request of upstreams[0]!.requests) {
+    expect(request.headers.origin).toBeUndefined();
+  }
+
+  const ws = new WebSocket(wsUrl, { origin: url });
+  await once(ws, "open");
+  const closed = once(ws, "close");
+  for (const peer of upstreams[0]!.upgrades.clients) peer.terminate();
+  await closed;
 });
 
 it("closes the upstream request on gateway timeout", async () => {
-  const { url, upstreams, cleanup } = await fixture(350);
-  try {
-    const seen = once(upstreams[0]!.server, "request");
-    const result = fetch(url + "/api/nodes/local/v1/hanging");
-    const [, response] = await seen;
-    const closed = once(response, "close");
-    expect((await result).status).toBe(504);
-    await closed;
-  } finally {
-    await cleanup();
-  }
+  const { url, upstreams } = await fixture(350);
+  const seen = once(upstreams[0]!.server, "request");
+  const result = fetch(url + "/api/nodes/local/v1/hanging");
+  const [, response] = await seen;
+  const closed = once(response, "close");
+  expect((await result).status).toBe(504);
+  await closed;
 });
 
 it("releases upstream requests on client cancellation and Hub shutdown", async () => {
-  const { url, upstreams, stop, cleanup } = await fixture(35_000);
+  const { url, upstreams, stop } = await fixture(35_000);
   const upstream = upstreams[0]!.server;
   const path = url + "/api/nodes/local/v1/hanging";
-  try {
-    const seen = once(upstream, "request");
-    const controller = new AbortController();
-    const cancelled = fetch(path, { signal: controller.signal }).catch((reason: unknown) => reason);
-    const [, response] = await seen;
-    const upstreamClosed = once(response, "close", { signal: AbortSignal.timeout(2000) });
-    controller.abort();
-    expect(await cancelled).toMatchObject({ name: "AbortError" });
-    await upstreamClosed;
+  const seen = once(upstream, "request");
+  const controller = new AbortController();
+  const cancelled = fetch(path, { signal: controller.signal }).catch((reason: unknown) => reason);
+  const [, response] = await seen;
+  const upstreamClosed = once(response, "close", { signal: AbortSignal.timeout(2000) });
+  controller.abort();
+  expect(await cancelled).toMatchObject({ name: "AbortError" });
+  await upstreamClosed;
 
-    const started = once(upstream, "request");
-    const stopped = fetch(path).catch((reason: unknown) => reason);
-    const [, outstanding] = await started;
-    const released = once(outstanding, "close", { signal: AbortSignal.timeout(2000) });
-    await stop();
-    expect(await stopped).toMatchObject({ name: "TypeError" });
-    await released;
-  } finally {
-    await cleanup();
-  }
+  const started = once(upstream, "request");
+  const stopped = fetch(path).catch((reason: unknown) => reason);
+  const [, outstanding] = await started;
+  const released = once(outstanding, "close", { signal: AbortSignal.timeout(2000) });
+  await stop();
+  expect(await stopped).toMatchObject({ name: "TypeError" });
+  await released;
 });
 
 it("forwards an active upload past the header deadline and times out a stalled upload", async () => {
-  const { url, upstreams } = await fixture(250);
+  const { url, upstreams } = await fixture(600);
   const path = url + "/api/nodes/local/v1/upload";
   const upload = (length: number) =>
     request(path, { method: "POST", headers: { "Content-Length": String(length) } });
@@ -537,24 +511,24 @@ it("forwards an active upload past the header deadline and times out a stalled u
           };
         });
 
-  const slow = upload(8);
+  const slow = upload(5);
   const slowResponse = once(slow, "response");
   slow.write("a");
   let sent = 1;
-  for (const chunk of ["b", "c", "d", "e", "f", "g"]) {
+  for (const chunk of ["b", "c", "d"]) {
     await waitForBytes(sent);
-    await delay(45);
+    await delay(170);
     slow.write(chunk);
     sent += chunk.length;
   }
   await waitForBytes(sent);
-  await delay(45);
-  slow.end("h");
+  await delay(170);
+  slow.end("e");
   const [response] = await slowResponse;
   expect(response.statusCode).toBe(200);
   const chunks: Buffer[] = [];
   for await (const chunk of response) chunks.push(chunk);
-  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ body: "abcdefgh" });
+  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ body: "abcde" });
 
   const stalled = upload(4);
   const stalledResponse = once(stalled, "response");
@@ -566,7 +540,7 @@ it("forwards an active upload past the header deadline and times out a stalled u
 });
 
 it("forwards an early upload rejection and releases the unfinished upstream request", async () => {
-  const { url, upstreams, cleanup } = await fixture(500);
+  const { url, upstreams } = await fixture(500);
   const upload = request(url + "/api/nodes/local/v1/rejected-upload", {
     method: "POST",
     headers: { "Content-Length": "4" },
@@ -587,12 +561,11 @@ it("forwards an early upload rejection and releases the unfinished upstream requ
     );
   } finally {
     upload.destroy();
-    await cleanup();
   }
 });
 
 it("closes a refused WebSocket upstream without waiting for the downstream to close", async () => {
-  const { proxy, upstreams, cleanup } = await fixture();
+  const { proxy, upstreams } = await fixture();
   const server = upstreams[0]!.server;
   server.removeAllListeners("upgrade");
   const upstreamClosed = new Promise<void>((resolve) => {
@@ -625,6 +598,5 @@ it("closes a refused WebSocket upstream without waiting for the downstream to cl
     );
   } finally {
     downstream.destroy();
-    await cleanup();
   }
 });

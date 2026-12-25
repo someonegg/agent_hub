@@ -16,8 +16,8 @@ it("serves diff, session, upload history and artifact pages directly while prese
     const sessionId = "12345678-1234-1234-1234-123456789abc";
     const query = "?mode=preview&tag=a%2Fb&tag=c+d";
     for (const path of [
-      "/diffs/12345678-1234-1234-1234-123456789abc",
-      "/files/12345678-1234-1234-1234-123456789abc/view",
+      "/diffs/12345678-1234-4234-8234-123456789abc",
+      "/files/12345678-1234-4234-8234-123456789abc/view",
       `/app/sessions/${sessionId}`,
       `/uploads/${sessionId}`,
       "/artifacts",

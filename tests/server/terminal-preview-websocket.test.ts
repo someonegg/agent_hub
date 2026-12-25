@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import WebSocket from "ws";
 
 import {
@@ -17,12 +17,8 @@ import {
   TEST_CLIENT_KEY,
   TEST_SERVER_CERTIFICATE,
   TEST_SERVER_KEY,
-} from "./tls-fixtures.js";
+} from "../helpers/tls-fixtures.js";
 
-const servers: Awaited<ReturnType<typeof startPreviewServer>>[] = [];
-afterEach(async () => {
-  await Promise.all(servers.splice(0).map((server) => server.close()));
-});
 const snapshot = {
   type: "snapshot" as const,
   content: "pane",
@@ -40,7 +36,6 @@ async function start(implementation?: SessionInteractionService["subscribePrevie
       }),
   );
   const server = await startPreviewServer({ subscribePreview });
-  servers.push(server);
   return { ...server, subscribePreview, release };
 }
 function opened(socket: WebSocket): Promise<void> {
@@ -96,7 +91,6 @@ it("sends structured errors with expected retryability and close codes", async (
 
 it("reports unavailable interaction after upgrading", async () => {
   const server = await startPreviewServer();
-  servers.push(server);
   const client = server.connect();
   const close = closed(client.socket);
   expect(await close).toBe(1008);
@@ -249,7 +243,6 @@ it("closes live WebSockets before completing HTTP shutdown", async () => {
   const client = server.connect();
   await opened(client.socket);
   const close = closed(client.socket);
-  servers.pop();
   await server.close();
   expect(await close).toBe(1001);
   expect(server.subscribePreview.mock.calls[0]![3].aborted).toBe(true);
@@ -282,7 +275,6 @@ it("forces unresponsive close handshakes to terminate after one second", async (
     );
     await upgraded;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    servers.pop();
     let done = false;
     const stopped = server.close().then(() => {
       done = true;
@@ -323,7 +315,6 @@ it("serves WSS through the configured TLS server with and without mTLS", async (
         ...(mutual ? { certificateAuthorityPath } : {}),
       },
     );
-    servers.push(server);
     const client = server.connect(undefined, {
       ca: TEST_CA,
       origin: server.origin,

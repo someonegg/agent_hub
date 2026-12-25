@@ -102,18 +102,9 @@ export interface DomainSession {
   readonly diagnostics: readonly DomainDiagnostic[];
 }
 
-export type {
-  MessageItem as DomainMessageRecord,
-  UserInputAnswer as DomainUserInputAnswer,
-  UserInputQuestion as DomainUserInputQuestion,
-  UserInputItem as DomainUserInputRecord,
-} from "../../shared/domain.js";
-
-export type DomainTimelineRecord = TimelineItem;
-
 export interface NormalizedSession {
   readonly session: DomainSession;
-  readonly timeline: readonly DomainTimelineRecord[];
+  readonly timeline: readonly TimelineItem[];
   readonly interaction?: DomainAgentInteraction | null;
 }
 

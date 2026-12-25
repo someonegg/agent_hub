@@ -14,7 +14,7 @@ import {
 } from "../../src/server/cli/session.js";
 import { captureCliOutput, runCliSubprocess, startMockHttpServer } from "../helpers/cli-runner.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
-import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "./tls-fixtures.js";
+import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "../helpers/tls-fixtures.js";
 
 it("parses optional model and effort independently for create and resume", () => {
   for (const args of [

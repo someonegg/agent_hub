@@ -3,10 +3,12 @@ import { join } from "node:path";
 
 import {
   appendClaudeRecords,
-  claudeDecoderDiagnostics,
   type ClaudeState,
 } from "../../src/server/adapters/claude/session-normalizer.js";
-import { CheckpointedJsonlDecoder } from "../../src/server/adapters/shared/jsonl-decoder.js";
+import {
+  CheckpointedJsonlDecoder,
+  normalizeDecoderDiagnostics,
+} from "../../src/server/adapters/shared/jsonl-decoder.js";
 import { MAX_SESSION_DIAGNOSTICS } from "../../src/server/adapters/shared/limits.js";
 import { createTempDirectory } from "./temp-directories.js";
 
@@ -16,7 +18,7 @@ export async function appendClaudeLines(previous: ClaudeState, lines: readonly s
   const decoded = await new CheckpointedJsonlDecoder().decode({ path });
   const diagnostics = [
     ...previous.decoderDiagnostics,
-    ...claudeDecoderDiagnostics(decoded.diagnostics),
+    ...normalizeDecoderDiagnostics(decoded.diagnostics),
   ].slice(0, MAX_SESSION_DIAGNOSTICS);
   return {
     ...appendClaudeRecords(previous, decoded.records, diagnostics),

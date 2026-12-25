@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { agyInteraction } from "../../src/server/adapters/agy/interaction.js";
 import { claudeInteraction } from "../../src/server/adapters/claude/interaction.js";
@@ -18,12 +18,12 @@ import {
   type InteractionTransport,
   InteractionTransportError,
 } from "../../src/server/interaction/transport.js";
+import { closeAfterEach } from "../helpers/cleanup.js";
+import { createTestPreviewListener } from "../helpers/terminal-listener.js";
 
 let bindings: PaneBindingManager;
 const SESSION_NAME = "ahub-00000000-0000-0000-0000-000000000007";
 const BINDING = { socketPath: "/tmp/ahub.sock", sessionName: SESSION_NAME };
-const services: SessionInteractionService[] = [];
-afterEach(() => services.splice(0).forEach((service) => service.close()));
 beforeEach(() => {
   bindings = new PaneBindingManager();
 });
@@ -33,9 +33,9 @@ class TestSessionInteractionService extends SessionInteractionService {
     super(reader, tmux, {
       enabled,
       bindings,
-      listener: () => ({ ready: Promise.resolve(), close() {} }),
+      listener: createTestPreviewListener(),
     });
-    services.push(this);
+    closeAfterEach(this);
   }
 }
 
@@ -624,7 +624,7 @@ it("keeps duplicate bindings streaming and permanently closes the old preview on
       bindings,
       listener: listen,
     });
-    services.push(service);
+    closeAfterEach(service);
     try {
       const frame = vi.fn();
       const fail = vi.fn();
@@ -707,7 +707,7 @@ it("checks idle both before transport and at actual input, while allowing interr
         return { ready: Promise.resolve(), close() {} };
       },
     });
-    services.push(service);
+    closeAfterEach(service);
     await expect(service.sendMessage("session", "hello", true)).rejects.toMatchObject({
       code: "session_busy",
     });

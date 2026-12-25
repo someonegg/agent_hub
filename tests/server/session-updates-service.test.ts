@@ -1,40 +1,36 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { SessionUpdatesService } from "../../src/server/updates/session-updates-service.js";
-import type { UpdateRevision } from "../../src/shared/api-contract.js";
 import type { MessageItem } from "../../src/shared/domain.js";
-import { sessionDetail } from "../helpers/session-fixtures.js";
+import { closeAfterEach } from "../helpers/cleanup.js";
+import { sessionDetail, testUpdateRevision } from "../helpers/session-fixtures.js";
 
-const controllers: SessionUpdatesService[] = [];
-afterEach(() => {
-  controllers.forEach((service) => service.close());
-  controllers.length = 0;
-});
 function fixture() {
   vi.useFakeTimers();
   let title = "Session";
   let items: MessageItem[] = [];
-  const service = new SessionUpdatesService(
-    {
-      readMessages: async () => {
-        const state = {
-          session: sessionDetail({ title }),
-          interaction: { supported: false as const, attachCommand: null },
-          revision: title as never,
-          total: items.length,
-        };
-        return {
-          state,
-          page: (query: { after?: number }) => ({
-            ...state,
-            items: items.filter((item) => item.ordinal > (query.after ?? 0)),
-          }),
-        };
+  const service = closeAfterEach(
+    new SessionUpdatesService(
+      {
+        readMessages: async () => {
+          const state = {
+            session: sessionDetail({ title }),
+            interaction: { supported: false as const, attachCommand: null },
+            revision: testUpdateRevision(title),
+            total: items.length,
+          };
+          return {
+            state,
+            page: (query: { after?: number }) => ({
+              ...state,
+              items: items.filter((item) => item.ordinal > (query.after ?? 0)),
+            }),
+          };
+        },
       },
-    },
-    { probeIntervalMs: 10, waitTimeoutMs: 50, maxWaiters: 2, maxWaitersPerSession: 1 },
+      { probeIntervalMs: 10, waitTimeoutMs: 50, maxWaiters: 2, maxWaitersPerSession: 1 },
+    ),
   );
-  controllers.push(service);
   return {
     service,
     change: () => {
@@ -56,8 +52,8 @@ function fixture() {
     },
   };
 }
-const INITIAL_REVISION = "Session" as UpdateRevision;
-const DIFFERENT_REVISION = "Different" as UpdateRevision;
+const INITIAL_REVISION = testUpdateRevision("Session");
+const DIFFERENT_REVISION = testUpdateRevision("Different");
 
 it("returns different revisions and backlog immediately", async () => {
   const f = fixture();

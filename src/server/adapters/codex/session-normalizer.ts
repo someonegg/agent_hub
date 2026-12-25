@@ -1,9 +1,8 @@
-import type { SessionContextWindow } from "../../../shared/domain.js";
+import type { SessionContextWindow, TimelineItem } from "../../../shared/domain.js";
 import type {
   DomainDiagnostic,
   DomainSession,
   DomainSessionOrigin,
-  DomainTimelineRecord,
   NormalizedSession,
 } from "../../domain/session-domain.js";
 import { normalizeSessionTitle, sessionTitleFromMarkdown } from "../../domain/session-text.js";
@@ -43,7 +42,7 @@ export interface SessionNormalizer {
 
 export interface SessionNormalizerState {
   readonly descriptor: RolloutDescriptor;
-  readonly timeline: readonly DomainTimelineRecord[];
+  readonly timeline: readonly TimelineItem[];
   readonly pendingUserInputRequests: ReadonlyMap<string, UserInputRequest>;
   readonly decoderDiagnostics: readonly DomainDiagnostic[];
   readonly normalizerDiagnostics: readonly DomainDiagnostic[];
@@ -82,7 +81,7 @@ export class DefaultSessionNormalizer implements SessionNormalizer {
       return state;
     }
 
-    const items: DomainTimelineRecord[] = [];
+    const items: TimelineItem[] = [];
     const pendingUserInputRequests = new LazyMap(state.pendingUserInputRequests);
     const normalizerDiagnostics = [...state.normalizerDiagnostics];
     const contextState = {

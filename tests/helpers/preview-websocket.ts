@@ -9,6 +9,7 @@ import { createServer } from "../../src/server/http/create-server.js";
 import { createTerminalPreviewWebSocket } from "../../src/server/http/terminal-preview-websocket.js";
 import type { SessionInteractionService } from "../../src/server/interaction/interaction-service.js";
 import type { TerminalPreviewMessage } from "../../src/shared/api-contract.js";
+import { cleanupAfterEach } from "./cleanup.js";
 import { createTempDirectory } from "./temp-directories.js";
 
 export const PREVIEW_SESSION_ID = "abcdefghijklmnopqrstuvwxyzABCDEFGH123456789";
@@ -36,6 +37,20 @@ export async function startPreviewServer(
   const origin = `${tls.enabled ? "https" : "http"}://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const base = origin.replace(/^http/, "ws");
   const clients: WebSocket[] = [];
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    // Exercise the server's shutdown path before releasing test clients.
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      // HTTP keep-alive sockets must not delay cleanup; upgraded sockets still
+      // exercise the production WebSocket close handshake above.
+      server.closeAllConnections();
+    });
+    for (const socket of clients) socket.terminate();
+  };
+  cleanupAfterEach(close);
   return {
     server,
     origin,
@@ -50,15 +65,6 @@ export async function startPreviewServer(
       socket.on("error", () => {});
       return { socket, messages };
     },
-    async close() {
-      // Exercise the server's shutdown path before releasing test clients.
-      await new Promise<void>((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        // HTTP keep-alive sockets must not delay cleanup; upgraded sockets still
-        // exercise the production WebSocket close handshake above.
-        server.closeAllConnections();
-      });
-      for (const socket of clients) socket.terminate();
-    },
+    close,
   };
 }

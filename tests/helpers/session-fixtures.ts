@@ -1,5 +1,10 @@
 import type { DomainSession, NormalizedSession } from "../../src/server/domain/session-domain.js";
+import type { UpdateRevision } from "../../src/shared/api-contract.js";
 import type { SessionDetail } from "../../src/shared/domain.js";
+
+export function testUpdateRevision(value = "test-revision"): UpdateRevision {
+  return value as UpdateRevision;
+}
 
 export function sessionDetail(overrides: Partial<SessionDetail> = {}): SessionDetail {
   return {
