@@ -107,10 +107,7 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const mode = { kind: "hub", nodes: [{ id: "demo", url: new URL(origin) }] };
   const proxy = createNodeProxy(mode);
-  const multi = createServer({ ...config, mode }, proxy.route, () => {}, proxy, {
-    filePreviewStatus: proxy.filePreviewStatus,
-    diffPageStatus: proxy.diffPageStatus,
-  });
+  const multi = createServer({ ...config, mode }, proxy.route, () => {}, proxy);
   await listenServer(multi, 0, config.host);
   servers.push(multi);
   const multiOrigin = `http://127.0.0.1:${multi.address().port}`;
@@ -407,7 +404,9 @@ try {
     )
       throw new Error("Diff delete failed");
     const refreshed = await review.reload();
-    if (refreshed.status() !== 404) throw new Error("Deleted diff page should return 404");
+    if (refreshed.status() !== 200) throw new Error("Deleted diff page should still serve SPA");
+    if ((await review.request.get(settings.origin + "/api/v1" + settings.diffUrl)).status() !== 404)
+      throw new Error("Deleted diff API should return 404");
     await review
       .getByRole("alert")
       .filter({ hasText: label("Diff not found or already cleaned up.") })

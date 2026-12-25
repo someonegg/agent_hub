@@ -140,7 +140,8 @@ it("gates routes, keeps CSP on the viewer, and returns 404 after deletion", asyn
           })
         ).status,
       ).toBe(403);
-      for (const path of [entry.url, `/api/v1/diffs/${entry.id}`, "/api/v1/diffs"])
+      expect((await fetch(origin + entry.url)).status).toBe(200);
+      for (const path of [`/api/v1/diffs/${entry.id}`, "/api/v1/diffs"])
         expect((await fetch(origin + path)).status).toBe(404);
     }
   }
@@ -242,7 +243,9 @@ it("serves pages and deletes resources without loading diff bodies", async () =>
   expect(readBody).not.toHaveBeenCalled();
   const raw = join(root, "hosting", "diffs", entry.id, "raw.diff");
   await rm(raw);
-  for (const method of ["GET", "HEAD"]) expect((await fetch(url, { method })).status).toBe(404);
+  expect((await fetch(new URL(`/api/v1/diffs/${entry.id}`, url), { method: "HEAD" })).status).toBe(
+    404,
+  );
   await mkdir(raw);
   expect(await store.exists(entry.id)).toBe(false);
   expect(await store.exists("../invalid")).toBe(false);

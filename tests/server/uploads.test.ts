@@ -928,7 +928,7 @@ it("streams allowed audio inline with byte ranges and preserves downloads", asyn
       continue;
     }
     expect(response.status).toBe(206);
-    expect(response.headers.get("content-type")).toBe(type);
+    expect(response.headers.get("content-type")).toBe(type.split(";", 1)[0]!.trim().toLowerCase());
     expect(response.headers.get("content-range")).toBe("bytes 1-3/8");
     expect(await response.text()).toBe("bcd");
     const invalid = await fetch(inline, { headers: { Range: "bytes=8-" } });
@@ -998,6 +998,16 @@ it("serves unified file previews for uploaded markdown, pdf, video, and binary a
     preview: "audio",
     content: null,
   });
+
+  const bmpUpload = await upload("photo.bmp", "image/bmp", "BM");
+  expect(await (await fetch(`${baseApi}/${bmpUpload.id}`)).json()).toMatchObject({
+    preview: "image",
+    content: null,
+  });
+  const bmpInline = await fetch(`${origin}/uploads/${uploadSessionId}/${bmpUpload.id}?inline=1`);
+  expect(bmpInline.status).toBe(200);
+  expect(bmpInline.headers.get("content-type")).toBe("image/bmp");
+  expect(bmpInline.headers.get("content-disposition")).toMatch(/^inline;/);
 
   for (const [filename, body] of [
     ["archive.zip", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])],

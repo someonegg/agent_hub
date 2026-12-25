@@ -250,9 +250,9 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
     content: null,
   });
 
-  // Missing file still returns 404 for both preview page and preview API.
+  // Missing file serves the SPA preview page (200) while the preview API returns 404.
   const missingId = "00000000-0000-4000-8000-000000000000";
-  expect((await fetch(origin + `/files/${missingId}/view`)).status).toBe(404);
+  expect((await fetch(origin + `/files/${missingId}/view`)).status).toBe(200);
   expect((await fetch(origin + `/api/v1/files/${missingId}`)).status).toBe(404);
 
   // Short markdown file has both preview page, preview API, and forced download URL.
@@ -473,7 +473,7 @@ it("serves forced downloads with sandbox headers and preview pages for all publi
   expect(await pdfPartial.text()).toBe("%PDF-");
 });
 
-it("proxies file downloads and preview status across Hub and Node", async () => {
+it("proxies file downloads and serves preview pages across Hub and Node", async () => {
   const { root, hosting, store } = await fixture();
   const client = join(root, "client");
   await mkdir(client);
@@ -530,7 +530,6 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
     proxy.route,
     () => {},
     proxy,
-    { diffPageStatus: proxy.diffPageStatus, filePreviewStatus: proxy.filePreviewStatus },
   );
 
   // Proxied forced download preserves sandbox CSP and attachment header.
@@ -541,7 +540,7 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
   expect(download.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   expect(await download.text()).toBe("PKZIP");
 
-  // Proxied preview page returns Hub SPA with multi-node meta for all files, 404 when missing.
+  // Proxied preview page returns Hub SPA with multi-node meta for all files (including missing).
   const view = await fetch(`${hubOrigin}/nodes/n1${mdEntry.url}`);
   expect(view.status).toBe(200);
   expect(await view.text()).toContain('<meta name="ahub-multi-node">');
@@ -550,7 +549,7 @@ it("proxies file downloads and preview status across Hub and Node", async () => 
   expect(await zipView.text()).toContain('<meta name="ahub-multi-node">');
   expect(
     (await fetch(`${hubOrigin}/nodes/n1/files/00000000-0000-4000-8000-000000000000/view`)).status,
-  ).toBe(404);
+  ).toBe(200);
 
   // Proxied preview API returns content for text previews and null content for fallback previews.
   const api = await fetch(`${hubOrigin}/api/nodes/n1/v1/files/${mdEntry.id}`);

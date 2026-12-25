@@ -30,14 +30,10 @@ const WEB_ARTIFACT_PATH = new RegExp(
   `^/web/(${ARTIFACT_ID_SOURCE})/(?:(${ARTIFACT_ID_SOURCE})/(.*))?$`,
 );
 
-export function hostingRoutes(
-  directory?: string,
-  options: ApiRouterOptions = {},
-  stores?: { diffs?: DiffStore; files?: FileStore },
-): ApiRouter {
+export function hostingRoutes(directory?: string, options: ApiRouterOptions = {}): ApiRouter {
   const store = directory === undefined ? undefined : new HostingStore(directory);
-  const diffs = stores?.diffs ?? (directory === undefined ? undefined : new DiffStore(directory));
-  const files = stores?.files ?? (directory === undefined ? undefined : new FileStore(directory));
+  const diffs = directory === undefined ? undefined : new DiffStore(directory);
+  const files = directory === undefined ? undefined : new FileStore(directory);
   return async (request, response) => {
     const url = requestUrl(request);
     const path = url.pathname;

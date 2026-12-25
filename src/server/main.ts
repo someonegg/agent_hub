@@ -21,10 +21,7 @@ async function main(): Promise<void> {
   const { config } = command;
   const proxy = config.mode?.kind === "hub" ? createNodeProxy(config.mode) : undefined;
   const server = proxy
-    ? await startServer(config, proxy.route, () => {}, proxy, {
-        diffPageStatus: proxy.diffPageStatus,
-        filePreviewStatus: proxy.filePreviewStatus,
-      })
+    ? await startServer(config, proxy.route, () => {}, proxy)
     : await startNode(config);
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : config.port;
