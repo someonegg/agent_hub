@@ -999,15 +999,20 @@ it("serves unified file previews for uploaded markdown, pdf, video, and binary a
     content: null,
   });
 
-  const bmpUpload = await upload("photo.bmp", "image/bmp", "BM");
-  expect(await (await fetch(`${baseApi}/${bmpUpload.id}`)).json()).toMatchObject({
-    preview: "image",
-    content: null,
-  });
-  const bmpInline = await fetch(`${origin}/uploads/${uploadSessionId}/${bmpUpload.id}?inline=1`);
-  expect(bmpInline.status).toBe(200);
-  expect(bmpInline.headers.get("content-type")).toBe("image/bmp");
-  expect(bmpInline.headers.get("content-disposition")).toMatch(/^inline;/);
+  for (const [filename, contentType, body, expectedType] of [
+    ["photo.bmp", "image/bmp", "BM", "image/bmp"],
+    ["photo", "IMAGE/PNG; charset=binary", "png-bytes", "image/png"],
+  ] as const) {
+    const imageUpload = await upload(filename, contentType, body);
+    expect(await (await fetch(`${baseApi}/${imageUpload.id}`)).json(), filename).toMatchObject({
+      preview: "image",
+      content: null,
+    });
+    const inline = await fetch(`${origin}/uploads/${uploadSessionId}/${imageUpload.id}?inline=1`);
+    expect(inline.status, filename).toBe(200);
+    expect(inline.headers.get("content-type"), filename).toBe(expectedType);
+    expect(inline.headers.get("content-disposition"), filename).toMatch(/^inline;/);
+  }
 
   for (const [filename, body] of [
     ["archive.zip", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])],

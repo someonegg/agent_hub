@@ -7,18 +7,23 @@ export function validAttachmentId(id: string): boolean {
   return UUID_V4_PATTERN.test(id);
 }
 
+export function normalizeUploadMimeType(type: string): string {
+  return type.split(";", 1)[0]!.trim().toLowerCase();
+}
+
 export function isPreviewableUploadType(type: string): boolean {
-  return /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(type);
+  return /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(normalizeUploadMimeType(type));
 }
 
 export function isUploadAudio(type: string): boolean {
   return /^audio\/(webm|mp4|x-m4a|ogg|opus|mpeg|wav|x-wav|aac|flac)$/.test(
-    type.split(";", 1)[0]!.trim().toLowerCase(),
+    normalizeUploadMimeType(type),
   );
 }
 
 export function supportsUploadThumbnail(type: string): boolean {
-  return isPreviewableUploadType(type) && type !== "image/bmp";
+  const normalized = normalizeUploadMimeType(type);
+  return isPreviewableUploadType(normalized) && normalized !== "image/bmp";
 }
 
 export interface UploadAttachment {

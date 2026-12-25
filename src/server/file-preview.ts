@@ -6,7 +6,11 @@ import type {
   InlineFilePreviewKind,
   TextFilePreviewKind,
 } from "../shared/api-contract.js";
-import { isPreviewableUploadType, isUploadAudio } from "../shared/uploads.js";
+import {
+  isPreviewableUploadType,
+  isUploadAudio,
+  normalizeUploadMimeType,
+} from "../shared/uploads.js";
 
 export const PREVIEW_KINDS = new Set<FilePreviewKind>([
   "markdown",
@@ -96,13 +100,15 @@ export function inlinePreviewMimeType(
   if (preview === "image") {
     return (
       IMAGE_MIME_TYPES[extension] ??
-      (fallbackMimeType && isPreviewableUploadType(fallbackMimeType) ? fallbackMimeType : null)
+      (fallbackMimeType && isPreviewableUploadType(fallbackMimeType)
+        ? normalizeUploadMimeType(fallbackMimeType)
+        : null)
     );
   }
   if (preview === "audio") {
     return (
       (fallbackMimeType && isUploadAudio(fallbackMimeType)
-        ? fallbackMimeType.split(";", 1)[0]!.trim().toLowerCase()
+        ? normalizeUploadMimeType(fallbackMimeType)
         : null) ??
       AUDIO_MIME_TYPES[extension] ??
       null
