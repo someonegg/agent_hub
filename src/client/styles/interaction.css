@@ -78,6 +78,21 @@ button.context-window-indicator[aria-disabled="true"] {
 .composer-toggle-icon {
   flex: 0 0 8px;
 }
+.voice-instruction-trigger {
+  margin-left: auto;
+  justify-content: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0.25rem;
+}
+.voice-instruction-trigger + .terminal-preview-toggle {
+  margin-left: 0;
+}
+.voice-instruction-trigger[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.voice-instruction-icon,
 .preview-icon {
   flex: 0 0 18px;
 }
@@ -94,6 +109,9 @@ button.context-window-indicator[aria-disabled="true"] {
     min-width: 64px;
     padding-inline: 0.25rem;
   }
+  .voice-instruction-trigger {
+    min-width: 44px;
+  }
   .terminal-preview-toggle {
     padding-inline: 0.125rem;
   }
@@ -105,5 +123,24 @@ button.context-window-indicator[aria-disabled="true"] {
   }
   .interaction-toolbar button {
     min-height: 44px;
+  }
+}
+@media (width < 360px) {
+  .interaction-toolbar {
+    gap: 0.15rem;
+  }
+  .interaction-toolbar > * {
+    gap: 0.25rem;
+  }
+  .composer-toggle {
+    min-width: 0;
+    padding-inline: 0.2rem;
+  }
+  .voice-instruction-trigger {
+    min-width: 28px;
+    padding-inline: 0.15rem;
+  }
+  .interaction-toolbar :is(.terminal-activity, .context-window-indicator) {
+    margin-left: 0.15rem;
   }
 }

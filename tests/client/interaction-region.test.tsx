@@ -10,6 +10,7 @@ import { InteractionRegion } from "../../src/client/components/InteractionRegion
 import { setSessionComposerExpanded } from "../../src/client/state/composer-preferences";
 import { updatePreferences } from "../../src/client/state/preferences";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
+import { mockAudioRecorder } from "./mock-audio-recorder";
 
 // @vitest-environment jsdom
 
@@ -1103,43 +1104,8 @@ it("limits active recording to six minutes and retains the clip for upload retri
     .spyOn(api, "upload")
     .mockReturnValueOnce(firstAttempt)
     .mockResolvedValue({ ...uploadResult("/tmp/clip.weba"), type: "audio/webm" });
-  const stop = vi.fn();
-  const getUserMedia = vi
-    .fn()
-    .mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"))
-    .mockResolvedValue({ getTracks: () => [{ stop }] });
-  vi.stubGlobal("isSecureContext", true);
-  vi.stubGlobal(
-    "MediaRecorder",
-    class {
-      static isTypeSupported(type: string) {
-        return type === "audio/webm;codecs=opus";
-      }
-      mimeType = "audio/webm;codecs=opus";
-      state = "inactive";
-      ondataavailable!: (event: { data: Blob }) => void;
-      onstop!: () => void;
-      onpause!: () => void;
-      onresume!: () => void;
-      pause() {
-        this.state = "paused";
-        this.onpause();
-      }
-      resume() {
-        this.state = "recording";
-        this.onresume();
-      }
-      start() {
-        this.state = "recording";
-      }
-      stop() {
-        this.state = "inactive";
-        this.ondataavailable({ data: new Blob(["clip"]) });
-        this.onstop();
-      }
-    },
-  );
-  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+  const { getUserMedia, stop } = mockAudioRecorder();
+  getUserMedia.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
   const user = userEvent.setup();
   render(<StatefulInteractionRegion {...props()} />);
   await user.click(screen.getByRole("button", { name: "Attach files" }));
@@ -1190,4 +1156,80 @@ it("limits active recording to six minutes and retains the clip for upload retri
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
   await user.click(await screen.findByRole("button", { name: "Preview clip.weba" }));
   expect(screen.getByRole("dialog").querySelector("audio")).toBeInTheDocument();
+});
+
+it("sends voice instructions directly from the toolbar without expanding the composer or re-uploading on send retry", async () => {
+  const { api } = await import("../../src/client/api/client");
+  const { VOICE_RECORDING_INSTRUCTION } = await import("../../src/client/upload-lines");
+  const upload = vi
+    .spyOn(api, "upload")
+    .mockResolvedValue({ ...uploadResult("/tmp/voice.weba"), type: "audio/webm" });
+  vi.stubGlobal("isSecureContext", false);
+  const unsupported = render(<StatefulInteractionRegion {...props()} />);
+  expect(screen.queryByRole("button", { name: "Voice instruction" })).not.toBeInTheDocument();
+  unsupported.unmount();
+
+  mockAudioRecorder();
+  const handlers = props();
+  const messageScroll = document.createElement("div");
+  Object.defineProperty(messageScroll, "scrollHeight", { value: 640, configurable: true });
+  messageScroll.scrollTop = 100;
+  handlers.onSendMessage
+    .mockRejectedValueOnce(new Error("Disconnected"))
+    .mockResolvedValue(undefined);
+  const user = userEvent.setup();
+  render(
+    <SessionDraftProvider>
+      <StatefulInteractionRegion {...handlers} messageScroll={messageScroll} />
+    </SessionDraftProvider>,
+  );
+
+  // Keep an existing draft and collapse the composer.
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "keep my draft" } });
+  await user.click(screen.getByRole("button", { name: "Input" }));
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+  const voiceButton = screen.getByRole("button", { name: "Voice instruction" });
+  await user.click(voiceButton);
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+  const dialog = await screen.findByRole("dialog", { name: "Voice instruction" });
+  // One-step Send while recording.
+  await user.click(await screen.findByRole("button", { name: "Send" }));
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(upload.mock.calls[0]?.[3]).toBe("recording");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Disconnected");
+  expect(dialog.querySelector("audio")).toHaveAttribute("src", "blob:preview");
+
+  // Retrying send reuses the uploaded attachment without re-uploading.
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Voice instruction" })).not.toBeInTheDocument(),
+  );
+  await vi.waitFor(() => expect(messageScroll.scrollTop).toBe(640));
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(handlers.onSendMessage).toHaveBeenCalledTimes(2);
+  expect(handlers.onSendMessage).toHaveBeenLastCalledWith(
+    `1. /tmp/voice.weba (upload: "voice.weba", audio/webm)\n\n${VOICE_RECORDING_INSTRUCTION}`,
+    { reportError: false },
+  );
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(voiceButton).toHaveFocus();
+
+  // Recording again after a send failure uploads the new clip instead of reusing the old one.
+  handlers.onSendMessage.mockRejectedValueOnce(new Error("Disconnected"));
+  await user.click(voiceButton);
+  await user.click(await screen.findByRole("button", { name: "Send" }));
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Disconnected");
+  await user.click(screen.getByRole("button", { name: "Record again" }));
+  await user.click(await screen.findByRole("button", { name: "Send" }));
+  await vi.waitFor(() =>
+    expect(screen.queryByRole("dialog", { name: "Voice instruction" })).not.toBeInTheDocument(),
+  );
+  expect(upload).toHaveBeenCalledTimes(3);
+
+  // Expanding composer confirms the existing text draft was untouched.
+  await user.click(screen.getByRole("button", { name: "Input" }));
+  expect(screen.getByRole("textbox")).toHaveValue("keep my draft");
 });

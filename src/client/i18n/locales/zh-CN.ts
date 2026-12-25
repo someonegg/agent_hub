@@ -199,6 +199,8 @@ export const messages: Record<keyof typeof english, string> = {
     "部分内容未能完整解析，请查看下方原文。",
   startingAgent: "正在启动智能体",
   recordAudio: "录音",
+  voiceInstruction: "语音指令",
+  sendFailed: "发送失败",
   requestMic: "正在请求麦克风权限…",
   micDenied: "请在浏览器中允许使用麦克风后重试。",
   recordFailed: "录音失败，请检查麦克风后重试。",

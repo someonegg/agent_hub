@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { MAX_UPLOAD_BYTES } from "../../shared/uploads";
 
-import { t } from "../i18n";
+import { type PlainMessageKey, t } from "../i18n";
+import { RequestError } from "./RequestError";
 
 const maxDurationMs = 6 * 60 * 1000;
 const formats = [
@@ -62,14 +63,20 @@ type Failure = "micDenied" | "recordFailed" | "recordTooLarge";
 
 export function AudioRecorder({
   format,
+  mode = "attach",
   disabled,
   uploadProgress,
+  error = null,
+  errorSummary = "uploadFailed",
   onUpload,
   onClose,
 }: {
   format: (typeof formats)[number];
+  mode?: "attach" | "send";
   disabled: boolean;
   uploadProgress: string | null;
+  error?: unknown;
+  errorSummary?: PlainMessageKey;
   onUpload: (file: File) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -77,17 +84,40 @@ export function AudioRecorder({
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  const mounted = useRef(true);
+  const sendOnStop = useRef(false);
+  const callbacks = useRef({ onUpload, onClose });
+  callbacks.current = { onUpload, onClose };
   const [attempt, retry] = useState(0);
   const [phase, setPhase] = useState<Phase>("requesting");
   const [failure, setFailure] = useState<Failure>("recordFailed");
   const [seconds, setSeconds] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
   const [uploadFailed, setUploadFailed] = useState(false);
   const [clip, setClip] = useState<{ file: File; url: string }>();
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
-    return () => element.close();
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      element.close();
+    };
   }, []);
+  const submitClip = async (file: File) => {
+    setUploadFailed(false);
+    setSubmitting(true);
+    try {
+      const ok = await callbacks.current.onUpload(file);
+      if (!mounted.current) return;
+      if (ok) callbacks.current.onClose();
+      else setUploadFailed(true);
+    } catch {
+      if (mounted.current) setUploadFailed(true);
+    } finally {
+      if (mounted.current) setSubmitting(false);
+    }
+  };
   useEffect(() => {
     if (phase === "requesting" || phase === "failed") return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -190,8 +220,11 @@ export function AudioRecorder({
           formats.find(({ mime }) => mime.split(";")[0] === type)?.extension ?? format.extension;
         const file = new File(chunks, `recording-${Date.now()}.${ext}`, { type });
         url = URL.createObjectURL(file);
+        const shouldSend = sendOnStop.current;
+        sendOnStop.current = false;
         setClip({ file, url });
         setPhase("ready");
+        if (shouldSend) void submitClip(file);
       };
       media.start(1000);
       beginSegment();
@@ -208,14 +241,23 @@ export function AudioRecorder({
     };
   }, [format, attempt]);
   const active = phase === "recording" || phase === "paused";
+  const busy = submitting || !!uploadProgress;
+  const title = t(mode === "send" ? "voiceInstruction" : "recordAudio");
+  function stopRecording(send: boolean) {
+    const media = recorder.current;
+    if (!media || media.state === "inactive") return;
+    sendOnStop.current = send;
+    setPhase("processing");
+    media.stop();
+  }
   function cancel() {
-    if (uploadProgress) return;
+    if (busy) return;
     onClose();
   }
   return (
     <dialog
       className="audio-recorder"
-      aria-label={t("recordAudio")}
+      aria-label={title}
       ref={dialog}
       onCancel={(event) => {
         event.preventDefault();
@@ -223,7 +265,7 @@ export function AudioRecorder({
       }}
     >
       <strong data-phase={phase}>
-        {t("recordAudio")} · {formatTime(seconds)} / {formatTime(maxDurationMs / 1000)}
+        {title} · {formatTime(seconds)} / {formatTime(maxDurationMs / 1000)}
       </strong>
       <canvas
         width="300"
@@ -239,10 +281,12 @@ export function AudioRecorder({
       {uploadProgress ? (
         <p role="status">{uploadProgress}</p>
       ) : uploadFailed ? (
-        <p role="alert">{t("uploadFailed")}</p>
+        <p role="alert">
+          {error ? <RequestError error={error} summary={errorSummary} /> : t("uploadFailed")}
+        </p>
       ) : null}
       <div>
-        <button type="button" disabled={!!uploadProgress} onClick={cancel}>
+        <button type="button" disabled={busy} onClick={cancel}>
           {t("cancel")}
         </button>
         {active ? (
@@ -257,25 +301,22 @@ export function AudioRecorder({
             >
               {t(phase === "paused" ? "resumeRecording" : "pauseRecording")}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const media = recorder.current;
-                if (media && media.state !== "inactive") {
-                  setPhase("processing");
-                  media.stop();
-                }
-              }}
-            >
+            <button type="button" onClick={() => stopRecording(false)}>
               {t("stopRecording")}
             </button>
+            {mode === "send" ? (
+              <button type="button" disabled={disabled || busy} onClick={() => stopRecording(true)}>
+                {t("send")}
+              </button>
+            ) : null}
           </>
         ) : null}
         {clip || phase === "failed" ? (
           <button
             type="button"
-            disabled={!!uploadProgress}
+            disabled={busy}
             onClick={() => {
+              sendOnStop.current = false;
               setUploadFailed(false);
               setClip(undefined);
               setSeconds(0);
@@ -289,14 +330,10 @@ export function AudioRecorder({
         {clip ? (
           <button
             type="button"
-            disabled={disabled}
-            onClick={async () => {
-              setUploadFailed(false);
-              if (await onUpload(clip.file)) onClose();
-              else setUploadFailed(true);
-            }}
+            disabled={disabled || busy}
+            onClick={() => void submitClip(clip.file)}
           >
-            {t(uploadFailed ? "retry" : "addRecording")}
+            {t(uploadFailed ? "retry" : mode === "send" ? "send" : "addRecording")}
           </button>
         ) : null}
       </div>

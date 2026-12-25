@@ -200,6 +200,8 @@ export const messages = {
     "Some content could not be fully parsed. Check the original text below.",
   startingAgent: "Starting agent",
   recordAudio: "Record audio",
+  voiceInstruction: "Voice instruction",
+  sendFailed: "Send failed",
   requestMic: "Waiting for microphone access…",
   micDenied: "Allow microphone access in your browser and try again.",
   recordFailed: "Recording failed. Check your microphone and try again.",

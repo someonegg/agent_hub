@@ -68,7 +68,9 @@ navigation but reset on page refresh.
 ### File uploads
 
 Attach files from the composer, by pasting images, or by dropping files (multiple
-files supported; no folders; up to **20 MiB** each).
+files supported; no folders; up to **20 MiB** each). Use the toolbar microphone
+button to record and send a voice instruction directly without expanding the
+composer.
 
 Open **Session information → Upload history** to preview, download, or delete
 uploaded files (including unsent uploads).

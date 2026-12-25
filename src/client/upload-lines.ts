@@ -18,6 +18,9 @@ export interface ParsedUploadLine {
   type: string;
 }
 
+export const VOICE_RECORDING_INSTRUCTION =
+  "Listen to the attached voice recording and follow the user's instructions in it. If you cannot read audio directly, transcribe it if possible or let the user know.";
+
 export function formatUploadLine(ordinal: number, attachment: UploadLineInput): string {
   const formattedPath = /[\s"'\\\u2028\u2029]/.test(attachment.path)
     ? encodeJsonString(attachment.path)
@@ -26,6 +29,10 @@ export function formatUploadLine(ordinal: number, attachment: UploadLineInput): 
   const trimmedType = attachment.type.trim();
   const type = MIME_TYPE_PATTERN.test(trimmedType) ? trimmedType : "application/octet-stream";
   return `${ordinal}. ${formattedPath}${UPLOAD_MARKER}${encodeJsonString(filename)}, ${type})`;
+}
+
+export function formatVoiceInstructionMessage(attachment: UploadLineInput): string {
+  return `${formatUploadLine(1, attachment)}\n\n${VOICE_RECORDING_INSTRUCTION}`;
 }
 
 export function parseUploadLine(line: string, sessionId: string): ParsedUploadLine | null {
