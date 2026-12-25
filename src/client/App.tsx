@@ -7,6 +7,7 @@ import {
   parseDiffPagePath,
   parseFileViewPath,
   parseUploadsPath,
+  parseUploadViewPath,
 } from "../shared/workspace-path";
 
 import { ArtifactsPage } from "./components/ArtifactsPage";
@@ -44,6 +45,15 @@ export function App({ multi = false }: { multi?: boolean } = {}) {
     remember();
     return subscribeNode(remember);
   }, [multi]);
+  const uploadView = parseUploadViewPath(window.location.pathname);
+  if (uploadView) {
+    return (
+      <FilePreviewPage
+        key={`${uploadView.node ?? ""}:${uploadView.sessionId}:${uploadView.attachmentId}`}
+        upload={{ sessionId: uploadView.sessionId, attachmentId: uploadView.attachmentId }}
+      />
+    );
+  }
   const uploads = parseUploadsPath(window.location.pathname);
   if (uploads) {
     return (

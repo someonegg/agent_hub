@@ -20,6 +20,7 @@ it("serves diff, session, upload history and artifact pages directly while prese
       "/files/12345678-1234-4234-8234-123456789abc/view",
       `/app/sessions/${sessionId}`,
       `/uploads/${sessionId}`,
+      `/uploads/${sessionId}/12345678-1234-4234-8234-123456789abc/view`,
       "/artifacts",
       "/app/",
     ]) {

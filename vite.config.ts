@@ -6,6 +6,7 @@ import {
   isHostingPagePath,
   isWorkspaceEntryAlias,
   parseUploadsPath,
+  parseUploadViewPath,
   parseWorkspacePath,
   WORKSPACE_HOME,
 } from "./src/shared/workspace-path.js";
@@ -28,8 +29,10 @@ export default defineConfig({
           }
           const workspace = parseWorkspacePath(pathname);
           const uploads = parseUploadsPath(pathname);
+          const uploadView = parseUploadViewPath(pathname);
           if (
             (uploads && !uploads.node) ||
+            (uploadView && !uploadView.node) ||
             isHostingPagePath(pathname) ||
             (workspace && !workspace.node)
           ) {

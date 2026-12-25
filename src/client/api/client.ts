@@ -112,6 +112,11 @@ export const api = {
       `/api/v1/sessions/${encodeURIComponent(id)}/uploads`,
       signal,
     ),
+  uploadPreview: (id: string, attachmentId: string, signal?: AbortSignal) =>
+    request<FilePreviewResponse>(
+      `/api/v1/sessions/${encodeURIComponent(id)}/uploads/${encodeURIComponent(attachmentId)}`,
+      signal,
+    ),
   deleteUpload: (id: string, attachmentId: string, signal: AbortSignal) =>
     request<{ deleted: boolean }>(
       `/api/v1/sessions/${encodeURIComponent(id)}/uploads/${encodeURIComponent(attachmentId)}`,

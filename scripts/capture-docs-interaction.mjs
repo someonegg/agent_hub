@@ -715,24 +715,16 @@ async function capture(
         thumbnailMissing = missing;
         const requestsBefore = thumbnailRequests;
         await history.reload();
-        await history.getByText(label("Preview unavailable"), { exact: true }).waitFor();
-        if (await history.locator(".upload-preview img").count())
-          throw new Error(`${type} loaded an image instead of the unavailable label`);
+        const fileLink = history.getByRole("link", { name: filename, exact: true });
+        await fileLink.waitFor();
+        await history.locator(".upload-preview img").waitFor({ state: "detached" });
         if (thumbnailRequests - requestsBefore !== requests)
           throw new Error(`${type} made unexpected thumbnail requests`);
-        await history
-          .getByRole("button", { name: label(`Expand ${filename}`), exact: true })
-          .click();
-        const image = history.getByRole("img", { name: filename, exact: true });
-        await image.evaluate((element) => element.decode());
-        if ((await image.getAttribute("src")) !== uploadPreviewUrl)
-          throw new Error(`${type} did not expand the original`);
-        await history
-          .getByRole("button", { name: label(`Collapse ${filename}`), exact: true })
-          .click();
-        await history.getByText(label("Preview unavailable"), { exact: true }).waitFor();
-        if (thumbnailRequests - requestsBefore !== requests)
-          throw new Error(`${type} retried its unavailable thumbnail on collapse`);
+        if (
+          (await fileLink.getAttribute("href")) !==
+          `/uploads/${session.id}/${historyAttachment.id}/view`
+        )
+          throw new Error(`${type} did not link to the unified preview page`);
       }
     } finally {
       Object.assign(historyAttachment, original);
@@ -777,13 +769,15 @@ async function capture(
     await historyImage.evaluate((element) => element.decode());
     if (!(await historyImage.getAttribute("src")).endsWith("/thumbnail"))
       throw new Error("History did not load the thumbnail");
-    await history.getByRole("button", { name: label("Expand dashboard.png"), exact: true }).click();
-    await historyImage.evaluate((element) => element.decode());
-    if ((await historyImage.getAttribute("src")) !== uploadPreviewUrl)
-      throw new Error("Expansion did not load the original");
-    await history
-      .getByRole("button", { name: label("Collapse dashboard.png"), exact: true })
-      .waitFor();
+    const previewLink = history.getByRole("link", {
+      name: label("Preview dashboard.png"),
+      exact: true,
+    });
+    if (
+      (await previewLink.getAttribute("href")) !==
+      `/uploads/${session.id}/${historyAttachment.id}/view`
+    )
+      throw new Error("History thumbnail did not link to the unified preview page");
     if (await history.evaluate(() => document.documentElement.scrollWidth > innerWidth))
       throw new Error("Upload history horizontal overflow");
     if (history.viewportSize().width > 600) {
@@ -792,9 +786,6 @@ async function capture(
         animations: "disabled",
       });
     }
-    await history
-      .getByRole("button", { name: label("Collapse dashboard.png"), exact: true })
-      .click();
     const downloadLink = history.getByRole("link", { name: label("Download"), exact: true });
     if ((await downloadLink.getAttribute("download")) !== "dashboard.png")
       throw new Error("History download did not use the native download link");

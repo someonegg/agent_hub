@@ -260,8 +260,6 @@ export const messages: Record<keyof typeof english, string> = {
   newProjectSession: "在 {{project}} 中新增工作階段",
   previewFile: "預覽 {{filename}}",
   removeFile: "移除 {{filename}}",
-  expandFile: "展開 {{filename}}",
-  collapseFile: "收起 {{filename}}",
   diffFor: "{{path}} 的差異",
   deleteArtifact: "刪除「{{title}}」及其所有快照？",
 

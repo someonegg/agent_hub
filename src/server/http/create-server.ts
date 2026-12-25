@@ -17,6 +17,7 @@ import {
   parseFileViewPath,
   parseNodeWorkspaceAlias,
   parseUploadsPath,
+  parseUploadViewPath,
   parseWorkspacePath,
   WORKSPACE_HOME,
 } from "../../shared/workspace-path.js";
@@ -169,8 +170,13 @@ export function createServer(
         (hub ? workspace.node !== undefined || pathname === WORKSPACE_HOME : !workspace.node);
       const uploads = parseUploadsPath(pathname);
       const uploadsPage = uploads && (hub ? uploads.node !== undefined : !uploads.node);
+      const uploadView = parseUploadViewPath(pathname);
+      const uploadViewPage = uploadView && (hub ? uploadView.node !== undefined : !uploadView.node);
       const appPage =
-        workspacePage || uploadsPage || (hostingPage && (hub ? nodePage : config.hostingDirectory));
+        workspacePage ||
+        uploadsPage ||
+        uploadViewPage ||
+        (hostingPage && (hub ? nodePage : config.hostingDirectory));
       const relativePath = appPage
         ? "index.html"
         : (nodePage ? decodePath(pathname) : decodedPath).slice(1);

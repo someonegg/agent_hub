@@ -2,22 +2,24 @@
 
 ## File uploads
 
-| Endpoint                                                    | Contract                                                               |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `POST /api/v1/sessions/:id/uploads?filename=<encoded name>` | ≤20 MiB, existing session required. `&source=recording` requests remux |
-| `GET /api/v1/sessions/:id/uploads`                          | `{ items }`, newest first, unpaginated                                 |
-| `DELETE /api/v1/sessions/:id/uploads/:attachmentId`         | Delete content/registration; idempotent                                |
-| `GET` / `HEAD /uploads/:id/:attachmentId`                   | Forced download by default; `?inline=1` serves raster images and audio |
-| `GET` / `HEAD /uploads/:id/:attachmentId/thumbnail`         | Cached WebP thumbnail; unavailable returns `404`                       |
+| Endpoint                                                    | Contract                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `POST /api/v1/sessions/:id/uploads?filename=<encoded name>` | ≤20 MiB, existing session required. `&source=recording` requests remux    |
+| `GET /api/v1/sessions/:id/uploads`                          | `{ items }`, newest first, unpaginated                                    |
+| `GET /api/v1/sessions/:id/uploads/:attachmentId`            | Unified file preview metadata and UTF-8 text content (`≤1 MiB`); or `404` |
+| `DELETE /api/v1/sessions/:id/uploads/:attachmentId`         | Delete content/registration; idempotent                                   |
+| `GET` / `HEAD /uploads/:id/:attachmentId`                   | Forced download by default; `?inline=1` serves previewable media and PDF  |
+| `GET` / `HEAD /uploads/:id/:attachmentId/thumbnail`         | Cached WebP thumbnail; unavailable returns `404`                          |
+| `GET /uploads/:id/:attachmentId/view`                       | Unified file preview page (shared with `/files/:id/view`)                 |
 
 Upload returns `201` with `path`, `id`, `sessionId`, `filename`, `size`, `type`,
 and `uploadedAt`; unique paths prevent overwrites. Oversize is `413`, storage
 failure `500`. Mutations reject cross-origin requests. Content/deletion are
 session-scoped; non-preview types (including HTML/SVG) download even with
-`?inline=1`. Originals and thumbnails use `nosniff` and sandbox CSP. Downloads use
-`private, no-store`. Inline previews and thumbnails use `private, max-age=86400`
-with strong and weak ETags, respectively. Inline audio `GET` supports a single
-byte range.
+`?inline=1`. Originals and thumbnails use `nosniff` and sandbox CSP (except
+inline PDF). Downloads use `private, no-store`. Inline previews and thumbnails
+use `private, max-age=86400` with strong and weak ETags, respectively. Inline
+preview `GET` supports a single byte range.
 
 Thumbnails for PNG, JPEG, GIF, WebP, and AVIF are static, auto-oriented WebP
 images up to 360 × 280 without enlargement, with a 40-million-pixel input limit.

@@ -57,6 +57,16 @@ export function parseUploadsPath(pathname: string) {
   return { node: match[1], sessionId: match[2] };
 }
 
+const UPLOAD_VIEW_PATH = new RegExp(
+  `^/(?:nodes/(${NODE_ID_PATTERN})/)?uploads/(${SESSION_ID_PATTERN})/(${UUID_V4_SOURCE})/view$`,
+);
+
+export function parseUploadViewPath(pathname: string) {
+  const match = UPLOAD_VIEW_PATH.exec(pathname);
+  if (!match) return null;
+  return { node: match[1], sessionId: match[2], attachmentId: match[3] };
+}
+
 const NODE_WORKSPACE_ALIAS = new RegExp(`^${WORKSPACE_HOME}nodes/(${NODE_ID_PATTERN})$`);
 
 export function parseNodeWorkspaceAlias(pathname: string) {

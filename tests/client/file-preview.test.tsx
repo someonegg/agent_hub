@@ -269,4 +269,37 @@ describe("hosted file links and preview page", () => {
       expect(replace).toHaveBeenCalledWith(`/nodes/n1/files/${SAMPLE_ID}?inline=1`),
     );
   });
+
+  it("loads uploaded attachment previews via the unified FilePreviewPage", async () => {
+    const sessionId = "session-00000000000001";
+    window.history.replaceState(null, "", `/nodes/n1/uploads/${sessionId}/${SAMPLE_ID}/view`);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          id: SAMPLE_ID,
+          filename: "notes.md",
+          title: "notes.md",
+          size: 16,
+          preview: "markdown",
+          createdAt: "2026-11-28T00:00:00.000Z",
+          url: `/uploads/${sessionId}/${SAMPLE_ID}/view`,
+          downloadUrl: `/uploads/${sessionId}/${SAMPLE_ID}`,
+          content: "## Uploaded Notes",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<FilePreviewPage upload={{ sessionId, attachmentId: SAMPLE_ID }} />);
+
+    expect(await screen.findByRole("heading", { name: "Uploaded Notes" })).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `/api/nodes/n1/v1/sessions/${sessionId}/uploads/${SAMPLE_ID}`,
+      expect.anything(),
+    );
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+      "href",
+      `/nodes/n1/uploads/${sessionId}/${SAMPLE_ID}`,
+    );
+  });
 });

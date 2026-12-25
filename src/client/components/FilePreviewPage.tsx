@@ -74,7 +74,11 @@ function renderPreviewBody(
   );
 }
 
-export function FilePreviewPage() {
+export function FilePreviewPage({
+  upload,
+}: {
+  upload?: { sessionId: string; attachmentId: string };
+} = {}) {
   const { i18n } = useTranslation();
   const [entry, setEntry] = useState<FilePreviewResponse | null>(null);
   const [error, setError] = useState<PlainMessageKey | "">("");
@@ -82,27 +86,35 @@ export function FilePreviewPage() {
   const mounted = useRef(true);
   const copyTimer = useRef<number | undefined>(undefined);
 
+  const uploadSessionId = upload?.sessionId;
+  const uploadAttachmentId = upload?.attachmentId;
+
   useEffect(() => {
-    const fileId = parseFileViewPath(localPagePath());
-    if (!fileId) {
+    setEntry(null);
+    setError("");
+    let load: Promise<FilePreviewResponse> | null = null;
+    const controller = new AbortController();
+    if (uploadSessionId && uploadAttachmentId) {
+      load = api.uploadPreview(uploadSessionId, uploadAttachmentId, controller.signal);
+    } else {
+      const fileId = parseFileViewPath(localPagePath());
+      if (fileId) load = api.filePreview(fileId, controller.signal);
+    }
+    if (!load) {
       setError("fileNotFoundOrAlreadyCleanedUp");
       return;
     }
-    const controller = new AbortController();
-    api
-      .filePreview(fileId, controller.signal)
-      .then(setEntry)
-      .catch((caught: Error) => {
-        if (caught.name !== "AbortError") {
-          setError(
-            caught instanceof ApiClientError && caught.status === 404
-              ? "fileNotFoundOrAlreadyCleanedUp"
-              : "unableToLoadFile",
-          );
-        }
-      });
+    load.then(setEntry).catch((caught: Error) => {
+      if (caught.name !== "AbortError") {
+        setError(
+          caught instanceof ApiClientError && caught.status === 404
+            ? "fileNotFoundOrAlreadyCleanedUp"
+            : "unableToLoadFile",
+        );
+      }
+    });
     return () => controller.abort();
-  }, []);
+  }, [uploadSessionId, uploadAttachmentId]);
 
   useEffect(() => {
     mounted.current = true;
