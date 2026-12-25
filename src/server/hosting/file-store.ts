@@ -15,17 +15,9 @@ import { basename, join, resolve } from "node:path";
 
 import type { FilePreviewKind, FilePreviewResponse } from "../../shared/api-contract.js";
 import { UUID_V4_PATTERN } from "../../shared/workspace-path.js";
-import {
-  detectFilePreview,
-  inlinePreviewMimeType,
-  isTextPreview,
-  MAX_PREVIEW_BYTES,
-  PREVIEW_KINDS,
-} from "../file-preview.js";
+import { detectFilePreview, isTextPreview, PREVIEW_KINDS } from "../file-preview.js";
 import { HostingStore, inside } from "./store.js";
 import { ResourceValidationError } from "./validation-error.js";
-
-export { inlinePreviewMimeType, MAX_PREVIEW_BYTES };
 
 export interface HostedFileMetadata {
   id: string;

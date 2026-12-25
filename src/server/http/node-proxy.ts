@@ -10,12 +10,13 @@ import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import type { Duplex } from "node:stream";
 
 import { NODE_ID_PATTERN } from "../../shared/node-id.js";
+import { SESSION_ID_PATTERN } from "../../shared/workspace-path.js";
 import type { NodeTarget, ServerMode } from "../config.js";
 import { isSameOrigin } from "./origin.js";
 import { MalformedRequestError, requestUrl } from "./request-errors.js";
 import { type ApiRouter, emptyApiRouter, sendJson } from "./router.js";
 import { applyFallbackBaseSecurityHeaders } from "./security.js";
-import { SESSION_ID_PATTERN, SESSION_ROOT } from "./session-path.js";
+import { SESSION_ROOT } from "./session-path.js";
 import type { ServerUpgradeHandler } from "./terminal-preview-websocket.js";
 
 const API_PATH = new RegExp(`^/api/nodes/(${NODE_ID_PATTERN})(/v1(?:/.*)?)$`);

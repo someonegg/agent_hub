@@ -11,6 +11,7 @@ import {
   isUploadAudio,
   normalizeUploadMimeType,
 } from "../shared/uploads.js";
+import { AUDIO_MIME_TYPES, IMAGE_MIME_TYPES, VIDEO_MIME_TYPES } from "./http/mime-types.js";
 
 export const PREVIEW_KINDS = new Set<FilePreviewKind>([
   "markdown",
@@ -35,31 +36,6 @@ const TEXT_EXTENSIONS = new Set([
   ".conf",
 ]);
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
-const IMAGE_MIME_TYPES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".avif": "image/avif",
-};
-const AUDIO_MIME_TYPES: Record<string, string> = {
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".ogg": "audio/ogg",
-  ".m4a": "audio/mp4",
-  ".aac": "audio/aac",
-  ".flac": "audio/flac",
-  ".weba": "audio/webm",
-  ".opus": "audio/opus",
-};
-const VIDEO_MIME_TYPES: Record<string, string> = {
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".mov": "video/quicktime",
-  ".m4v": "video/x-m4v",
-  ".ogv": "video/ogg",
-};
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
 
 export const MAX_PREVIEW_BYTES = 1024 * 1024;

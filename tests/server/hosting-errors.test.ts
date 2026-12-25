@@ -9,8 +9,8 @@ import { PassThrough } from "node:stream";
 import { expect, it, vi } from "vitest";
 
 import { DiffStore } from "../../src/server/hosting/diff-store.js";
-import { hostingRoutes } from "../../src/server/hosting/routes.js";
 import { HostingStore } from "../../src/server/hosting/store.js";
+import { createHostingRoutes, createHostingStores } from "../../src/server/http/hosting-routes.js";
 import { reportRequestError } from "../../src/server/http/request-errors.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
@@ -69,7 +69,10 @@ it("logs stream errors and destroys the response without writing JSON", async ()
   response.removeHeader = vi.fn();
   const end = vi.spyOn(response, "end");
   const logger = { error: vi.fn() };
-  const router = hostingRoutes(store.root, { logger, requestId: () => "stream-request" });
+  const router = createHostingRoutes(createHostingStores(store.root), {
+    logger,
+    requestId: () => "stream-request",
+  });
   const request = {
     method: "GET",
     url: `/web/${artifact.id}/${artifact.snapshotId}/`,
@@ -98,7 +101,7 @@ it("closes the published file stream when the client disconnects", async () => {
   response.setHeader = vi.fn();
   response.removeHeader = vi.fn();
   const logger = { error: vi.fn() };
-  const router = hostingRoutes(store.root, { logger });
+  const router = createHostingRoutes(createHostingStores(store.root), { logger });
   const request = {
     method: "GET",
     url: `/web/${artifact.id}/${artifact.snapshotId}/`,

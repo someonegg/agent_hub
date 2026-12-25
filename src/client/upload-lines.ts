@@ -1,4 +1,4 @@
-import { ATTACHMENT_ID_SOURCE } from "../shared/uploads";
+import { ATTACHMENT_ID_SOURCE, UPLOAD_EXTENSION_SOURCE } from "../shared/uploads";
 
 const MIME_TYPE_PATTERN =
   /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+(?:;\s*[^\r\n)\u2028\u2029]*)?$/;
@@ -130,7 +130,7 @@ function parseJsonStringPrefix(input: string): { value: string; rest: string } |
 function extractAttachmentId(path: string, sessionId: string): string | null {
   const escapedSessionId = sessionId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(
-    `(?:^|[/\\\\])${escapedSessionId}[/\\\\](${ATTACHMENT_ID_SOURCE})(?:\\.[a-zA-Z0-9]{1,16})?$`,
+    `(?:^|[/\\\\])${escapedSessionId}[/\\\\](${ATTACHMENT_ID_SOURCE})${UPLOAD_EXTENSION_SOURCE}$`,
   );
   return pattern.exec(path)?.[1] ?? null;
 }

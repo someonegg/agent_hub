@@ -1,3 +1,4 @@
+import { parseHttpOrigin } from "../http/origin.js";
 import { CommandError } from "./command-error.js";
 
 const DEFAULT_HUB_URL = "http://127.0.0.1:4173";
@@ -13,9 +14,10 @@ export function parseTimeoutSeconds(value: string | undefined, defaultSeconds: n
 }
 
 export function parseOriginUrl(value: string | undefined, environmentUrl?: string): URL {
+  const raw = (value ?? environmentUrl ?? DEFAULT_HUB_URL).trim();
   let base: URL;
   try {
-    base = new URL(value ?? environmentUrl ?? DEFAULT_HUB_URL);
+    base = new URL(raw);
   } catch (error) {
     throw new CommandError(
       "invalid_arguments",
@@ -24,9 +26,10 @@ export function parseOriginUrl(value: string | undefined, environmentUrl?: strin
   }
   if (base.protocol !== "http:" && base.protocol !== "https:")
     throw new CommandError("invalid_arguments", "Only HTTP and HTTPS URLs are supported");
-  if (base.username || base.password || base.search || base.hash || base.pathname !== "/")
+  const origin = parseHttpOrigin(raw);
+  if (!origin)
     throw new CommandError("invalid_arguments", "URL must contain only an HTTP or HTTPS origin");
-  return base;
+  return origin;
 }
 
 export function createInterruptController() {

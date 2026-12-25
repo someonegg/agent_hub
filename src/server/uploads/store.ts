@@ -19,6 +19,7 @@ import type { FilePreviewResponse } from "../../shared/api-contract.js";
 import {
   ATTACHMENT_ID_SOURCE,
   supportsUploadThumbnail,
+  UPLOAD_EXTENSION_SOURCE,
   type UploadAttachment,
   validAttachmentId,
 } from "../../shared/uploads.js";
@@ -26,9 +27,7 @@ import { resolveHomeDirectory } from "../config.js";
 import { detectAndReadFilePreview } from "../file-preview.js";
 import { isOpaqueId } from "../security/opaque-id.js";
 
-const ORPHAN_UPLOAD_FILE = new RegExp(`^${ATTACHMENT_ID_SOURCE}(?:\\.[a-zA-Z0-9]{1,16})?$`);
-
-export { validAttachmentId };
+const ORPHAN_UPLOAD_FILE = new RegExp(`^${ATTACHMENT_ID_SOURCE}${UPLOAD_EXTENSION_SOURCE}$`);
 
 export async function uploadDirectory(
   configured = join(resolveHomeDirectory(), "uploads"),

@@ -1,5 +1,33 @@
 import { extname } from "node:path";
 
+export const IMAGE_MIME_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+};
+
+export const AUDIO_MIME_TYPES: Record<string, string> = {
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".flac": "audio/flac",
+  ".weba": "audio/webm",
+  ".opus": "audio/opus",
+};
+
+export const VIDEO_MIME_TYPES: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
+  ".m4v": "video/x-m4v",
+  ".ogv": "video/ogg",
+};
+
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -7,12 +35,7 @@ const MIME_TYPES: Record<string, string> = {
   ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".avif": "image/avif",
+  ...IMAGE_MIME_TYPES,
   ".ico": "image/vnd.microsoft.icon",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
@@ -22,12 +45,9 @@ const MIME_TYPES: Record<string, string> = {
   ".xml": "application/xml",
   ".pdf": "application/pdf",
   ".webmanifest": "application/manifest+json; charset=utf-8",
-  ".wav": "audio/wav",
   ".txt": "text/plain; charset=utf-8",
-  ".mp4": "video/mp4",
-  ".weba": "audio/webm",
-  ".webm": "video/webm",
-  ".mp3": "audio/mpeg",
+  ...AUDIO_MIME_TYPES,
+  ...VIDEO_MIME_TYPES,
 };
 
 export function mimeTypeForPath(filePath: string): string {

@@ -51,7 +51,7 @@ async function start() {
   const config: ServerConfig = {
     host: LOOPBACK_HOST,
     port: 0,
-    agents: [{ nickname: "default", path: "/unused" }],
+    agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
     clientDirectory,
     tls: { enabled: false },
     interactionEnabled: false,
@@ -74,7 +74,7 @@ async function startWithRepository(
   const config: ServerConfig = {
     host: LOOPBACK_HOST,
     port: 0,
-    agents: [{ nickname: "default", path: "/unused" }],
+    agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
     clientDirectory,
     tls: { enabled: false },
     interactionEnabled: false,
@@ -160,7 +160,7 @@ async function startSecure(requireClientCertificate: boolean): Promise<string> {
   const config: ServerConfig = {
     host: LOOPBACK_HOST,
     port: 0,
-    agents: [{ nickname: "default", path: "/unused" }],
+    agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
     clientDirectory,
     tls: {
       enabled: true,
@@ -182,7 +182,7 @@ describe("secure HTTP foundation", () => {
     const server = createServer({
       host: LOOPBACK_HOST,
       port: 0,
-      agents: [{ nickname: "default", path: "/unused" }],
+      agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
       clientDirectory: resolve("public"),
       tls: { enabled: false },
       interactionEnabled: false,
@@ -220,7 +220,7 @@ describe("secure HTTP foundation", () => {
     const config: ServerConfig = {
       host: LOOPBACK_HOST,
       port: 0,
-      agents: [{ nickname: "default", path: "/unused" }],
+      agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
       clientDirectory,
       tls: { enabled: false },
       interactionEnabled: false,
@@ -300,7 +300,7 @@ describe("secure HTTP foundation", () => {
     const server = createServer({
       host: LOOPBACK_HOST,
       port: 0,
-      agents: [{ nickname: "default", path: "/unused" }],
+      agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
       clientDirectory,
       tls: { enabled: false },
       interactionEnabled: false,
@@ -328,7 +328,7 @@ describe("secure HTTP foundation", () => {
     const baseConfig = {
       host: LOOPBACK_HOST,
       port: 0,
-      agents: [{ nickname: "default", path: "/unused" }],
+      agents: [{ nickname: "default", path: "/unused", adapter: "codex" as const }],
       clientDirectory,
     };
 
@@ -421,7 +421,7 @@ describe("secure HTTP foundation", () => {
     const server = createServer({
       host: LOOPBACK_HOST,
       port: 0,
-      agents: [{ nickname: "default", path: "/unused" }],
+      agents: [{ nickname: "default", path: "/unused", adapter: "codex" }],
       clientDirectory,
       tls: { enabled: false },
       interactionEnabled: false,

@@ -3,12 +3,16 @@ import { PassThrough } from "node:stream";
 
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }));
+const { spawn, lstatSync } = vi.hoisted(() => ({ spawn: vi.fn(), lstatSync: vi.fn() }));
 vi.mock("node:child_process", () => ({ spawn }));
-vi.mock("node:fs", () => ({ lstatSync: () => ({ isSocket: () => true, uid: process.getuid!() }) }));
+vi.mock("node:fs", () => ({ lstatSync }));
 import { createTmuxPreviewListener } from "../../src/server/interaction/tmux-preview-listener.js";
 
-beforeEach(() => spawn.mockReset());
+beforeEach(() => {
+  spawn.mockReset();
+  lstatSync.mockReset();
+  lstatSync.mockReturnValue({ isSocket: () => true, uid: process.getuid!() });
+});
 
 function child() {
   return Object.assign(new EventEmitter(), {
@@ -22,6 +26,40 @@ const binding = {
   socketPath: "/tmp/control.sock",
   sessionName: "ahub-00000000-0000-0000-0000-000000000001",
 };
+
+it("rejects unsafe bindings and sockets before spawning tmux", () => {
+  const listen = createTmuxPreviewListener();
+  for (const [label, candidate, statResult, pattern] of [
+    [
+      "relative socket",
+      { ...binding, socketPath: "tmp/control.sock" },
+      null,
+      /Invalid tmux binding/,
+    ],
+    [
+      "invalid session name",
+      { ...binding, sessionName: "bad session" },
+      null,
+      /Invalid tmux binding/,
+    ],
+    [
+      "non-socket path",
+      binding,
+      { isSocket: () => false, uid: process.getuid!() },
+      /Unsafe tmux socket/,
+    ],
+    [
+      "foreign socket uid",
+      binding,
+      { isSocket: () => true, uid: process.getuid!() + 1 },
+      /Unsafe tmux socket/,
+    ],
+  ] as const) {
+    if (statResult) lstatSync.mockReturnValueOnce(statResult);
+    expect(() => listen(candidate, vi.fn(), vi.fn()), label).toThrow(pattern);
+  }
+  expect(spawn).not.toHaveBeenCalled();
+});
 it("shares socket/session clients, parses fragmented notifications, and closes the final subscription", async () => {
   const process = child();
   spawn.mockReturnValue(process);

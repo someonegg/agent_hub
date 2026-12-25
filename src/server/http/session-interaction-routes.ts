@@ -5,6 +5,7 @@ import {
   type InteractionKey,
   MAX_INTERACTION_KEY_SEQUENCE_LENGTH,
 } from "../../shared/api-contract.js";
+import { SESSION_ID_PATTERN } from "../../shared/workspace-path.js";
 import {
   SessionInteractionError,
   type SessionInteractionService,
@@ -14,7 +15,7 @@ import type { ApiRouteHandler } from "./api-route-handler.js";
 import { isSameOrigin } from "./origin.js";
 import { readJsonObject, RequestBodyError } from "./request-body.js";
 import { sendEmpty, sendJson } from "./router.js";
-import { SESSION_ID_PATTERN, SESSION_ROOT, sessionPath } from "./session-path.js";
+import { SESSION_ROOT, sessionPath } from "./session-path.js";
 
 const INTERACTION_PATH = new RegExp(
   `^${SESSION_ROOT}/${SESSION_ID_PATTERN}/(?:terminal|terminal-preview|messages|keys|handoff-pane-binding)$`,

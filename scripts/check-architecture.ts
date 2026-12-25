@@ -44,6 +44,13 @@ export async function checkArchitecture() {
     await typescriptFiles(resolve(serverDirectory, "http")),
     tmuxImplementations,
   );
+  const nonHttpServerFiles = (await typescriptFiles(serverDirectory)).filter(
+    (file) => !relative(serverDirectory, file).startsWith(`http${sep}`),
+  );
+  await assertIndependent(nonHttpServerFiles, [
+    resolve(serverDirectory, "http/router.js"),
+    resolve(serverDirectory, "http/api-route-handler.js"),
+  ]);
   await assertNoServerCycles();
   await assertAdrFrontmatter();
   await assertUsedCssTokens();

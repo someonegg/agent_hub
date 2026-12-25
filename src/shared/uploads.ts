@@ -2,6 +2,7 @@ import { UUID_V4_PATTERN, UUID_V4_SOURCE } from "./workspace-path.js";
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 export const ATTACHMENT_ID_SOURCE = UUID_V4_SOURCE;
+export const UPLOAD_EXTENSION_SOURCE = "(?:\\.[a-zA-Z0-9]{1,16})?";
 
 export function validAttachmentId(id: string): boolean {
   return UUID_V4_PATTERN.test(id);

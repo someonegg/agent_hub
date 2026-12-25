@@ -112,7 +112,7 @@ async function createAdapter(
   trustWorkspaceForSession: boolean,
   homeDirectory: string | undefined,
 ): Promise<SessionAdapter> {
-  switch (agent.adapter ?? "codex") {
+  switch (agent.adapter) {
     case "agy":
       return {
         source: await createAgySessionSource(agent.path, { agent: agent.nickname }),
