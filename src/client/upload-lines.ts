@@ -19,7 +19,7 @@ export interface ParsedUploadLine {
 }
 
 export const VOICE_RECORDING_INSTRUCTION =
-  "Listen to the attached voice recording and follow the user's instructions in it. If you cannot read audio directly, transcribe it if possible or let the user know.";
+  "The first attachment is a voice recording containing the user's instructions. Listen to it and follow those instructions. If you cannot read audio directly, transcribe it if possible or let the user know.";
 
 export function formatUploadLine(ordinal: number, attachment: UploadLineInput): string {
   const formattedPath = /[\s"'\\\u2028\u2029]/.test(attachment.path)
@@ -31,8 +31,23 @@ export function formatUploadLine(ordinal: number, attachment: UploadLineInput): 
   return `${ordinal}. ${formattedPath}${UPLOAD_MARKER}${encodeJsonString(filename)}, ${type})`;
 }
 
-export function formatVoiceInstructionMessage(attachment: UploadLineInput): string {
-  return `${formatUploadLine(1, attachment)}\n\n${VOICE_RECORDING_INSTRUCTION}`;
+export function formatAttachmentMessage(
+  attachments: readonly UploadLineInput[],
+  message: string,
+): string {
+  const lines = attachments.map((attachment, index) => formatUploadLine(index + 1, attachment));
+  return [lines.join("\n"), message].filter(Boolean).join("\n\n");
+}
+
+export function formatVoiceInstructionMessage(
+  recording: UploadLineInput,
+  attachments: readonly UploadLineInput[],
+): string {
+  return formatAttachmentMessage([recording, ...attachments], VOICE_RECORDING_INSTRUCTION);
+}
+
+export function interactionMessageBytes(message: string): number {
+  return new TextEncoder().encode(message.replace(/\r\n?/g, "\n")).byteLength;
 }
 
 export function parseUploadLine(line: string, sessionId: string): ParsedUploadLine | null {

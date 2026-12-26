@@ -93,89 +93,91 @@ export function SessionReader({
   return (
     <section className="session-layout" aria-labelledby="session-title">
       <div className="message-region">
-        <div ref={setMessageScroll} className="message-scroll" tabIndex={0}>
-          <div ref={reader} className="reader">
-            <SessionHeader
-              attachCommand={interaction?.attachCommand}
-              management={management}
-              session={context.session}
-            />
-            {items.length === 0 && !readerLoading && !messagePreview ? (
-              <EmptyState title={t("thisSessionHasNoMessages")}>
-                {t("waitForTheSessionToUpdate")}
-              </EmptyState>
-            ) : null}
-            {items.length > 0 || hasMore ? (
-              <Timeline
-                items={items}
-                sessionId={context.session.id}
-                hasMore={hasMore}
-                loading={hasMore && readerLoading}
-                readerBusy={hasMore && readerBusy}
-                onLoadMore={onLoadMore}
+        <div className="message-viewport">
+          <div ref={setMessageScroll} className="message-scroll" tabIndex={0}>
+            <div ref={reader} className="reader">
+              <SessionHeader
+                attachCommand={interaction?.attachCommand}
+                management={management}
+                session={context.session}
               />
-            ) : null}
-            {messagePreview ? (
-              <ol
-                className="timeline message-preview"
-                aria-label={t("messagePreview")}
-                aria-live="polite"
-              >
-                <li className="trace-event human">
-                  <EventMark item={{ kind: "message" }} />
-                  <MessageItem
-                    preview
-                    sessionId={context.session.id}
-                    item={{
-                      kind: "message",
-                      id: "preview",
-                      ordinal: 0,
-                      timestamp: null,
-                      role: "user",
-                      phase: null,
-                      itemType: null,
-                      markdown: messagePreview.message,
-                    }}
-                  />
-                </li>
-              </ol>
-            ) : null}
-            {error ? (
-              <ErrorState
-                title={t("couldNotLoadSession")}
-                message={error}
-                retryNotice={retrying ? t("automaticallyRetrying") : undefined}
-              />
-            ) : null}
+              {items.length === 0 && !readerLoading && !messagePreview ? (
+                <EmptyState title={t("thisSessionHasNoMessages")}>
+                  {t("waitForTheSessionToUpdate")}
+                </EmptyState>
+              ) : null}
+              {items.length > 0 || hasMore ? (
+                <Timeline
+                  items={items}
+                  sessionId={context.session.id}
+                  hasMore={hasMore}
+                  loading={hasMore && readerLoading}
+                  readerBusy={hasMore && readerBusy}
+                  onLoadMore={onLoadMore}
+                />
+              ) : null}
+              {messagePreview ? (
+                <ol
+                  className="timeline message-preview"
+                  aria-label={t("messagePreview")}
+                  aria-live="polite"
+                >
+                  <li className="trace-event human">
+                    <EventMark item={{ kind: "message" }} />
+                    <MessageItem
+                      preview
+                      sessionId={context.session.id}
+                      item={{
+                        kind: "message",
+                        id: "preview",
+                        ordinal: 0,
+                        timestamp: null,
+                        role: "user",
+                        phase: null,
+                        itemType: null,
+                        markdown: messagePreview.message,
+                      }}
+                    />
+                  </li>
+                </ol>
+              ) : null}
+              {error ? (
+                <ErrorState
+                  title={t("couldNotLoadSession")}
+                  message={error}
+                  retryNotice={retrying ? t("automaticallyRetrying") : undefined}
+                />
+              ) : null}
+            </div>
           </div>
+          <div className="scroll-nav-layer">
+            <ScrollEdgeButton
+              key={context.session.id}
+              scrollTarget={messageScroll}
+              turns={turns}
+              hasMore={hasMore}
+            />
+          </div>
+          <div ref={setPreviewTarget} className="terminal-preview-layer" />
         </div>
-        <div className="scroll-nav-layer">
-          <ScrollEdgeButton
-            key={context.session.id}
-            scrollTarget={messageScroll}
-            turns={turns}
-            hasMore={hasMore}
+        {context.session.status !== "archived" && live && dockTarget && previewTarget ? (
+          <SessionInteraction
+            dockTarget={dockTarget}
+            previewTarget={previewTarget}
+            messageScroll={messageScroll}
+            managementBusy={managementBusy}
+            activity={live.activity}
+            contextCommand={live.contextCommand}
+            contextWindow={context.session.contextWindow}
+            sessionId={context.session.id}
+            messagesReady={!readerLoading}
+            hasMoreMessages={hasMore}
+            onMessagePreview={showMessagePreview}
+            previewAutoExpandKey={previewAutoExpandKey}
           />
-        </div>
-        <div ref={setPreviewTarget} className="terminal-preview-layer" />
+        ) : null}
       </div>
       <div ref={setDockTarget} className="interaction-dock" />
-      {context.session.status !== "archived" && live && dockTarget && previewTarget ? (
-        <SessionInteraction
-          dockTarget={dockTarget}
-          previewTarget={previewTarget}
-          messageScroll={messageScroll}
-          managementBusy={managementBusy}
-          activity={live.activity}
-          contextCommand={live.contextCommand}
-          contextWindow={context.session.contextWindow}
-          sessionId={context.session.id}
-          messagesReady={!readerLoading}
-          hasMoreMessages={hasMore}
-          onMessagePreview={showMessagePreview}
-          previewAutoExpandKey={previewAutoExpandKey}
-        />
-      ) : null}
     </section>
   );
 }

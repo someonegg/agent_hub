@@ -184,7 +184,22 @@ describe("image attachments", () => {
     const user = userEvent.setup();
     render(<StatefulInteractionRegion {...props()} />);
     const trigger = screen.getByRole("button", { name: "Attach files" });
+    expect(trigger).toHaveAttribute("title", "Attach files");
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
+      top: 400,
+      bottom: 444,
+      left: 72,
+      right: 116,
+      width: 44,
+      height: 44,
+      x: 72,
+      y: 400,
+      toJSON: () => ({}),
+    });
     await user.click(trigger);
+    const menu = screen.getByRole("menu");
+    expect(menu.style.left).toBe("72px");
+    expect(menu.style.right).toBe("");
     expect(screen.queryByRole("menuitem", { name: "Upload history" })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Take photo" })).toHaveFocus();
     await user.keyboard("{ArrowUp}");
@@ -201,7 +216,7 @@ describe("image attachments", () => {
     await user.click(trigger);
     await user.keyboard("{Tab}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Send" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
   });
 
   it("opens separate camera and gallery inputs and preserves the selection across repeated choices", async () => {
@@ -277,7 +292,11 @@ describe("image attachments", () => {
     const view = render(<StatefulInteractionRegion {...handlers} />);
     const camera = screen.getByLabelText("Take photo");
     view.rerender(<StatefulInteractionRegion {...handlers} actionsDisabled />);
-    expect(screen.getByRole("button", { name: "Attach files" })).not.toBeDisabled();
+    const trigger = screen.getByRole("button", { name: "Attach files" });
+    expect(trigger).not.toBeDisabled();
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(trigger);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg")] } });
     expect(screen.getByRole("alert")).toHaveTextContent("Session is busy");
     expect(upload).not.toHaveBeenCalled();
@@ -304,7 +323,11 @@ describe("image attachments", () => {
         }),
     );
     fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg")] } });
-    expect(screen.getByRole("button", { name: "Attach files" })).not.toBeDisabled();
+    const trigger = screen.getByRole("button", { name: "Attach files" });
+    expect(trigger).not.toBeDisabled();
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(trigger);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     const signal = upload.mock.calls[1]![1];
     view.rerender(<StatefulInteractionRegion {...props()} key="second" />);
     expect(signal.aborted).toBe(true);
@@ -483,12 +506,26 @@ it("sends voice instructions directly from the toolbar without expanding the com
     </SessionDraftProvider>,
   );
 
-  // Keep an existing draft and collapse the composer.
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "keep my draft" } });
   await user.click(screen.getByRole("button", { name: "Input" }));
+  const trigger = screen.getByRole("button", { name: "Attach files" });
+  const voiceButton = screen.getByRole("button", { name: "Voice instruction" });
+  await user.click(trigger);
+  await user.keyboard("{Tab}");
+  expect(voiceButton).toHaveFocus();
+  await user.click(trigger);
+  await user.click(screen.getByRole("menuitem", { name: "Choose files" }));
+  upload.mockResolvedValueOnce(uploadResult("/tmp/report.txt"));
+  fireEvent.change(screen.getByLabelText("Choose files"), {
+    target: { files: [new File(["report"], "report.txt")] },
+  });
+  expect(trigger).toHaveAttribute("aria-disabled", "true");
+  expect(voiceButton).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Uploading 1/1…").closest(".interaction-region")).toBeNull();
+  await screen.findByText("report.txt");
+  upload.mockClear();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
-  const voiceButton = screen.getByRole("button", { name: "Voice instruction" });
   await user.click(voiceButton);
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
@@ -500,6 +537,14 @@ it("sends voice instructions directly from the toolbar without expanding the com
   expect(await screen.findByRole("alert")).toHaveTextContent("Disconnected");
   expect(dialog.querySelector("audio")).toHaveAttribute("src", "blob:preview");
 
+  expect(screen.getByText("report.txt")).toBeVisible();
+  const expected = [
+    '1. /tmp/voice.weba (upload: "voice.weba", audio/webm)',
+    '2. /tmp/report.txt (upload: "report.txt", text/plain)',
+    "",
+    VOICE_RECORDING_INSTRUCTION,
+  ].join("\n");
+  expect(handlers.onSendMessage).toHaveBeenCalledWith(expected, { reportError: false });
   // Retrying send reuses the uploaded attachment without re-uploading.
   await user.click(screen.getByRole("button", { name: "Retry" }));
   await vi.waitFor(() =>
@@ -508,12 +553,10 @@ it("sends voice instructions directly from the toolbar without expanding the com
   await vi.waitFor(() => expect(messageScroll.scrollTop).toBe(640));
   expect(upload).toHaveBeenCalledTimes(1);
   expect(handlers.onSendMessage).toHaveBeenCalledTimes(2);
-  expect(handlers.onSendMessage).toHaveBeenLastCalledWith(
-    `1. /tmp/voice.weba (upload: "voice.weba", audio/webm)\n\n${VOICE_RECORDING_INSTRUCTION}`,
-    { reportError: false },
-  );
+  expect(handlers.onSendMessage).toHaveBeenLastCalledWith(expected, { reportError: false });
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(voiceButton).toHaveFocus();
+  expect(screen.queryByText("report.txt")).not.toBeInTheDocument();
 
   // Recording again after a send failure uploads the new clip instead of reusing the old one.
   handlers.onSendMessage.mockRejectedValueOnce(new Error("Disconnected"));

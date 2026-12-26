@@ -89,6 +89,15 @@ async function capture(
     const attachments = await demo.locator(".interaction-attachment").count();
     await composerToggle.click();
     if (await composer.isVisible()) throw new Error("Collapsed composer is visible");
+    await demo.locator(".interaction-toolbar .interaction-attach").click();
+    await demo.locator(".interaction-attachment-menu").waitFor();
+    await demo.keyboard.press("Tab");
+    if (
+      !(await demo
+        .locator(".voice-instruction-trigger")
+        .evaluate((el) => el === document.activeElement))
+    )
+      throw new Error("Tab from the attachment menu must focus the microphone");
     if ((await previewToggle.getAttribute("aria-expanded")) !== "true")
       throw new Error("Composer collapse changed preview visibility");
     await composerToggle.click();
@@ -187,17 +196,17 @@ async function capture(
       await settle();
       const fits = await demo.locator(".interaction-toolbar").evaluate((toolbar) => {
         const toggle = toolbar.querySelector(".terminal-preview-toggle");
-        const label = toggle.children[1].getBoundingClientRect();
+        const terminal = toggle.getBoundingClientRect();
         const activity = toolbar.querySelector(".terminal-activity")?.getBoundingClientRect();
         const bounds = toolbar.getBoundingClientRect();
         return (
           toolbar.scrollWidth <= toolbar.clientWidth &&
           [...toolbar.children].every((element) => {
             const rect = element.getBoundingClientRect();
-            return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+            return !rect.width || (rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1);
           }) &&
           activity !== undefined &&
-          Math.abs(label.top + label.height / 2 - activity.top - activity.height / 2) < 2
+          Math.abs(terminal.top + terminal.height / 2 - activity.top - activity.height / 2) < 2
         );
       });
       if (!fits)
@@ -275,21 +284,19 @@ async function capture(
   };
   const verifyCompactInteraction = async () => {
     await verifyToolbar();
-    const actionSizes = await demo.locator(".interaction-actions").evaluate((element) => {
+    const actionSizes = await demo.locator(".interaction-region").evaluate((element) => {
       const send = element.querySelector(".interaction-send").getBoundingClientRect();
-      const attach = element.querySelector(".interaction-attach").getBoundingClientRect();
       const expected = innerWidth < 768 ? 38 : 34;
+      const controls = element.querySelectorAll(
+        ".interaction-toolbar > button, .toolbar-session > button",
+      );
       return (
         Math.abs(send.width - expected) < 1 &&
         Math.abs(send.height - expected) < 1 &&
-        Math.abs(attach.width - expected) < 1 &&
-        Math.abs(attach.height - expected) < 1 &&
-        attach.bottom <= send.top + 1 &&
-        Math.abs(send.left + send.width / 2 - attach.left - attach.width / 2) < 1
+        [...controls].every((button) => button.offsetWidth >= 44 && button.offsetHeight >= 44)
       );
     });
-    if (!actionSizes)
-      throw new Error("Send must be compact and stacked beneath the attachment button");
+    if (!actionSizes) throw new Error("Unexpected send button size or undersized toolbar control");
     const composer = demo.getByRole("textbox", { name: label("Message to agent") });
     const original = await composer.inputValue();
     await composer.fill("One\nTwo\nThree");
@@ -1058,6 +1065,8 @@ async function capture(
     await demo.screenshot({ path: resolveMobile("composer"), animations: "disabled" });
     await demo.getByRole("button", { name: label("Remove dashboard.png"), exact: true }).click();
     await verifyAttachments();
+    await demo.setViewportSize({ width: 360, height: 640 });
+    await verifyToolbar();
     await demo.setViewportSize({ width: 320, height: 568 });
     await verifyCompactInteraction();
     deletionAttempts = 0;
