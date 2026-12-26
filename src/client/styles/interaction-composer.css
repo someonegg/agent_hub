@@ -139,9 +139,10 @@
   max-width: calc(var(--reader-max-width) + var(--content-inline-padding) * 2);
   max-height: min(30vh, calc(var(--session-viewport-height, 100dvh) * 0.3));
   padding: var(--space-small) var(--content-inline-padding) 0;
-  overflow: auto;
+  overflow: hidden;
 }
 .interaction-attachments {
+  min-height: 0;
   overflow: auto;
   display: flex;
   flex-wrap: wrap;

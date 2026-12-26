@@ -272,8 +272,12 @@ export async function startServer(
     handle: upgrades.handle.bind(upgrades),
     close: () => {},
   };
+  const serverOptions =
+    options.hosting || !config.hostingDirectory
+      ? options
+      : { ...options, hosting: createHostingStores(config.hostingDirectory) };
   try {
-    primary = createServer(config, apiRouter, () => {}, listenerUpgrades, options);
+    primary = createServer(config, apiRouter, () => {}, listenerUpgrades, serverOptions);
     await listenServer(primary, config.port, config.host);
     if (config.localPort !== undefined) {
       local = createServer(
@@ -281,7 +285,7 @@ export async function startServer(
         apiRouter,
         () => {},
         listenerUpgrades,
-        options,
+        serverOptions,
       );
       const localHost = config.localHost ?? LOOPBACK_HOST;
       await listenServer(local, config.localPort, localHost);
