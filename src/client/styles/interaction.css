@@ -70,8 +70,8 @@ button.context-window-indicator[aria-disabled="true"] {
   min-width: 52px;
   justify-content: flex-start;
 }
-.interaction-attach {
-  margin-inline: 4px;
+.interaction-toolbar > .composer-toggle ~ button {
+  margin-inline-start: 4px;
 }
 .interaction-attach[aria-disabled="true"],
 .voice-instruction-trigger[aria-disabled="true"] {
@@ -97,8 +97,8 @@ button.context-window-indicator[aria-disabled="true"] {
   }
 }
 @container (width < 320px) {
-  .interaction-attach {
-    margin-inline: 0;
+  .interaction-toolbar > .composer-toggle ~ button {
+    margin-inline-start: 0;
   }
   .terminal-activity {
     width: 24px;

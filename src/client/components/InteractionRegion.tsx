@@ -258,18 +258,6 @@ export function InteractionRegion({
           </svg>
           <span>{t("inputArea")}</span>
         </button>
-        <AttachmentMenu
-          key={sessionId}
-          actionsDisabled={actionsDisabled}
-          interactionSending={interactionSending}
-          uploadProgress={uploadProgress}
-          onFiles={async (files, source) => {
-            const uploaded = await upload.uploadFiles(files, source);
-            if (uploaded && composerExpanded) setComposerFocusRequest((value) => value + 1);
-            return uploaded;
-          }}
-          onError={setUploadError}
-        />
         {voiceFormat ? (
           <button
             type="button"
@@ -304,6 +292,18 @@ export function InteractionRegion({
             </svg>
           </button>
         ) : null}
+        <AttachmentMenu
+          key={sessionId}
+          actionsDisabled={actionsDisabled}
+          interactionSending={interactionSending}
+          uploadProgress={uploadProgress}
+          onFiles={async (files, source) => {
+            const uploaded = await upload.uploadFiles(files, source);
+            if (uploaded && composerExpanded) setComposerFocusRequest((value) => value + 1);
+            return uploaded;
+          }}
+          onError={setUploadError}
+        />
         <div className="toolbar-session">
           {renderContextIndicator()}
           {activity === "working" || activity === "idle" ? (

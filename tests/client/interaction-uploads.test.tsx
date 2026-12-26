@@ -513,7 +513,7 @@ it("sends voice instructions directly from the toolbar without expanding the com
   const voiceButton = screen.getByRole("button", { name: "Voice instruction" });
   await user.click(trigger);
   await user.keyboard("{Tab}");
-  expect(voiceButton).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
   await user.click(trigger);
   await user.click(screen.getByRole("menuitem", { name: "Choose files" }));
   upload.mockResolvedValueOnce(uploadResult("/tmp/report.txt"));

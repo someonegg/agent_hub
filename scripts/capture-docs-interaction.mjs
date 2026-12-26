@@ -94,10 +94,10 @@ async function capture(
     await demo.keyboard.press("Tab");
     if (
       !(await demo
-        .locator(".voice-instruction-trigger")
+        .locator(".context-window-indicator")
         .evaluate((el) => el === document.activeElement))
     )
-      throw new Error("Tab from the attachment menu must focus the microphone");
+      throw new Error("Tab from the attachment menu must focus the context window button");
     if ((await previewToggle.getAttribute("aria-expanded")) !== "true")
       throw new Error("Composer collapse changed preview visibility");
     await composerToggle.click();
