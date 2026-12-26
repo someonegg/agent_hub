@@ -4,9 +4,7 @@ import type { SessionInteractionService } from "../interaction/interaction-servi
 import type { OperationService } from "../management/operation-service.js";
 import type { SessionUpdatesService } from "../updates/session-updates-service.js";
 import type { UploadStore } from "../uploads/store.js";
-import { HttpQueryError } from "./query-params.js";
-import { RequestBodyError } from "./request-body.js";
-import { reportRequestError, requestUrl } from "./request-errors.js";
+import { HttpRouteError, reportRequestError, requestUrl } from "./request-errors.js";
 import { type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
 import { createSessionInteractionRoutes } from "./session-interaction-routes.js";
 import { createSessionManagementRoutes } from "./session-management-routes.js";
@@ -52,13 +50,13 @@ export function createApiRouter(
           reportRequestError(request, response, error, options, true);
           return true;
         }
-        if (error instanceof RequestBodyError || error instanceof HttpQueryError) {
+        if (error instanceof HttpRouteError) {
           sendJson(
             response,
-            error instanceof RequestBodyError ? error.status : 400,
+            error.status,
             {
               error: {
-                code: error instanceof RequestBodyError ? error.code : "invalid_query",
+                code: error.code,
                 message: error.message,
               },
             },

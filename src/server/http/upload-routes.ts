@@ -11,7 +11,7 @@ import { openRegularFile, sendBinaryFile } from "./binary-response.js";
 import { weakFileETag } from "./file-etag.js";
 import { isSameOrigin } from "./origin.js";
 import { RequestBodyError } from "./request-body.js";
-import { requestUrl } from "./request-errors.js";
+import { HttpRouteError, requestUrl } from "./request-errors.js";
 import { type ApiRouter, type ApiRouterOptions, sendJson } from "./router.js";
 import { isOpaqueId } from "./session-path.js";
 
@@ -50,13 +50,13 @@ export function createUploadRoutes(
     async handle(request, response, url) {
       const match = SESSION_UPLOAD_API_PATH.exec(url.pathname);
       const id = match && decodeSessionId(match[1]);
-      if (!match || !id) throw new RequestBodyError(400, "invalid_session", "Invalid sessionId");
+      if (!match || !id) throw new HttpRouteError(400, "invalid_session", "Invalid sessionId");
       const attachmentId = match[2];
       if (attachmentId && !validAttachmentId(attachmentId))
-        throw new RequestBodyError(400, "invalid_attachment", "Invalid attachment ID");
+        throw new HttpRouteError(400, "invalid_attachment", "Invalid attachment ID");
       const method = request.method;
       if ((method === "POST" || method === "DELETE") && !isSameOrigin(request))
-        throw new RequestBodyError(403, "forbidden", "Cross-origin uploads are not allowed");
+        throw new HttpRouteError(403, "forbidden", "Cross-origin uploads are not allowed");
       const allowed = attachmentId ? ["GET", "DELETE"] : ["GET", "POST"];
       if (!method || !allowed.includes(method)) {
         response.setHeader("Allow", allowed.join(", "));
@@ -89,7 +89,7 @@ export function createUploadRoutes(
         throw new RequestBodyError(413, "body_too_large", "Files must be at most 20 MiB");
       }
       if (!(await sessions.getSession(id)))
-        throw new RequestBodyError(404, "not_found", "Session not found");
+        throw new HttpRouteError(404, "not_found", "Session not found");
       if (method === "POST") {
         let filename = url.searchParams.get("filename") ?? "file";
         let type = request.headers["content-type"] ?? "application/octet-stream";

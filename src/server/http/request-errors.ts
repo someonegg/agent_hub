@@ -5,6 +5,15 @@ import { type ApiErrorLogger, type ApiRouterOptions, sendJson } from "./router.j
 import { resetTransientContentHeaders } from "./security.js";
 
 export class MalformedRequestError extends Error {}
+export class HttpRouteError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export function requestUrl(request: IncomingMessage): URL {
   try {
     return new URL(request.url ?? "/", "http://localhost");

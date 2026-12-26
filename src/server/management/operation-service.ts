@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { CreateSessionRequest, HubOperation } from "../../shared/api-contract.js";
 import { isPermissionMode, type PermissionMode } from "../../shared/permission-mode.js";
 import { parseLaunchOverrides } from "../../shared/session-launch-overrides.js";
+import { TASK_NAME_ERROR, validTaskName } from "../../shared/task-name.js";
 import type { SessionInteractionService } from "../interaction/interaction-service.js";
 import { PaneBindingManager } from "../interaction/pane-binding-manager.js";
 import type { RuntimeEvaluator } from "../interaction/runtime-capabilities.js";
@@ -152,6 +153,8 @@ export class OperationService {
     }
     const normalized = { ...input, ...overrides };
     if (normalized.resumeSessionId !== undefined) return this.#resume(normalized);
+    if (normalized.taskName !== undefined && !validTaskName(normalized.taskName))
+      throw new ManagementError(400, TASK_NAME_ERROR);
     let agent: string;
     try {
       agent = this.managers.resolveCreateAgent(normalized.agent);

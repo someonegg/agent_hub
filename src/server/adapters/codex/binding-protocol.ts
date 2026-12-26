@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 
-import { validTaskName } from "../../../shared/task-name.js";
+import { TASK_NAME_ERROR, validTaskName } from "../../../shared/task-name.js";
 import { validOperationId } from "../../domain/operation-id.js";
 import { validProjectDirectory } from "../../domain/project-directory.js";
 import type { InteractionBindingAttempt } from "../../domain/session-domain.js";
@@ -14,6 +14,7 @@ export function formatBindingCommand(
   projectDirectory: string | null | undefined,
   taskName: string | null,
 ): string {
+  if (taskName !== null && !validTaskName(taskName)) throw new Error(TASK_NAME_ERROR);
   const project = validProjectDirectory(projectDirectory) ? projectDirectory : "";
   return `! printf '${BINDING_MARKER}\\n%s\\n%s\\n%s\\n%s\\n%s\\n' "\${TMUX%%,*}" "$AHUB_TMUX_SESSION_NAME" ${shellQuote(operationId)} ${shellQuote(project)} ${shellQuote(JSON.stringify(taskName))}`;
 }

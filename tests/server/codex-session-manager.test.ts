@@ -89,6 +89,15 @@ it("resumes an explicit UUID in the original CODEX_HOME with an operation bindin
     await expect(manager.archive(resumeNativeId)).rejects.toThrow(/UUID/);
     await expect(manager.delete(resumeNativeId)).rejects.toThrow(/UUID/);
   }
+  expect(() =>
+    manager.launch({
+      operationId: "54c105aa-3622-45bc-b4c4-e0fa9110d399",
+      workingDirectory: "/project",
+      worktree: false,
+      permissionMode: "default",
+      taskName: "bad\nname",
+    }),
+  ).toThrow(/Task name/);
   expect(launch).toHaveBeenCalledOnce();
 });
 

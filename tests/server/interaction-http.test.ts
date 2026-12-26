@@ -114,6 +114,9 @@ it("exposes fresh terminal capture and validates idle input options", async () =
   expect(terminal.status).toBe(200);
   expect(await terminal.json()).toEqual({ content: "screen", capturedAt: "now", truncated: false });
   expect(interaction.captureTerminal).toHaveBeenCalledWith(SESSION_ID);
+  const invalidTerminalQuery = await fetch(`${root}/terminal?extra=1`);
+  expect(invalidTerminalQuery.status).toBe(400);
+  expect(await invalidTerminalQuery.json()).toMatchObject({ error: { code: "invalid_query" } });
   const post = (operation: string, body: unknown) =>
     fetch(`${root}/${operation}`, {
       method: "POST",
