@@ -4,143 +4,96 @@
   margin: 0;
   padding: var(--space-small) 0 max(var(--space-small), env(safe-area-inset-bottom));
 }
-.interaction-toolbar {
+.interaction-toolbar,
+.toolbar-session {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: var(--control-height);
 }
-.interaction-toolbar > * {
+.interaction-toolbar {
+  container-type: inline-size;
+}
+.toolbar-session {
+  margin-left: auto;
+  font-size: var(--text-small);
+}
+.interaction-toolbar > button,
+.toolbar-session > * {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  flex: 0 0 auto;
   color: var(--ink-soft);
   line-height: var(--leading-tight);
   white-space: nowrap;
 }
-.interaction-toolbar > button {
+.interaction-toolbar > button,
+.toolbar-session > button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   background: transparent;
   border: 0;
   cursor: pointer;
 }
-.terminal-preview-toggle {
-  margin-left: auto;
-  width: max-content;
-  min-width: 0;
-  min-height: var(--control-height);
-  padding: 0.25rem 0.45rem;
-  font-size: var(--text-small);
-  text-align: left;
-}
-.terminal-preview-toggle > span {
-  flex-shrink: 0;
+.context-window-indicator + .terminal-preview-toggle {
+  margin-left: 12px;
 }
 .terminal-preview-toggle[aria-pressed="true"] {
   color: var(--current);
   background: color-mix(in srgb, var(--current) 9%, transparent);
 }
-.interaction-toolbar :is(.terminal-activity, .context-window-indicator) {
-  margin-left: 0.9rem;
-  font-size: var(--text-small);
-}
-.interaction-toolbar .context-window-indicator {
+.context-window-indicator {
   font-variant-numeric: tabular-nums;
-}
-.interaction-toolbar button.context-window-indicator {
-  justify-content: center;
-  min-width: 48px;
-  margin-left: 0.55rem;
-  padding: 0 0.35rem;
 }
 button.context-window-indicator[aria-disabled="true"] {
   opacity: 1;
   cursor: default;
 }
+.terminal-activity {
+  width: 38px;
+}
 .terminal-activity-dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  flex: 0 0 auto;
-  border: 1px solid currentColor;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
   border-radius: 50%;
 }
 .terminal-activity-working .terminal-activity-dot {
   color: var(--signal);
   background: currentColor;
 }
-.context-window-icon {
-  flex: 0 0 auto;
+.interaction-toolbar > .composer-toggle {
+  min-width: 52px;
+  justify-content: flex-start;
+  padding-inline-start: 3px;
 }
-.composer-toggle {
-  min-width: 80px;
-  padding-inline: 0.75rem;
+.interaction-attach {
+  margin-inline: 4px;
 }
-.composer-toggle-icon {
-  flex: 0 0 8px;
-}
-.voice-instruction-trigger {
-  margin-left: auto;
-  justify-content: center;
-  min-width: var(--control-height);
-  min-height: var(--control-height);
-  padding: 0.25rem;
-}
-.voice-instruction-trigger + .terminal-preview-toggle {
-  margin-left: 0;
-}
+.interaction-attach[aria-disabled="true"],
 .voice-instruction-trigger[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
-}
-.voice-instruction-icon,
-.preview-icon {
-  flex: 0 0 18px;
 }
 .interaction-region-content {
   display: grid;
   gap: 0.5rem;
 }
 @media (width < 768px) {
-  .interaction-toolbar {
-    gap: 0.25rem;
-  }
   .composer-toggle {
     font-size: var(--text-small);
-    min-width: 64px;
-    padding-inline: 0.25rem;
-  }
-  .voice-instruction-trigger {
-    min-width: 44px;
-  }
-  .terminal-preview-toggle {
-    padding-inline: 0.125rem;
-  }
-  .interaction-toolbar :is(.terminal-activity, .context-window-indicator) {
-    margin-left: 0.25rem;
-  }
-  .interaction-toolbar button.context-window-indicator {
-    margin-left: 0;
-  }
-  .interaction-toolbar button {
-    min-height: 44px;
   }
 }
-@media (width < 360px) {
-  .interaction-toolbar {
-    gap: 0.15rem;
+@container (width < 350px) {
+  .terminal-preview-toggle > span {
+    display: none;
   }
-  .interaction-toolbar > * {
-    gap: 0.25rem;
+}
+@container (width < 320px) {
+  .interaction-attach {
+    margin-inline: 0;
   }
-  .composer-toggle {
-    min-width: 0;
-    padding-inline: 0.2rem;
-  }
-  .voice-instruction-trigger {
-    min-width: 28px;
-    padding-inline: 0.15rem;
-  }
-  .interaction-toolbar :is(.terminal-activity, .context-window-indicator) {
-    margin-left: 0.15rem;
+  .terminal-activity {
+    width: 24px;
   }
 }

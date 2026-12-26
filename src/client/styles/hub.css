@@ -423,7 +423,8 @@ body:has(.hub) {
   .hub.sidebar-collapsed .message-scroll {
     scrollbar-gutter: stable both-edges;
   }
-  .hub.sidebar-collapsed :is(.reader, .interaction-region, .scroll-nav-region, .terminal-preview) {
+  .hub.sidebar-collapsed
+    :is(.reader, .pending-uploads, .interaction-region, .scroll-nav-region, .terminal-preview) {
     margin-inline: auto;
   }
 }

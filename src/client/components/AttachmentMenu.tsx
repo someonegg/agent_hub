@@ -48,8 +48,9 @@ export function AttachmentMenu({
     { key: "files", label: t("chooseFiles"), input: filesInput, multiple: true },
   ] as const;
   const attachmentMenuId = useId();
+  const attachDisabled = actionsDisabled || interactionSending || !!uploadProgress;
   const openAttachments = () => {
-    if (interactionSending) return;
+    if (attachDisabled) return;
     setAttachmentsOpen(true);
   };
   const closeAttachments = (restoreFocus = true) => {
@@ -64,13 +65,11 @@ export function AttachmentMenu({
     }
     if (event.key === "Tab") {
       event.preventDefault();
-      if (event.shiftKey) closeAttachments();
-      else {
-        attachmentButton.current?.parentElement
-          ?.querySelector<HTMLButtonElement>(".interaction-send")
-          ?.focus();
-        closeAttachments(false);
-      }
+      const next = attachmentButton.current?.parentElement?.querySelector<HTMLButtonElement>(
+        ".voice-instruction-trigger, button.context-window-indicator, .terminal-preview-toggle",
+      );
+      closeAttachments(event.shiftKey || !next);
+      if (!event.shiftKey) next?.focus();
       return;
     }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -108,11 +107,11 @@ export function AttachmentMenu({
       const menu = attachmentMenu.current;
       if (!button || !menu) return;
       const top = Math.min(window.innerHeight - 8, Math.max(12, button.top));
-      const right = Math.min(
-        Math.max(8, window.innerWidth - button.right),
+      const left = Math.min(
+        Math.max(8, button.left),
         Math.max(8, window.innerWidth - menu.offsetWidth - 8),
       );
-      menu.style.right = `${right}px`;
+      menu.style.left = `${left}px`;
       menu.style.bottom = `${window.innerHeight - top + 4}px`;
       menu.style.maxHeight = `${Math.max(0, top - 12)}px`;
     };
@@ -126,8 +125,8 @@ export function AttachmentMenu({
     };
   }, [attachmentsOpen]);
   useEffect(() => {
-    if (actionsDisabled) setAttachmentsOpen(false);
-  }, [actionsDisabled]);
+    if (actionsDisabled || uploadProgress) setAttachmentsOpen(false);
+  }, [actionsDisabled, uploadProgress]);
   const chooseFiles = (input: HTMLInputElement) => {
     const files = Array.from(input.files ?? []);
     input.value = "";
@@ -159,6 +158,8 @@ export function AttachmentMenu({
         type="button"
         className="interaction-attach"
         aria-label={t("attachFiles")}
+        title={t("attachFiles")}
+        aria-disabled={attachDisabled}
         aria-haspopup="menu"
         aria-expanded={attachmentsOpen}
         aria-controls={attachmentsOpen ? attachmentMenuId : undefined}
@@ -184,15 +185,13 @@ export function AttachmentMenu({
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          <path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M16 5h6M19 2v6" />
-          <circle cx="8.5" cy="8.5" r="1.5" />
-          <path d="m3 16 5-5 10 10m-5-5 3-3 5 5" />
+          <path d="M12 3v18M3 12h18" />
         </svg>
       </button>
       {recording && format ? (
         <AudioRecorder
           format={format}
-          disabled={actionsDisabled || interactionSending || !!uploadProgress}
+          disabled={attachDisabled}
           uploadProgress={uploadProgress}
           onUpload={(file) => onFiles([file], "recording")}
           onClose={() => {
@@ -216,6 +215,7 @@ export function AttachmentMenu({
               key={key}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               disabled={actionsDisabled || !!uploadProgress}
               onClick={() => {
                 if (interactionSending) return;

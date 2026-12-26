@@ -27,10 +27,19 @@ body:has(.session-layout) {
   height: 100%;
 }
 .message-region {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+}
+.message-viewport {
   position: relative;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+}
+.message-region:has(> .pending-uploads) > .message-viewport {
+  border-bottom: 1px solid var(--notice-border);
 }
 .scroll-nav-layer {
   position: absolute;
@@ -74,6 +83,9 @@ body:has(.session-layout) {
   padding: 0 var(--content-inline-padding);
   width: 100%;
   border-top: 1px solid var(--notice-border);
+}
+.session-layout:has(.pending-uploads) > .interaction-dock {
+  border-top: 0;
 }
 .interaction-dock:empty {
   display: none;

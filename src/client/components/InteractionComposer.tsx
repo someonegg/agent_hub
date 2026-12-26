@@ -7,15 +7,14 @@ import { formatNumber, t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
 import { slashCommandKind } from "../slash-command";
 import { usePreferences } from "../state/preferences";
-import { useSessionDraft } from "../state/session-drafts";
-import { useAttachmentUpload } from "../state/use-attachment-upload";
-import { formatUploadLine } from "../upload-lines";
-import { AttachmentList } from "./AttachmentList";
-import { AttachmentMenu } from "./AttachmentMenu";
+import type { useSessionDraft } from "../state/session-drafts";
+import type { useAttachmentUpload } from "../state/use-attachment-upload";
+import { formatAttachmentMessage, interactionMessageBytes } from "../upload-lines";
 import { RequestError } from "./RequestError";
 
 export function InteractionComposer({
-  sessionId,
+  draft,
+  upload,
   actionsDisabled,
   interactionSending = false,
   composerExpanded,
@@ -27,7 +26,8 @@ export function InteractionComposer({
   onCommandSent,
   scrollToEnd,
 }: {
-  sessionId: string;
+  draft: ReturnType<typeof useSessionDraft>;
+  upload: ReturnType<typeof useAttachmentUpload>;
   actionsDisabled: boolean;
   interactionSending?: boolean;
   composerExpanded: boolean;
@@ -48,8 +48,7 @@ export function InteractionComposer({
       mounted.current = false;
     };
   }, []);
-  const { message, setMessage, attachments, addAttachment, removeAttachment, clearSentMessage } =
-    useSessionDraft(sessionId);
+  const { message, setMessage, attachments, clearSentMessage } = draft;
   const composer = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     if (composerFocusRequest > 0) composer.current?.focus();
@@ -63,31 +62,20 @@ export function InteractionComposer({
   }, []);
   const [dragging, setDragging] = useState(false);
   const interactionBlocked = actionsDisabled || interactionSending;
-  const {
-    uploadFiles: startUpload,
-    uploadProgress,
-    uploadError,
-    setUploadError,
-    isUploading,
-  } = useAttachmentUpload(sessionId, interactionBlocked, addAttachment);
+  const { uploadFiles: startUpload, uploadProgress, setUploadError, isUploading } = upload;
   const inputActionsDisabled = actionsDisabled || !!uploadProgress;
   const inputBlocked = () => interactionBlocked || isUploading();
-  const uploadFiles = async (files: File[], source?: "recording") => {
+  const uploadFiles = async (files: File[]) => {
     if (!files.length || inputBlocked()) return false;
     setDragging(false);
-    if (!(await startUpload(files, source))) return false;
+    if (!(await startUpload(files))) return false;
     requestAnimationFrame(() => {
       if (mounted.current && !composer.current?.closest("[hidden]")) composer.current?.focus();
     });
     return true;
   };
-  const attachmentLines = attachments.map((attachment, index) =>
-    formatUploadLine(index + 1, attachment),
-  );
-  const outgoingMessage = attachmentLines.length
-    ? attachmentLines.join("\n") + (message.length ? "\n\n" + message : "")
-    : message;
-  const messageBytes = new TextEncoder().encode(outgoingMessage.replace(/\r\n?/g, "\n")).byteLength;
+  const outgoingMessage = formatAttachmentMessage(attachments, message);
+  const messageBytes = interactionMessageBytes(outgoingMessage);
   const messageTooLarge = messageBytes > MAX_INTERACTION_MESSAGE_BYTES;
   const messageIsBlank = !attachments.length && message.trim().length === 0;
   const send = async () => {
@@ -123,25 +111,6 @@ export function InteractionComposer({
           </button>
         </div>
       ) : null}
-      {uploadProgress ? (
-        <p className="interaction-upload-progress" role="status">
-          {uploadProgress}
-        </p>
-      ) : null}
-      {uploadError ? (
-        <div className="interaction-error" role="alert">
-          <span>
-            <RequestError error={uploadError} />
-          </span>
-          <button
-            type="button"
-            aria-label={t("dismissUploadError")}
-            onClick={() => setUploadError(null)}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
       <div
         hidden={!composerExpanded}
         className={`interaction-composer${dragging ? " interaction-composer-dragging" : ""}`}
@@ -172,13 +141,6 @@ export function InteractionComposer({
         }}
       >
         {dragging ? <p role="status">{t("dropFilesToUpload")}</p> : null}
-        <AttachmentList
-          attachments={attachments}
-          disabled={actionsDisabled || !!uploadProgress}
-          onRemove={(id) => {
-            if (!interactionSending) removeAttachment(id);
-          }}
-        />
         <div className="interaction-input-wrap">
           <textarea
             ref={composer}
@@ -197,39 +159,29 @@ export function InteractionComposer({
             onKeyDown={onKeyDown}
           />
           <div className="interaction-actions">
-            <div className="interaction-primary-actions">
-              <AttachmentMenu
-                key={sessionId}
-                actionsDisabled={actionsDisabled}
-                interactionSending={interactionSending}
-                uploadProgress={uploadProgress}
-                onFiles={uploadFiles}
-                onError={setUploadError}
-              />
-              <button
-                type="button"
-                className="interaction-send"
-                aria-label={t("send")}
-                title={t("send")}
-                aria-disabled={inputActionsDisabled || messageIsBlank || messageTooLarge}
-                onClick={() => void send().catch(() => undefined)}
+            <button
+              type="button"
+              className="interaction-send"
+              aria-label={t("send")}
+              title={t("send")}
+              aria-disabled={inputActionsDisabled || messageIsBlank || messageTooLarge}
+              onClick={() => void send().catch(() => undefined)}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M21.38 2.63 2.63 10.35l7.5 3.52 3.6 7.35 7.65-18.6z" />
-                  <path d="M10.13 13.88 21.38 2.63" />
-                </svg>
-              </button>
-            </div>
+                <path d="M21.38 2.63 2.63 10.35l7.5 3.52 3.6 7.35 7.65-18.6z" />
+                <path d="M10.13 13.88 21.38 2.63" />
+              </svg>
+            </button>
           </div>
         </div>
         {messageTooLarge ? (

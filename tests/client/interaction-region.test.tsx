@@ -74,7 +74,7 @@ describe("interaction region", () => {
     expect(screen.getByRole("textbox")).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Interrupt" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" }).parentElement).toHaveClass(
-      "interaction-primary-actions",
+      "interaction-actions",
     );
     expect(screen.queryByRole("button", { name: "Esc" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Terminal" })).toBeEnabled();
@@ -137,6 +137,8 @@ describe("interaction region", () => {
     screen.getByLabelText("Terminal content").focus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Input" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("button", { name: "Terminal" })).toHaveFocus();
 
@@ -429,7 +431,7 @@ it("keeps idle and working status visible and independent from the terminal prev
       const handlers = props(activity);
       render(<StatefulInteractionRegion {...handlers} />);
       const toggle = screen.getByRole("button", { name: "Terminal" });
-      const status = screen.getByText(activity === "idle" ? "Idle" : "Working");
+      const status = screen.getByRole("status", { name: activity === "idle" ? "Idle" : "Working" });
       expect(status).toBeVisible();
       expect(toggle).not.toContainElement(status);
       const expanded = toggle.getAttribute("aria-expanded");

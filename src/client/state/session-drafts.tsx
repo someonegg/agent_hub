@@ -50,14 +50,21 @@ export function useSessionDraft(sessionId: string) {
       ...current,
       attachments: current.attachments.filter((attachment) => attachment.id !== id),
     }));
-  const clearSentMessage = () => {
-    setDrafts((current) => {
-      // Compare edit identity, not text: a newer draft may contain the same text.
-      if (current.get(key) !== draft) return current;
-      const next = new Map(current);
-      next.delete(key);
-      return next;
-    });
+  const clearSent = (includeText: boolean) => {
+    if (!includeText && !attachments.length) return;
+    // Preserve edits made while the message was in flight, even if the text matches.
+    updateDraft((current) => ({
+      text: includeText && current === draft ? "" : current.text,
+      attachments: current.attachments.filter((item) => !attachments.includes(item)),
+    }));
   };
-  return { message, setMessage, attachments, addAttachment, removeAttachment, clearSentMessage };
+  return {
+    message,
+    setMessage,
+    attachments,
+    addAttachment,
+    removeAttachment,
+    clearSentMessage: () => clearSent(true),
+    clearSentAttachments: () => clearSent(false),
+  };
 }

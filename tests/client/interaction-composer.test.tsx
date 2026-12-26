@@ -3,12 +3,25 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
-import { InteractionComposer } from "../../src/client/components/InteractionComposer";
+import { InteractionComposer as Composer } from "../../src/client/components/InteractionComposer";
 import { updatePreferences } from "../../src/client/state/preferences";
+import { useSessionDraft } from "../../src/client/state/session-drafts";
+import { useAttachmentUpload } from "../../src/client/state/use-attachment-upload";
+
+function InteractionComposer(
+  props: Omit<React.ComponentProps<typeof Composer>, "draft" | "upload">,
+) {
+  const draft = useSessionDraft("composer-test");
+  const upload = useAttachmentUpload(
+    "composer-test",
+    props.actionsDisabled || !!props.interactionSending,
+    draft.addAttachment,
+  );
+  return <Composer {...props} draft={draft} upload={upload} />;
+}
 
 function props() {
   return {
-    sessionId: "composer-test",
     actionsDisabled: false,
     composerExpanded: true,
     composerFocusRequest: 0,
@@ -54,7 +67,7 @@ it("keeps Send focusable but blocks activation for blank input", async () => {
   const send = screen.getByRole("button", { name: "Send" });
   expect(send).toBeEnabled();
   expect(send).toHaveAttribute("aria-disabled", "true");
-  screen.getByRole("button", { name: "Attach files" }).focus();
+  textarea.focus();
   await user.tab();
   expect(send).toHaveFocus();
   await user.keyboard("{Enter}");
