@@ -13,7 +13,9 @@ import {
 import { MessageValidationError, normalizeMessage } from "../interaction/message.js";
 import type { ApiRouteHandler } from "./api-route-handler.js";
 import { isSameOrigin } from "./origin.js";
+import { invalid as invalidQuery } from "./query-params.js";
 import { readJsonObject, RequestBodyError } from "./request-body.js";
+import { HttpRouteError } from "./request-errors.js";
 import { sendEmpty, sendJson } from "./router.js";
 import { SESSION_ROOT, sessionPath } from "./session-path.js";
 
@@ -41,7 +43,7 @@ export function createSessionInteractionRoutes(
       } = sessionPath(url.pathname);
       if (operation === "terminal" && request.method === "GET") {
         if (!interaction?.captureTerminal) return interactionUnavailable(response);
-        if ([...url.searchParams].length) invalidBody("terminal does not accept query parameters");
+        if ([...url.searchParams].length) invalidQuery("terminal does not accept query parameters");
         sendJson(response, 200, await interaction.captureTerminal(id));
         return true;
       }
@@ -59,7 +61,7 @@ export function createSessionInteractionRoutes(
       }
       if (request.method !== "POST") return false;
       if (!isSameOrigin(request))
-        throw new RequestBodyError(
+        throw new HttpRouteError(
           403,
           "forbidden",
           "Cross-origin interaction requests are not allowed",

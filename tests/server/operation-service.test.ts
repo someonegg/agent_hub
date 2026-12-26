@@ -16,6 +16,7 @@ describe("observed management operations", () => {
     expect(() => service.create({ ...input, effort: "none" as unknown as "high" })).toThrow(
       /effort must/,
     );
+    expect(() => service.create({ ...input, taskName: "bad\nname" })).toThrow(/Task name/);
     const launch = { ...input, model: "first-model", effort: "high" } as const;
     const a = service.create(launch);
     expect(service.create({ ...launch, model: " first-model " }).operationId).toBe(a.operationId);

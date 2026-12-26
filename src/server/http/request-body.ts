@@ -1,22 +1,13 @@
 import type { IncomingMessage } from "node:http";
 
 import { MAX_INTERACTION_MESSAGE_BYTES } from "../../shared/interaction.js";
+import { HttpRouteError } from "./request-errors.js";
 
 const MAX_INTERACTION_JSON_BYTES = MAX_INTERACTION_MESSAGE_BYTES * 6 + 1_024;
 
-export class RequestBodyError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code:
-      | "invalid_json"
-      | "body_too_large"
-      | "invalid_session"
-      | "invalid_attachment"
-      | "forbidden"
-      | "not_found",
-    message: string,
-  ) {
-    super(message);
+export class RequestBodyError extends HttpRouteError {
+  constructor(status: number, code: "invalid_json" | "body_too_large", message: string) {
+    super(status, code, message);
   }
 }
 

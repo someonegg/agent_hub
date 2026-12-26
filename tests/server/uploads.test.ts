@@ -8,7 +8,7 @@ import { OggOutputFormat } from "mediabunny";
 import { describe, expect, it, vi } from "vitest";
 
 import { MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
-import { RequestBodyError } from "../../src/server/http/request-body.js";
+import { HttpRouteError } from "../../src/server/http/request-errors.js";
 import { sendJson } from "../../src/server/http/router.js";
 import {
   createUploadContentRoutes,
@@ -57,8 +57,8 @@ async function fixture(options?: UploadStoreOptions) {
       if (route.matches(url) && (await route.handle(request, response, url))) return;
       sendJson(response, 404, { error: { code: "not_found" } });
     } catch (error) {
-      sendJson(response, error instanceof RequestBodyError ? error.status : 500, {
-        error: { code: error instanceof RequestBodyError ? error.code : "internal_error" },
+      sendJson(response, error instanceof HttpRouteError ? error.status : 500, {
+        error: { code: error instanceof HttpRouteError ? error.code : "internal_error" },
       });
     }
   });

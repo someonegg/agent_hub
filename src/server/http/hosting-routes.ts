@@ -11,13 +11,15 @@ import { openRegularFile, sendBinaryFile } from "./binary-response.js";
 import { sendCompressedFile } from "./compression.js";
 import { mimeTypeForPath } from "./mime-types.js";
 import { isSameOrigin } from "./origin.js";
-import { decodePath, isMissingFile, reportRequestError, requestUrl } from "./request-errors.js";
+import {
+  decodePath,
+  HttpRouteError,
+  isMissingFile,
+  reportRequestError,
+  requestUrl,
+} from "./request-errors.js";
 import { type ApiRouter, type ApiRouterOptions, sendEmpty, sendJson } from "./router.js";
 import { applyResponsePolicy } from "./security.js";
-
-const crossOriginError = {
-  error: { code: "forbidden", message: "Cross-origin requests are not allowed" },
-};
 
 const ARTIFACT_DELETE_PATH = new RegExp(`^/api/v1/artifacts/(${ARTIFACT_ID_SOURCE})$`);
 const WEB_ARTIFACT_PATH = new RegExp(
@@ -47,8 +49,8 @@ async function handleHostingApi(
   const path = url.pathname;
   const head = request.method === "HEAD";
   if (path === "/api/v1/capabilities") {
-    if (request.method !== "GET") return false;
-    sendJson(response, 200, { hosting: Boolean(stores) });
+    if (request.method !== "GET" && !head) return false;
+    sendJson(response, 200, { hosting: Boolean(stores) }, head);
     return true;
   }
   if (path.startsWith("/api/v1/diffs")) {
@@ -56,7 +58,7 @@ async function handleHostingApi(
     const match = /^\/api\/v1\/diffs\/([^/]+)$/.exec(path);
     const entry = diffs && match && request.method === "GET" ? await diffs.get(match[1]) : null;
     if (diffs && match && request.method === "DELETE" && !isSameOrigin(request)) {
-      sendJson(response, 403, crossOriginError);
+      throw new HttpRouteError(403, "forbidden", "Cross-origin requests are not allowed");
     } else if (entry) {
       sendJson(response, 200, entry);
     } else if (
@@ -101,23 +103,27 @@ async function handleHostingApi(
     missing();
     return true;
   }
-  if (path === "/api/v1/artifacts" && request.method === "GET") {
+  if (path === "/api/v1/artifacts" && (request.method === "GET" || head)) {
     const groups = new Map<string, object[]>();
     for (const { artifact } of await store.entries()) {
       const list = groups.get(artifact.project) ?? [];
       list.push(artifact);
       groups.set(artifact.project, list);
     }
-    sendJson(response, 200, {
-      projects: [...groups].map(([directory, artifacts]) => ({ directory, artifacts })),
-    });
+    sendJson(
+      response,
+      200,
+      {
+        projects: [...groups].map(([directory, artifacts]) => ({ directory, artifacts })),
+      },
+      head,
+    );
     return true;
   }
   const deletion = ARTIFACT_DELETE_PATH.exec(path);
   if (deletion && request.method === "DELETE") {
     if (!isSameOrigin(request)) {
-      sendJson(response, 403, crossOriginError);
-      return true;
+      throw new HttpRouteError(403, "forbidden", "Cross-origin requests are not allowed");
     }
     if (await store.delete(deletion[1])) sendEmpty(response, 204);
     else missing();
@@ -127,15 +133,17 @@ async function handleHostingApi(
   return true;
 }
 
-export function createHostingRoutes(
+export function createHostingApiRoutes(stores?: HostingStores): ApiRouter {
+  return async (request, response) =>
+    handleHostingApi(request, response, requestUrl(request), stores);
+}
+
+export function createHostingContentRoutes(
   stores?: HostingStores,
   options: ApiRouterOptions = {},
 ): ApiRouter {
-  return async (request, response) => {
-    const url = requestUrl(request);
-    if (await handleHostingApi(request, response, url, stores)) return true;
-    return handleHostingContent(request, response, url, stores, options);
-  };
+  return async (request, response) =>
+    handleHostingContent(request, response, requestUrl(request), stores, options);
 }
 
 async function handleHostingContent(

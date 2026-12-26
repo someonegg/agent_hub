@@ -1,4 +1,10 @@
-export class HttpQueryError extends Error {}
+import { HttpRouteError } from "./request-errors.js";
+
+export class HttpQueryError extends HttpRouteError {
+  constructor(message: string) {
+    super(400, "invalid_query", message);
+  }
+}
 
 export function optional(params: URLSearchParams, name: string): string | undefined {
   const values = params.getAll(name);

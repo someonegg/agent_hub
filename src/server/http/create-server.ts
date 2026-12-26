@@ -23,10 +23,16 @@ import { LOOPBACK_HOST, type ServerConfig } from "../config.js";
 import type { UploadStore } from "../uploads/store.js";
 import { sendCompressedBuffer, sendCompressedFile } from "./compression.js";
 import { setFileETagAndCheckMatch } from "./file-etag.js";
-import { createHostingRoutes, createHostingStores, type HostingStores } from "./hosting-routes.js";
+import {
+  createHostingApiRoutes,
+  createHostingContentRoutes,
+  createHostingStores,
+  type HostingStores,
+} from "./hosting-routes.js";
 import { mimeTypeForPath } from "./mime-types.js";
 import {
   decodePath,
+  HttpRouteError,
   isMissingFile,
   MalformedRequestError,
   reportRequestError,
@@ -114,7 +120,8 @@ export function createServer(
   const hostingStores =
     options.hosting ??
     (config.hostingDirectory ? createHostingStores(config.hostingDirectory) : undefined);
-  const hosting = createHostingRoutes(hostingStores, options);
+  const hostingApi = createHostingApiRoutes(hostingStores);
+  const hostingContent = createHostingContentRoutes(hostingStores, options);
   const uploadContent = options.uploads
     ? createUploadContentRoutes(options.uploads, options)
     : undefined;
@@ -123,8 +130,9 @@ export function createServer(
     const headOnly = request.method === "HEAD";
 
     try {
-      if (!hub && (await hosting(request, response))) return;
+      if (!hub && (await hostingContent(request, response))) return;
       if (!hub && uploadContent && (await uploadContent(request, response))) return;
+      if (!hub && (await hostingApi(request, response))) return;
       if (await apiRouter(request, response)) return;
       if (standalone) {
         sendText(response, 404, "Not found", headOnly);
@@ -215,6 +223,15 @@ export function createServer(
       }
       sendText(response, 404, "Not found", headOnly);
     } catch (error) {
+      if (error instanceof HttpRouteError && !response.headersSent) {
+        sendJson(
+          response,
+          error.status,
+          { error: { code: error.code, message: error.message } },
+          headOnly,
+        );
+        return;
+      }
       if (!(error instanceof MalformedRequestError) || response.headersSent) {
         reportRequestError(request, response, error, options);
         return;
