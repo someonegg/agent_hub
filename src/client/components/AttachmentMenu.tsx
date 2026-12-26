@@ -65,9 +65,13 @@ export function AttachmentMenu({
     }
     if (event.key === "Tab") {
       event.preventDefault();
-      const next = attachmentButton.current?.parentElement?.querySelector<HTMLButtonElement>(
-        ".voice-instruction-trigger, button.context-window-indicator, .terminal-preview-toggle",
-      );
+      const button = attachmentButton.current;
+      const buttons = button?.parentElement
+        ? Array.from(
+            button.parentElement.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+          ).filter((candidate) => !attachmentMenu.current?.contains(candidate))
+        : [];
+      const next = button ? buttons[buttons.indexOf(button) + 1] : undefined;
       closeAttachments(event.shiftKey || !next);
       if (!event.shiftKey) next?.focus();
       return;
