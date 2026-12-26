@@ -1002,7 +1002,7 @@ async function capture(
     if (errors.length || (await demo.getByRole("alert").count()))
       throw new Error(errors.join("\n") || "Mobile error alert");
     if ((await composerToggle.getAttribute("aria-expanded")) !== "false")
-      throw new Error("Long conversations should start with the composer collapsed");
+      throw new Error("Sessions should start with the composer collapsed");
     await demo.evaluate(() => {
       const scroll = document.querySelector(".message-scroll");
       scroll.scrollTo({ top: scroll.scrollHeight, behavior: "instant" });

@@ -297,8 +297,8 @@ async function record(
       });
     });
     await demo.getByRole("button", { name: label("Create session"), exact: true }).press("Enter");
-    const composer = demo.getByRole("textbox", { name: label("Message to agent") });
-    await composer.waitFor();
+    const composerToggle = demo.getByRole("button", { name: label("Input"), exact: true });
+    await composerToggle.waitFor();
     await checkNode("mac", newSessionPath, macProject);
     if (!created) throw new Error("No session was created on mac");
     if ((await createTrigger.getAttribute("data-focus-restored")) === null)
@@ -312,6 +312,10 @@ async function record(
           ?.getAttribute("aria-expanded") === "true",
     );
     await capture(1200);
+    await composerToggle.click();
+    const composer = demo.getByRole("textbox", { name: label("Message to agent") });
+    await composer.waitFor();
+    await capture(400);
     await composer.click();
     for (const character of prompt) {
       await composer.pressSequentially(character);

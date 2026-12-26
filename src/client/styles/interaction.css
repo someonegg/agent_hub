@@ -38,6 +38,10 @@
 .context-window-indicator + .terminal-preview-toggle {
   margin-left: 12px;
 }
+.interaction-toolbar > .composer-toggle,
+.toolbar-session > .terminal-preview-toggle {
+  padding-inline: 10px;
+}
 .terminal-preview-toggle[aria-pressed="true"] {
   color: var(--current);
   background: color-mix(in srgb, var(--current) 9%, transparent);
@@ -65,7 +69,6 @@ button.context-window-indicator[aria-disabled="true"] {
 .interaction-toolbar > .composer-toggle {
   min-width: 52px;
   justify-content: flex-start;
-  padding-inline-start: 3px;
 }
 .interaction-attach {
   margin-inline: 4px;
@@ -82,6 +85,10 @@ button.context-window-indicator[aria-disabled="true"] {
 @media (width < 768px) {
   .composer-toggle {
     font-size: var(--text-small);
+  }
+  .interaction-toolbar > .composer-toggle,
+  .toolbar-session > .terminal-preview-toggle {
+    padding-inline: 5px;
   }
 }
 @container (width < 350px) {

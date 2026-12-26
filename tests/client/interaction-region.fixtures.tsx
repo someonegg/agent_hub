@@ -1,5 +1,5 @@
 import { type ComponentProps, useState } from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 import type { InteractionActivity } from "../../src/shared/api-contract";
@@ -28,6 +28,12 @@ export function props(activity: InteractionActivity = null) {
 
 export function getPreviewBody(toggle = screen.getByRole("button", { name: "Terminal" })) {
   return document.getElementById(toggle.getAttribute("aria-controls")!)!;
+}
+
+export function openComposer() {
+  const toggle = screen.getByRole("button", { name: "Input" });
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  return screen.getByRole("textbox", { name: "Message to agent" }) as HTMLTextAreaElement;
 }
 
 export function StatefulInteractionRegion(

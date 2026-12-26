@@ -170,8 +170,6 @@ export function SessionReader({
             contextCommand={live.contextCommand}
             contextWindow={context.session.contextWindow}
             sessionId={context.session.id}
-            messagesReady={!readerLoading}
-            hasMoreMessages={hasMore}
             onMessagePreview={showMessagePreview}
             previewAutoExpandKey={previewAutoExpandKey}
           />

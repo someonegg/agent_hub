@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 
-import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { InteractionRegion } from "../../src/client/components/InteractionRegion";
-import { setSessionComposerExpanded } from "../../src/client/state/composer-preferences";
 import { updatePreferences } from "../../src/client/state/preferences";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
-import { getPreviewBody, props, StatefulInteractionRegion } from "./interaction-region.fixtures";
+import {
+  getPreviewBody,
+  openComposer,
+  props,
+  StatefulInteractionRegion,
+} from "./interaction-region.fixtures";
 
 describe("interaction region", () => {
   it("preserves focus and timeline scroll on manual and automatic expansion, including before output arrives", async () => {
@@ -28,7 +31,7 @@ describe("interaction region", () => {
     const targetProps = { ...handlers, messageScroll, previewTarget };
     const { rerender } = render(<InteractionRegion {...targetProps} previewExpanded={false} />);
     const toggle = screen.getByRole("button", { name: "Terminal" });
-    const composer = screen.getByRole("textbox", { name: "Message to agent" });
+    const composer = openComposer();
 
     await user.click(composer);
     rerender(<InteractionRegion {...targetProps} previewExpanded />);
@@ -71,7 +74,8 @@ describe("interaction region", () => {
     const handlers = props();
     const user = userEvent.setup();
     const { rerender } = render(<StatefulInteractionRegion {...handlers} />);
-    expect(screen.getByRole("textbox")).toBeEnabled();
+    const composer = openComposer();
+    expect(composer).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Interrupt" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" }).parentElement).toHaveClass(
       "interaction-actions",
@@ -186,7 +190,7 @@ it("focuses the terminal for standalone slash commands except exit and quit", as
       const user = userEvent.setup();
       const handlers = props();
       render(<StatefulInteractionRegion {...handlers} />);
-      const textarea = screen.getByRole("textbox");
+      const textarea = openComposer();
       const toggle = screen.getByRole("button", { name: "Terminal" });
       if (alreadyOpen) await user.click(toggle);
       textarea.focus();
@@ -219,7 +223,7 @@ it("opens the terminal without taking focus back if the user moved on during del
   const handlers = props();
   render(<StatefulInteractionRegion {...handlers} />);
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox"), "/help");
+  await user.type(openComposer(), "/help");
   const toggle = screen.getByRole("button", { name: "Terminal" });
   handlers.onSendMessage.mockImplementationOnce(async () => toggle.focus());
   await user.click(screen.getByRole("button", { name: "Send" }));
@@ -239,7 +243,7 @@ it("keeps an expanded preview open and preserves edits made during delivery", as
   const view = render(<StatefulInteractionRegion {...handlers} />);
   const toggle = screen.getByRole("button", { name: "Terminal" });
   fireEvent.click(toggle);
-  const textarea = screen.getByRole("textbox");
+  const textarea = openComposer();
   textarea.focus();
   fireEvent.change(textarea, { target: { value: "/plan" } });
   fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
@@ -277,7 +281,7 @@ it("ignores composer Escape while preserving preview, focus and draft", async ()
       preview={{ revision: "1", content: "output", capturedAt: "now", truncated: false }}
     />,
   );
-  const input = screen.getByRole("textbox");
+  const input = openComposer();
   await user.click(input);
   await user.type(input, "unfinished draft");
   await user.keyboard("{Escape}");
@@ -315,11 +319,12 @@ it("preserves editing and unrelated keyboard actions and blocks sends while busy
   for (const key of ["Enter", "Escape", "0", "9"]) {
     expect(fireEvent.keyDown(body, { key, keyCode: 229 })).toBe(true);
   }
-  expect(fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowUp" })).toBe(true);
+  const composer = openComposer();
+  expect(fireEvent.keyDown(composer, { key: "ArrowUp" })).toBe(true);
   expect(
     fireEvent.keyDown(screen.getByRole("button", { name: "Terminal" }), { key: "Enter" }),
   ).toBe(true);
-  expect(fireEvent.keyDown(screen.getByRole("textbox"), { key: "1" })).toBe(true);
+  expect(fireEvent.keyDown(composer, { key: "1" })).toBe(true);
   expect(handlers.onSendKeys).not.toHaveBeenCalled();
   fireEvent.click(body);
   expect(body).toHaveFocus();
@@ -343,9 +348,9 @@ describe("session drafts", () => {
 
   it("restores independent drafts after session remounts and clears only successful sends", async () => {
     const view = render(session("a"));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft a" } });
+    fireEvent.change(openComposer(), { target: { value: "draft a" } });
     view.rerender(session("b"));
-    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(openComposer()).toHaveValue("");
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft b" } });
     view.rerender(session("a"));
     expect(screen.getByRole("textbox")).toHaveValue("draft a");
@@ -369,10 +374,10 @@ describe("session drafts", () => {
             }),
         );
         const view = render(session("a", handlers));
-        fireEvent.change(screen.getByRole("textbox"), { target: { value: "sent draft" } });
+        fireEvent.change(openComposer(), { target: { value: "sent draft" } });
         fireEvent.click(screen.getByRole("button", { name: /^Send$/ }));
         view.rerender(session("b"));
-        fireEvent.change(screen.getByRole("textbox"), { target: { value: "draft b" } });
+        fireEvent.change(openComposer(), { target: { value: "draft b" } });
         if (edit) {
           view.rerender(session("a"));
           fireEvent.change(screen.getByRole("textbox"), { target: { value: "new draft" } });
@@ -399,7 +404,7 @@ it("preserves drafts and expanded preview across language changes and independen
       <StatefulInteractionRegion {...callbacks} />
     </SessionDraftProvider>,
   );
-  const composer = screen.getByRole("textbox", { name: "Message to agent" });
+  const composer = openComposer();
   const draft = "Keep this draft /original/path";
   fireEvent.change(composer, { target: { value: draft } });
   await user.click(screen.getByRole("button", { name: "Terminal" }));
@@ -449,154 +454,49 @@ it("keeps idle and working status visible and independent from the terminal prev
 });
 
 describe("composer entry state", () => {
-  function session(id: string, long = false, ready = true) {
+  function session(id: string) {
     return (
       <SessionDraftProvider>
-        <InteractionRegion
-          {...props()}
-          key={id}
-          sessionId={id}
-          previewExpanded={false}
-          messagesReady={ready}
-          hasMoreMessages={long}
-        />
+        <InteractionRegion {...props()} key={id} sessionId={id} previewExpanded={false} />
       </SessionDraftProvider>
     );
   }
 
-  it("persists manual choices across provider replacement without saving drafts and applies resumed expansion", () => {
-    const view = render(session("persisted"));
+  it("starts collapsed by default, persists manual choices without saving drafts, and expands for unsent drafts", () => {
+    const view = render(session("a"));
+    expect(screen.getByRole("button", { name: "Input" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+    // Expanding focuses the composer and persists per session without stealing focus on reentry.
+    fireEvent.click(screen.getByRole("button", { name: "Input" }));
+    expect(screen.getByRole("textbox")).toHaveFocus();
+    view.rerender(session("b"));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    view.rerender(session("a"));
+    expect(screen.getByRole("textbox")).toBeVisible();
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+
+    // Collapsing persists across provider replacement without storing draft text.
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "memory only" } });
     fireEvent.click(screen.getByRole("button", { name: "Input" }));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     view.unmount();
     expect(sessionStorage.getItem("ahub.browser-state.v1")).not.toContain("memory only");
-    render(session("persisted"));
+    const remounted = render(session("a"));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.getByRole("textbox")).toHaveValue("");
+    remounted.unmount();
 
-    cleanup();
-    sessionStorage.clear();
-
-    const resumed = render(session("resumed", true));
-    const toggle = screen.getByRole("button", { name: "Input" });
-    // Save an explicit collapsed choice.
-    fireEvent.click(toggle);
-    fireEvent.click(toggle);
-    toggle.focus();
-    act(() => setSessionComposerExpanded("resumed", true));
-    expect(screen.getByRole("textbox")).toBeVisible();
-    expect(screen.getByRole("textbox")).not.toHaveFocus();
-    resumed.unmount();
-    render(session("resumed", true));
-    expect(screen.getByRole("textbox")).toBeVisible();
-  });
-
-  it("resolves automatic defaults, explicit choices, message readiness, and unsent drafts", () => {
-    const shortView = render(session("short"));
-    expect(screen.getByRole("textbox")).not.toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: "Input" }));
-    shortView.rerender(session("other"));
-    expect(screen.getByRole("textbox")).toBeVisible();
-    shortView.rerender(session("short"));
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Input" }));
-    expect(screen.getByRole("textbox")).toHaveFocus();
-    shortView.rerender(session("other"));
-    shortView.rerender(session("short", true));
-    expect(screen.getByRole("textbox")).toBeVisible();
-    expect(screen.getByRole("textbox")).not.toHaveFocus();
-
-    cleanup();
-    sessionStorage.clear();
-
-    const automaticView = render(session("automatic"));
-    expect(screen.getByRole("textbox")).toBeVisible();
-    automaticView.rerender(session("other"));
-    automaticView.rerender(session("automatic", true));
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-
-    cleanup();
-    sessionStorage.clear();
-
-    const longView = render(session("long", false, false));
-    longView.rerender(session("long", true));
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    longView.rerender(session("long", false));
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Input" }));
-    longView.rerender(session("other"));
-    longView.rerender(session("long", true));
-    expect(screen.getByRole("textbox")).toBeVisible();
-
-    cleanup();
-    sessionStorage.clear();
-
+    // Unsent drafts expand the composer on reentry even after a manual collapse.
     const draftView = render(session("draft"));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "unsent" } });
+    fireEvent.change(openComposer(), { target: { value: "unsent" } });
     fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     draftView.rerender(session("other"));
-    draftView.rerender(session("draft", true));
+    draftView.rerender(session("draft"));
     expect(screen.getByRole("textbox")).toHaveValue("unsent");
     expect(screen.getByRole("textbox")).not.toHaveFocus();
-  });
-
-  it("bases automatic expansion on rendered message height rather than message count or scroll overflow", () => {
-    let clientHeight = 400;
-    let timelineBottom = 800;
-    const height = vi
-      .spyOn(HTMLElement.prototype, "clientHeight", "get")
-      .mockImplementation(() => clientHeight);
-    const scrollHeight = vi
-      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
-      .mockReturnValue(400);
-    const bounds = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: HTMLElement) {
-        return {
-          top: 0,
-          bottom: this.classList.contains("timeline") ? timelineBottom : clientHeight,
-        } as DOMRect;
-      });
-    const renderComposer = (messages: ReactNode, previewExpanded = false) => {
-      const messageScroll = render(<div className="message-scroll">{messages}</div>).container
-        .firstElementChild as HTMLElement;
-      return render(
-        <InteractionRegion
-          {...props()}
-          messageScroll={messageScroll}
-          previewExpanded={previewExpanded}
-        />,
-      );
-    };
-    try {
-      const tallView = renderComposer(
-        <ol className="timeline">
-          <li>A single long message</li>
-        </ol>,
-      );
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-      tallView.unmount();
-
-      clientHeight = 200;
-      timelineBottom = 180;
-      const fittingView = renderComposer(
-        <ol className="timeline">
-          <li>Short message</li>
-        </ol>,
-        true,
-      );
-      expect(screen.getByRole("textbox")).toBeVisible();
-      fittingView.unmount();
-
-      renderComposer(<p>This session has no messages yet.</p>);
-      expect(screen.getByRole("textbox")).toBeVisible();
-    } finally {
-      height.mockRestore();
-      scrollHeight.mockRestore();
-      bounds.mockRestore();
-    }
   });
 
   it("renders a compact context window token count with full tooltip details", () => {

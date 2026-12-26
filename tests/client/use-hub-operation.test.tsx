@@ -7,8 +7,6 @@ import type { HubOperation } from "../../src/shared/api-contract";
 
 import { api, ApiClientError } from "../../src/client/api/client";
 import { CreateSession } from "../../src/client/components/CreateSessionDialog";
-import { browserStorage } from "../../src/client/state/browser-storage";
-import { setSessionComposerExpanded } from "../../src/client/state/composer-preferences";
 import { useHubOperation } from "../../src/client/state/use-hub-operation";
 import { flushClientTimers as flush, resetClientTestState } from "./client-test-state";
 import { SESSION_ID } from "./session.fixtures";
@@ -24,52 +22,6 @@ const pending: HubOperation = {
   createdAt: "2026-10-16T00:00:00Z",
   updatedAt: "2026-10-16T00:00:00Z",
 };
-
-it("sets composer expansion according to operation mode and status", async () => {
-  const cases = [
-    ["resume", "succeeded", "true"],
-    ["resume", "pending", "false"],
-    ["resume", "failed", "false"],
-    ["new", "succeeded", "false"],
-  ] as const;
-  for (const [mode, status, expected] of cases) {
-    try {
-      setSessionComposerExpanded(SESSION_ID, false);
-      const onSuccess = vi.fn(() => {
-        expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe(expected);
-      });
-      const { result } = renderHook(() => useHubOperation(SESSION_ID, onSuccess));
-      await act(async () => {
-        await result.current.start(async () => ({
-          ...pending,
-          mode,
-          status,
-          sessionId: SESSION_ID,
-        }));
-      });
-      expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe(expected);
-      expect(onSuccess).toHaveBeenCalledTimes(status === "succeeded" ? 1 : 0);
-    } finally {
-      resetClientTestState();
-    }
-  }
-});
-
-it("expands the resumed target after recovering an operation from sessionStorage", async () => {
-  setSessionComposerExpanded(SESSION_ID, false);
-  sessionStorage.setItem("ahub.operation.create", pending.operationId);
-  vi.spyOn(api, "operation").mockResolvedValue({
-    ...pending,
-    mode: "resume",
-    status: "succeeded",
-    sessionId: SESSION_ID,
-  });
-  const onSuccess = vi.fn();
-  renderHook(() => useHubOperation("create", onSuccess));
-  await flush();
-  expect(onSuccess).toHaveBeenCalledTimes(1);
-  expect(browserStorage.getItem(`ahub.composer-expanded.${SESSION_ID}`)).toBe("true");
-});
 
 it("hides attach until the server supplies it and stops polling after a terminal response", async () => {
   vi.useFakeTimers();

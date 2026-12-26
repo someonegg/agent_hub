@@ -16,8 +16,6 @@ interface SessionInteractionProps {
   contextCommand?: string;
   contextWindow?: SessionContextWindow | null;
   sessionId: string;
-  messagesReady?: boolean;
-  hasMoreMessages?: boolean;
   onMessagePreview?: (message: string) => () => void;
   previewAutoExpandKey?: string | null;
 }
@@ -35,8 +33,6 @@ function SessionInteractionPanel({
   contextCommand,
   contextWindow = null,
   sessionId,
-  messagesReady,
-  hasMoreMessages,
   onMessagePreview,
   previewAutoExpandKey = null,
 }: SessionInteractionProps) {
@@ -67,8 +63,6 @@ function SessionInteractionPanel({
   return (
     <InteractionRegion
       sessionId={sessionId}
-      messagesReady={messagesReady}
-      hasMoreMessages={hasMoreMessages}
       dockTarget={dockTarget}
       previewTarget={previewTarget}
       messageScroll={messageScroll}

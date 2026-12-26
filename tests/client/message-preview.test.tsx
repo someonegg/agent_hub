@@ -29,6 +29,8 @@ const reader = (context = page) => (
 const preview = () => screen.queryByRole("list", { name: "Pending" });
 async function send(message = "Show this immediately") {
   const user = userEvent.setup();
+  const toggle = screen.getByRole("button", { name: "Input" });
+  if (toggle.getAttribute("aria-expanded") !== "true") await user.click(toggle);
   await user.type(screen.getByRole("textbox", { name: "Message to agent" }), message);
   await user.click(screen.getByRole("button", { name: "Send" }));
 }

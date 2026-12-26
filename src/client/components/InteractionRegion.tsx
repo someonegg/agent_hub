@@ -12,7 +12,10 @@ import type { SessionContextWindow } from "../../shared/domain";
 
 import { t } from "../i18n";
 import { LocalizedError } from "../i18n/localized-error";
-import { useSessionComposerPreference } from "../state/composer-preferences";
+import {
+  getSessionComposerExpanded,
+  setSessionComposerExpanded,
+} from "../state/composer-preferences";
 import { type DraftAttachment, useSessionDraft } from "../state/session-drafts";
 import { useAttachmentUpload } from "../state/use-attachment-upload";
 import { formatVoiceInstructionMessage, interactionMessageBytes } from "../upload-lines";
@@ -27,8 +30,6 @@ import { TerminalPreview } from "./TerminalPreview";
 
 interface InteractionRegionProps {
   sessionId: string;
-  messagesReady?: boolean;
-  hasMoreMessages?: boolean;
   dockTarget?: HTMLElement | null;
   previewTarget?: HTMLElement | null;
   messageScroll?: HTMLElement | null;
@@ -56,8 +57,6 @@ interface InteractionRegionProps {
 
 export function InteractionRegion({
   sessionId,
-  messagesReady = true,
-  hasMoreMessages = false,
   dockTarget,
   previewTarget,
   messageScroll,
@@ -82,40 +81,13 @@ export function InteractionRegion({
   onTogglePreview,
 }: InteractionRegionProps) {
   useTranslation();
-  const preference = useSessionComposerPreference(sessionId);
   const draft = useSessionDraft(sessionId);
   const { attachments } = draft;
   const hasDraft = draft.message.length > 0 || attachments.length > 0;
-  const [composerExpanded, setComposerExpanded] = useState<boolean | null>(null);
+  const [composerExpanded, setComposerExpanded] = useState(
+    () => hasDraft || getSessionComposerExpanded(sessionId),
+  );
   const [composerFocusRequest, setComposerFocusRequest] = useState(0);
-  const inputExpanded = composerExpanded ?? true;
-  const previousPreference = useRef(preference.expanded);
-  useLayoutEffect(() => {
-    if (previousPreference.current === preference.expanded) return;
-    previousPreference.current = preference.expanded;
-    if (preference.expanded !== undefined) setComposerExpanded(preference.expanded);
-  }, [preference.expanded]);
-  useLayoutEffect(() => {
-    if (composerExpanded !== null || !messagesReady) return;
-    const scroll = messageScroll;
-    const timeline = scroll?.querySelector<HTMLElement>(".timeline");
-    const longConversation =
-      hasMoreMessages ||
-      (!!scroll &&
-        !!timeline &&
-        scroll.scrollTop +
-          timeline.getBoundingClientRect().bottom -
-          scroll.getBoundingClientRect().top >
-          scroll.clientHeight);
-    setComposerExpanded(hasDraft || (preference.expanded ?? !longConversation));
-  }, [
-    composerExpanded,
-    messagesReady,
-    hasMoreMessages,
-    hasDraft,
-    preference.expanded,
-    messageScroll,
-  ]);
   const scrollToEnd = () => {
     if (messageScroll) {
       setScrollTopInstant(messageScroll, messageScroll.scrollHeight, "restore");
@@ -266,11 +238,11 @@ export function InteractionRegion({
         <button
           type="button"
           className="composer-toggle"
-          aria-expanded={inputExpanded}
+          aria-expanded={composerExpanded}
           onClick={() => {
-            const expanded = !inputExpanded;
+            const expanded = !composerExpanded;
             setComposerExpanded(expanded);
-            preference.setExpanded(expanded);
+            setSessionComposerExpanded(sessionId, expanded);
             if (expanded) setComposerFocusRequest((value) => value + 1);
           }}
         >
@@ -282,7 +254,7 @@ export function InteractionRegion({
             fill="currentColor"
             aria-hidden="true"
           >
-            <path d={inputExpanded ? "M0 2h8L4 6z" : "M2 0v8l4-4z"} />
+            <path d={composerExpanded ? "M0 2h8L4 6z" : "M2 0v8l4-4z"} />
           </svg>
           <span>{t("inputArea")}</span>
         </button>
@@ -293,7 +265,7 @@ export function InteractionRegion({
           uploadProgress={uploadProgress}
           onFiles={async (files, source) => {
             const uploaded = await upload.uploadFiles(files, source);
-            if (uploaded && inputExpanded) setComposerFocusRequest((value) => value + 1);
+            if (uploaded && composerExpanded) setComposerFocusRequest((value) => value + 1);
             return uploaded;
           }}
           onError={setUploadError}
@@ -379,7 +351,7 @@ export function InteractionRegion({
           upload={upload}
           actionsDisabled={actionsDisabled}
           interactionSending={interactionSending}
-          composerExpanded={inputExpanded}
+          composerExpanded={composerExpanded}
           composerFocusRequest={composerFocusRequest}
           error={error}
           errorDetail={errorDetail}
