@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { api, ApiClientError } from "../../src/client/api/client";
 import { SessionInteraction } from "../../src/client/components/SessionInteraction";
 import { useSessionInteraction } from "../../src/client/state/use-session-interaction";
+import { openComposer } from "./interaction-region.fixtures";
 
 // @vitest-environment jsdom
 
@@ -37,7 +38,7 @@ describe("session interaction state", () => {
     );
     const { rerender } = render(<SessionInteraction sessionId="session-a" />);
     const send = (message: string) => {
-      fireEvent.change(screen.getByRole("textbox", { name: "Message to agent" }), {
+      fireEvent.change(openComposer(), {
         target: { value: message },
       });
       fireEvent.click(screen.getByRole("button", { name: "Send" }));

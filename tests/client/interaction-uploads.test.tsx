@@ -9,6 +9,7 @@ import type { UploadAttachment } from "../../src/shared/uploads";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 import {
   getPreviewBody,
+  openComposer,
   props,
   StatefulInteractionRegion,
   uploadResult,
@@ -38,7 +39,7 @@ describe("composer uploads", () => {
       .mockResolvedValueOnce(uploadResult("/tmp/two.txt"));
     const handlers = props();
     render(<StatefulInteractionRegion {...handlers} />);
-    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const input = openComposer();
     fireEvent.change(input, { target: { value: "before replace after" } });
     input.setSelectionRange(7, 14);
     fireEvent.paste(input, {
@@ -93,7 +94,7 @@ describe("composer uploads", () => {
       .mockResolvedValueOnce(uploadResult("/tmp/one.txt"))
       .mockRejectedValueOnce(new Error("Disk full"));
     render(<StatefulInteractionRegion {...props()} />);
-    const input = screen.getByRole("textbox");
+    const input = openComposer();
     fireEvent.drop(input, {
       dataTransfer: { files: [1, 2, 3].map((n) => new File(["x"], `${n}.txt`)), items: [] },
     });
@@ -115,7 +116,7 @@ describe("composer uploads", () => {
         }),
     );
     const view = render(<StatefulInteractionRegion {...props()} />);
-    fireEvent.paste(screen.getByRole("textbox"), {
+    fireEvent.paste(openComposer(), {
       clipboardData: { files: [new File(["x"], "a.txt")] },
     });
     const signal = upload.mock.calls[0]![1];
@@ -123,7 +124,7 @@ describe("composer uploads", () => {
     expect(signal.aborted).toBe(true);
     render(<StatefulInteractionRegion {...props()} />);
     await act(async () => finish(uploadResult("/tmp/old.txt")));
-    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(openComposer()).toHaveValue("");
     upload.mockRestore();
   });
 
@@ -132,7 +133,7 @@ describe("composer uploads", () => {
     const upload = vi.spyOn(api, "upload");
     try {
       render(<StatefulInteractionRegion {...props()} />);
-      const input = screen.getByRole("textbox");
+      const input = openComposer();
       expect(
         fireEvent.paste(input, { clipboardData: { files: [], getData: () => "/local/file.txt" } }),
       ).toBe(true);
@@ -167,7 +168,7 @@ it("adds a MIME extension to clipboard images and refuses new uploads while busy
       }),
   );
   render(<StatefulInteractionRegion {...props()} />);
-  const input = screen.getByRole("textbox");
+  const input = openComposer();
   const clipboard = {
     clipboardData: { files: [new File(["pixels"], "clipboard", { type: "image/png" })] },
   };
@@ -212,7 +213,7 @@ describe("image attachments", () => {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Draft" } });
+    fireEvent.change(openComposer(), { target: { value: "Draft" } });
     await user.click(trigger);
     await user.keyboard("{Tab}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -229,7 +230,7 @@ describe("image attachments", () => {
     const user = userEvent.setup();
     const handlers = props();
     render(<StatefulInteractionRegion {...handlers} />);
-    const composer = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const composer = openComposer();
     const camera = screen.getByLabelText("Take photo") as HTMLInputElement;
     const gallery = screen.getByLabelText("Choose images") as HTMLInputElement;
     const files = screen.getByLabelText("Choose files") as HTMLInputElement;
@@ -332,7 +333,7 @@ describe("image attachments", () => {
     view.rerender(<StatefulInteractionRegion {...props()} key="second" />);
     expect(signal.aborted).toBe(true);
     await act(async () => finish(uploadResult("/tmp/old.jpg")));
-    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(openComposer()).toHaveValue("");
     upload.mockRestore();
   });
 });
@@ -353,6 +354,7 @@ it("previews, removes and releases image resources, falling back for undecodable
   expect(screen.getByText("Preview unavailable")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Remove photo.png" }));
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+  openComposer();
   expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
   view.unmount();
   upload.mockRestore();
@@ -375,7 +377,6 @@ it("retains attachment drafts across sessions and failed sends, enforces message
       target: { files: [new File(["report"], "report.txt")] },
     });
     await screen.findByRole("button", { name: "Remove report.txt" });
-    fireEvent.click(screen.getByRole("button", { name: "Input" }));
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     view.rerender(session("b"));
     expect(screen.queryByRole("button", { name: "Remove report.txt" })).not.toBeInTheDocument();
@@ -398,7 +399,7 @@ it("retains attachment drafts across sessions and failed sends, enforces message
       target: { files: [new File(["x"], "report.txt")] },
     });
     await screen.findByRole("button", { name: "Remove report.txt" });
-    fireEvent.change(screen.getByRole("textbox"), {
+    fireEvent.change(openComposer(), {
       target: { value: "a".repeat(MAX_INTERACTION_MESSAGE_BYTES) },
     });
     const send = screen.getByRole("button", { name: "Send" });
@@ -506,7 +507,7 @@ it("sends voice instructions directly from the toolbar without expanding the com
     </SessionDraftProvider>,
   );
 
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "keep my draft" } });
+  fireEvent.change(openComposer(), { target: { value: "keep my draft" } });
   await user.click(screen.getByRole("button", { name: "Input" }));
   const trigger = screen.getByRole("button", { name: "Attach files" });
   const voiceButton = screen.getByRole("button", { name: "Voice instruction" });

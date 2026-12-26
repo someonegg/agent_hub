@@ -7,6 +7,7 @@ import type { InteractionActivity } from "../../src/shared/api-contract";
 import { api, ApiClientError } from "../../src/client/api/client";
 import { SessionInteraction } from "../../src/client/components/SessionInteraction";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
+import { openComposer } from "./interaction-region.fixtures";
 import { mockAudioRecorder } from "./mock-audio-recorder";
 
 vi.mock("../../src/client/api/terminal-preview", () => ({
@@ -32,7 +33,7 @@ it.each(["message_not_submitted", "interaction_failed"])(
         <SessionInteraction sessionId="session-a" onMessagePreview={optimistic} />
       </SessionDraftProvider>,
     );
-    const composer = screen.getByRole("textbox", { name: "Message to agent" });
+    const composer = openComposer();
     fireEvent.change(composer, { target: { value: "draft" } });
     fireEvent.change(screen.getByLabelText("Choose files"), {
       target: { files: [new File(["report"], "report.txt")] },
@@ -72,7 +73,7 @@ it.each(["message", "keys", "interrupt"] as const)(
         <SessionInteraction sessionId="session-a" />
       </SessionDraftProvider>,
     );
-    const composer = screen.getByRole("textbox", { name: "Message to agent" });
+    const composer = openComposer();
     fireEvent.change(composer, { target: { value: "draft" } });
     fireEvent.change(screen.getByLabelText("Choose files"), {
       target: { files: [new File(["report"], "report.txt")] },
@@ -145,7 +146,7 @@ it("runs the context shortcut in every activity state, preserving drafts and foc
   const label = "Context window: 50 / 100 tokens (50%)";
   const shortcut = screen.getByRole("button", { name: label });
   expect(shortcut).toHaveAttribute("title", label);
-  const composer = screen.getByRole("textbox");
+  const composer = openComposer();
   fireEvent.change(composer, { target: { value: "draft" } });
   for (const [index, activity] of (["unknown", "working", "idle"] as const).entries()) {
     rerender(panel(activity));
@@ -189,7 +190,7 @@ it("shows the terminal silently on shortcut failure and respects focus changes d
   expect(shortcut).toHaveFocus();
   fireEvent.click(shortcut);
   expect(send).toHaveBeenCalledTimes(2);
-  const composer = screen.getByRole("textbox");
+  const composer = openComposer();
   composer.focus();
   await act(async () => finish());
   expect(screen.getByRole("button", { name: "Terminal" })).toHaveAttribute("aria-expanded", "true");
@@ -201,7 +202,7 @@ it("clears a preview command and focuses the terminal even when delivery fails",
     new ApiClientError(409, "message_not_submitted", "failed"),
   );
   render(<SessionInteraction sessionId="commands" />);
-  const composer = screen.getByRole("textbox");
+  const composer = openComposer();
   composer.focus();
   fireEvent.change(composer, { target: { value: "/status" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
