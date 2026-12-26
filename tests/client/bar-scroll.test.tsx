@@ -18,6 +18,7 @@ import {
 } from "../../src/client/components/session-turns";
 import { SessionReader } from "../../src/client/components/SessionReader";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
+import { formatUploadLine, formatVoiceInstructionMessage } from "../../src/client/upload-lines";
 import { baseSession, UPDATE_REVISION } from "./session.fixtures";
 
 // @vitest-environment jsdom
@@ -241,7 +242,17 @@ function makeThreeTurns() {
 describe("session turn indexing and navigation", () => {
   it("groups consecutive user messages into one turn and ignores assistant and user_input items", () => {
     const sessionId = "session-turns-1";
-    const uploadLine = `1. /tmp/${sessionId}/11111111-1111-4111-8111-111111111111.png (upload: "screen.png", image/png)`;
+    const image = {
+      path: `/tmp/${sessionId}/11111111-1111-4111-8111-111111111111.png`,
+      filename: "screen.png",
+      type: "image/png",
+    };
+    const recording = {
+      path: `/tmp/${sessionId}/22222222-2222-4222-8222-222222222222.weba`,
+      filename: "recording.weba",
+      type: "audio/webm",
+    };
+    const uploadLine = formatUploadLine(1, image);
     const items: TimelineItem[] = [
       makeMessage(1, "assistant", "Leading assistant intro"),
       makeMessage(2, "user", "## First prompt\nwith `__init__` and `2 * 3` and **bold** _item_"),
@@ -262,10 +273,14 @@ describe("session turn indexing and navigation", () => {
       makeMessage(9, "user", uploadLine),
       makeMessage(10, "assistant", "Reply three"),
       makeMessage(11, "user", `${"a".repeat(78)}😀tail`),
+      makeMessage(12, "assistant", "Reply four"),
+      makeMessage(13, "user", formatVoiceInstructionMessage(recording, [])),
+      makeMessage(14, "assistant", "Reply five"),
+      makeMessage(15, "user", formatVoiceInstructionMessage(recording, [image])),
     ];
 
     const turns = buildSessionTurns(items, sessionId);
-    expect(turns).toHaveLength(4);
+    expect(turns).toHaveLength(6);
     expect(turns[0]).toMatchObject({
       index: 0,
       number: 1,
@@ -298,6 +313,8 @@ describe("session turn indexing and navigation", () => {
       summary: `${"a".repeat(78)}…`,
       messageCount: 1,
     });
+    expect(turns[4]?.summary).toBe("[Voice instruction]");
+    expect(turns[5]?.summary).toBe("[Voice instruction +1]");
 
     for (const [ordinal, expected] of [
       [1, 0],
@@ -307,7 +324,9 @@ describe("session turn indexing and navigation", () => {
       [8, 1],
       [9, 2],
       [11, 3],
-      [99, 3],
+      [13, 4],
+      [15, 5],
+      [99, 5],
     ] as const) {
       expect(findTurnIndexByOrdinal(turns, ordinal), String(ordinal)).toBe(expected);
     }
