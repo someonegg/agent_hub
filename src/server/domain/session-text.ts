@@ -2,6 +2,12 @@ import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
 
+import {
+  isUploadAudio,
+  isVoiceRecordingInstruction,
+  VOICE_INSTRUCTION_TITLE,
+} from "../../shared/uploads.js";
+
 export const MAX_PREVIEW_CHARS = 256;
 export const MAX_SESSION_TITLE_CHARS = 80;
 const MAX_TITLE_HEADING_DEPTH = 64;
@@ -33,11 +39,24 @@ export function sessionTitleFromMarkdown(value: string): string | null {
     const restNodes = tree.children.slice(firstNonListIndex);
     const restOffset = restNodes[0]?.position?.start.offset;
     const restFallback = restOffset === undefined ? null : value.slice(restOffset);
+    if (
+      restFallback !== null &&
+      isVoiceRecordingInstruction(restFallback) &&
+      hasLeadingAudioUpload(value)
+    ) {
+      return VOICE_INSTRUCTION_TITLE;
+    }
     const restTitle = normalizeSessionTitle(firstTitleHeadingInNodes(restNodes, 1) ?? restFallback);
     if (restTitle !== null) return restTitle;
   }
   const heading = firstTitleHeading(tree, 0);
   return normalizeSessionTitle(heading ?? value);
+}
+
+function hasLeadingAudioUpload(value: string): boolean {
+  const firstLine = value.trimStart().split(/\r?\n/, 1)[0] ?? "";
+  const match = /^1\.\s+.+\(upload:\s*"(?:[^"\\]|\\.)+",\s*([^)\r\n]+)\)$/.exec(firstLine);
+  return match !== null && isUploadAudio(match[1]!);
 }
 
 function firstTitleHeading(node: Nodes, depth: number): string | null {

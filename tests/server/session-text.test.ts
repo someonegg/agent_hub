@@ -5,6 +5,7 @@ import {
   sessionTitleFromMarkdown,
   truncateText,
 } from "../../src/server/domain/session-text.js";
+import { VOICE_INSTRUCTION_TITLE, VOICE_RECORDING_INSTRUCTION } from "../../src/shared/uploads.js";
 
 describe("session title text", () => {
   it("does not split a UTF-16 surrogate pair at the code-unit limit", () => {
@@ -63,6 +64,18 @@ describe("session title text", () => {
       [
         '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
         '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
+      ],
+      [
+        `1. /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n\n${VOICE_RECORDING_INSTRUCTION}`,
+        VOICE_INSTRUCTION_TITLE,
+      ],
+      [
+        `1. /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm;codecs=opus)\n2. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n${VOICE_RECORDING_INSTRUCTION}`,
+        VOICE_INSTRUCTION_TITLE,
+      ],
+      [
+        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n${VOICE_RECORDING_INSTRUCTION}`,
+        VOICE_RECORDING_INSTRUCTION.slice(0, MAX_SESSION_TITLE_CHARS),
       ],
       ["- # Heading in list-only message", "Heading in list-only message"],
     ];

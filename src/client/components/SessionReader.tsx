@@ -65,9 +65,10 @@ export function SessionReader({
   useVisualViewportSync(reader);
   const { items, interaction } = context;
   const live = liveInteraction(interaction);
+  const voiceInstructionLabel = t("voiceInstruction");
   const turns = useMemo(
-    () => buildSessionTurns(items, context.session.id),
-    [items, context.session.id],
+    () => buildSessionTurns(items, context.session.id, voiceInstructionLabel),
+    [items, context.session.id, voiceInstructionLabel],
   );
   const [preview, setPreview] = useState<{
     sessionId: string;

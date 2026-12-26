@@ -1,4 +1,12 @@
-import { ATTACHMENT_ID_SOURCE, UPLOAD_EXTENSION_SOURCE } from "../shared/uploads";
+import {
+  ATTACHMENT_ID_SOURCE,
+  isUploadAudio,
+  isVoiceRecordingInstruction,
+  UPLOAD_EXTENSION_SOURCE,
+  VOICE_RECORDING_INSTRUCTION,
+} from "../shared/uploads";
+
+export { VOICE_RECORDING_INSTRUCTION };
 
 const MIME_TYPE_PATTERN =
   /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+(?:;\s*[^\r\n)\u2028\u2029]*)?$/;
@@ -17,9 +25,6 @@ export interface ParsedUploadLine {
   filename: string;
   type: string;
 }
-
-export const VOICE_RECORDING_INSTRUCTION =
-  "The first attachment is a voice recording containing the user's instructions. Listen to it and follow those instructions. If you cannot read audio directly, transcribe it if possible or let the user know.";
 
 export function formatUploadLine(ordinal: number, attachment: UploadLineInput): string {
   const formattedPath = /[\s"'\\\u2028\u2029]/.test(attachment.path)
@@ -96,8 +101,9 @@ export function parseUploadLine(line: string, sessionId: string): ParsedUploadLi
 export function splitLeadingUploadLines(
   markdown: string,
   sessionId: string,
-): { uploads: ParsedUploadLine[]; body: string } {
-  if (!sessionId || !markdown) return { uploads: [], body: markdown };
+): { uploads: ParsedUploadLine[]; body: string; isVoiceInstruction: boolean } {
+  const unchanged = { uploads: [], body: markdown, isVoiceInstruction: false };
+  if (!sessionId || !markdown) return unchanged;
   const lines = markdown.split(/\r?\n/);
   const uploads: ParsedUploadLine[] = [];
   let index = 0;
@@ -107,12 +113,15 @@ export function splitLeadingUploadLines(
     uploads.push(parsed);
     index++;
   }
-  if (!uploads.length) return { uploads: [], body: markdown };
-  if (index < lines.length && lines[index]!.trim() !== "") return { uploads: [], body: markdown };
+  if (!uploads.length || lines[index]?.trim()) return unchanged;
   while (index < lines.length && lines[index]!.trim() === "") index++;
+  const rawBody = lines.slice(index).join("\n");
+  const isVoiceInstruction =
+    isUploadAudio(uploads[0]!.type) && isVoiceRecordingInstruction(rawBody);
   return {
     uploads,
-    body: lines.slice(index).join("\n"),
+    body: isVoiceInstruction ? "" : rawBody,
+    isVoiceInstruction,
   };
 }
 

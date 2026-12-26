@@ -1,5 +1,6 @@
 import type { TimelineItem } from "../../shared/domain";
 
+import { t } from "../i18n";
 import { splitLeadingUploadLines } from "../upload-lines";
 
 export interface SessionTurn {
@@ -26,11 +27,12 @@ function stripInlineFormatting(text: string): string {
 function extractPlainText(
   markdown: string,
   sessionId: string,
+  voiceInstructionLabel: string,
 ): {
   text: string;
   attachmentFallback: string;
 } {
-  const { uploads, body } = splitLeadingUploadLines(markdown, sessionId);
+  const { uploads, body, isVoiceInstruction } = splitLeadingUploadLines(markdown, sessionId);
   const sample = body.trimStart().slice(0, MAX_EXTRACT_INPUT_LENGTH);
   const blockCleaned = sample
     .replace(/```[\s\S]*?(?:```|$)/g, " [code] ")
@@ -44,15 +46,11 @@ function extractPlainText(
     .join("")
     .replace(/\s+/g, " ")
     .trim();
-  const firstUploadName = uploads[0]?.filename;
-  const attachmentFallback = firstUploadName
-    ? uploads.length > 1
-      ? `[${firstUploadName} +${uploads.length - 1}]`
-      : `[${firstUploadName}]`
-    : "";
+  const firstUploadLabel = isVoiceInstruction ? voiceInstructionLabel : uploads[0]?.filename;
+  const extraCount = uploads.length > 1 ? ` +${uploads.length - 1}` : "";
   return {
     text: cleaned,
-    attachmentFallback,
+    attachmentFallback: firstUploadLabel ? `[${firstUploadLabel}${extraCount}]` : "",
   };
 }
 
@@ -68,6 +66,7 @@ function truncateSummary(text: string): string {
 export function buildSessionTurns(
   items: readonly TimelineItem[],
   sessionId: string,
+  voiceInstructionLabel = t("voiceInstruction"),
 ): SessionTurn[] {
   const turns: SessionTurn[] = [];
   let cursor = 0;
@@ -86,7 +85,11 @@ export function buildSessionTurns(
       const item = items[cursor]!;
       if (item.kind !== "message" || item.role !== "user") break;
       if (!summary) {
-        const { text, attachmentFallback } = extractPlainText(item.markdown, sessionId);
+        const { text, attachmentFallback } = extractPlainText(
+          item.markdown,
+          sessionId,
+          voiceInstructionLabel,
+        );
         summary = truncateSummary(text);
         fallback ||= attachmentFallback;
       }

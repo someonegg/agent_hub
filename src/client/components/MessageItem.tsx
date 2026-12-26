@@ -180,11 +180,11 @@ export const MessageItem = memo(function MessageItem({
 }: MessageItemProps) {
   useTranslation();
   const itemType = item.itemType === null ? "" : ` · ${item.itemType}`;
-  const { uploads, body } = useMemo(
+  const { uploads, body, isVoiceInstruction } = useMemo(
     () =>
       item.role === "user" && sessionId
         ? splitLeadingUploadLines(item.markdown, sessionId)
-        : { uploads: [], body: item.markdown },
+        : { uploads: [], body: item.markdown, isVoiceInstruction: false },
     [item.markdown, item.role, sessionId],
   );
   if (isPlan(item))
@@ -195,6 +195,7 @@ export const MessageItem = memo(function MessageItem({
     >
       <p className="event-label">
         {messageLabel(item)}
+        {isVoiceInstruction ? ` · ${t("voiceInstruction")}` : null}
         {preview ? ` · ${t("messagePreview")}` : null}
         {itemType}
         <EventTime timestamp={item.timestamp} />

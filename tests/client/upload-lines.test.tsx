@@ -7,14 +7,28 @@ import type { MessageItem as Message } from "../../src/shared/domain";
 import { MessageItem } from "../../src/client/components/MessageItem";
 import {
   formatUploadLine,
+  formatVoiceInstructionMessage,
   parseUploadLine,
   splitLeadingUploadLines,
+  VOICE_RECORDING_INSTRUCTION,
 } from "../../src/client/upload-lines";
 
 const SESSION_ID = "x-session-123";
 const PNG_ID = "550e8400-e29b-41d4-a716-446655440000";
 const PDF_ID = "660e8400-e29b-41d4-a716-446655440001";
 const BMP_ID = "770e8400-e29b-41d4-a716-446655440002";
+
+const AUDIO_ID = "4b20b357-465d-4a00-a690-83dcc80ca956";
+const RECORDING = {
+  path: `/tmp/uploads/${SESSION_ID}/${AUDIO_ID}.weba`,
+  filename: "recording-123.weba",
+  type: "audio/webm",
+};
+const SCREENSHOT = {
+  path: `/tmp/uploads/${SESSION_ID}/${PNG_ID}.png`,
+  filename: "schedule.png",
+  type: "image/png",
+};
 
 function userMessage(markdown: string): Message {
   return {
@@ -139,7 +153,43 @@ describe("upload-lines", () => {
     expect(splitLeadingUploadLines(line1, SESSION_ID)).toEqual({
       uploads: [expect.objectContaining({ ordinal: 1, id: PNG_ID })],
       body: "",
+      isVoiceInstruction: false,
     });
+  });
+
+  it("recognizes voice instruction messages only for leading audio with the template prompt", () => {
+    const cases = [
+      {
+        markdown: formatVoiceInstructionMessage(RECORDING, []),
+        expectedBody: "",
+        expectedVoice: true,
+        expectedUploads: 1,
+      },
+      {
+        markdown: formatVoiceInstructionMessage(RECORDING, [SCREENSHOT]),
+        expectedBody: "",
+        expectedVoice: true,
+        expectedUploads: 2,
+      },
+      {
+        markdown: `${formatUploadLine(1, RECORDING)}\n\nPlease transcribe this`,
+        expectedBody: "Please transcribe this",
+        expectedVoice: false,
+        expectedUploads: 1,
+      },
+      {
+        markdown: `${formatUploadLine(1, SCREENSHOT)}\n\n${VOICE_RECORDING_INSTRUCTION}`,
+        expectedBody: VOICE_RECORDING_INSTRUCTION,
+        expectedVoice: false,
+        expectedUploads: 1,
+      },
+    ];
+    for (const testCase of cases) {
+      const result = splitLeadingUploadLines(testCase.markdown, SESSION_ID);
+      expect(result.uploads).toHaveLength(testCase.expectedUploads);
+      expect(result.body).toBe(testCase.expectedBody);
+      expect(result.isVoiceInstruction).toBe(testCase.expectedVoice);
+    }
   });
 });
 
@@ -231,6 +281,23 @@ describe("MessageItem upload rendering", () => {
     expect(screen.getByRole("link", { name: "recording.webm" })).toHaveAttribute(
       "href",
       `/uploads/${SESSION_ID}/${id}/view`,
+    );
+  });
+
+  it("hides the voice recording boilerplate prompt and labels the message as a voice instruction", () => {
+    const markdown = formatVoiceInstructionMessage(RECORDING, [SCREENSHOT]);
+    const { container } = render(
+      <MessageItem item={userMessage(markdown)} sessionId={SESSION_ID} />,
+    );
+    expect(container.querySelector(".event-label")?.textContent).toContain("Voice instruction");
+    expect(screen.queryByText(VOICE_RECORDING_INSTRUCTION)).not.toBeInTheDocument();
+    expect(container.querySelector("audio")).toHaveAttribute(
+      "src",
+      `/uploads/${SESSION_ID}/${AUDIO_ID}?inline=1`,
+    );
+    expect(screen.getByRole("link", { name: "schedule.png" })).toHaveAttribute(
+      "href",
+      `/uploads/${SESSION_ID}/${PNG_ID}/view`,
     );
   });
 
