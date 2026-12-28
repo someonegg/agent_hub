@@ -1,6 +1,7 @@
 import { act, cleanup } from "@testing-library/react/pure";
 import { vi } from "vitest";
 
+import { resetBrowserStorageForTests } from "../../src/client/state/browser-storage";
 import { resetPreferencesForTests } from "../../src/client/state/preferences";
 
 export function resetClientTestState(): void {
@@ -16,6 +17,7 @@ export function resetClientTestState(): void {
     value: "visible",
   });
   window.history.replaceState(null, "", "/");
+  resetBrowserStorageForTests();
   resetPreferencesForTests();
 }
 

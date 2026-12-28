@@ -7,6 +7,7 @@ export const IMAGE_MIME_TYPES: Record<string, string> = {
   ".gif": "image/gif",
   ".webp": "image/webp",
   ".avif": "image/avif",
+  ".bmp": "image/bmp",
 };
 
 export const AUDIO_MIME_TYPES: Record<string, string> = {

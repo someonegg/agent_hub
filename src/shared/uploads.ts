@@ -8,7 +8,7 @@ export const VOICE_RECORDING_INSTRUCTION =
   "Listen to the voice instruction recording above and follow the user's instructions. If you cannot read audio directly, transcribe it if possible or let the user know.";
 export const VOICE_INSTRUCTION_TITLE = "Voice instruction";
 
-export function isVoiceRecordingInstruction(text: string): boolean {
+function isVoiceRecordingInstruction(text: string): boolean {
   return text.trim() === VOICE_RECORDING_INSTRUCTION;
 }
 

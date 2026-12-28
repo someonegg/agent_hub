@@ -23,6 +23,11 @@ function refresh() {
   if (stored !== null) memory = { ...stored, ...pending };
 }
 
+export function resetBrowserStorageForTests(): void {
+  pending = {};
+  memory = read() ?? {};
+}
+
 /** Centralized tab-local persistence with in-memory fallback. */
 export const browserStorage = {
   getItem(name: string, node = currentNode() ?? null): string | null {

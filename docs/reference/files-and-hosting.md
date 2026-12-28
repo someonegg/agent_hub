@@ -10,6 +10,7 @@
 | `DELETE /api/v1/sessions/:id/uploads/:attachmentId`         | Delete content/registration; idempotent                                   |
 | `GET` / `HEAD /uploads/:id/:attachmentId`                   | Forced download by default; `?inline=1` serves previewable media and PDF  |
 | `GET` / `HEAD /uploads/:id/:attachmentId/thumbnail`         | Cached WebP thumbnail; unavailable returns `404`                          |
+| `GET /uploads/:id`                                          | Upload history page                                                       |
 | `GET /uploads/:id/:attachmentId/view`                       | Unified file preview page (shared with `/files/:id/view`)                 |
 
 Upload returns `201` with `path`, `id`, `sessionId`, `filename`, `size`, `type`,
@@ -41,8 +42,12 @@ and unconfirmed deletion retain uploads.
 
 Attachment messages prepend absolute paths as 1-based ordered Markdown list items
 (`1. <path> (upload: "<filename>", <mime>)`), separated from optional text by a
-blank line; formatted lines count toward message limits. Removing draft
-attachments retains stored files. See [Usage](../usage.md#file-uploads).
+blank line; formatted lines count toward message limits. Direct voice
+instructions from the toolbar instead use
+`Voice instruction: <path> (upload: "<filename>", <mime>)` followed by the
+recording instruction line (after any numbered attachment lines separated by a
+blank line). Removing draft attachments retains stored files. See
+[Usage](../usage.md#file-uploads).
 
 ## Optional hosting
 
@@ -109,7 +114,7 @@ Publication records the `preview` kind by filename extension. Republish an exist
 | `text`       | `.txt`, `.log`, `.csv`, `.tsv`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf` |
 | `audio`      | `.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`, `.opus`, `.weba`                 |
 | `video`      | `.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`                                           |
-| `image`      | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`                                 |
+| `image`      | `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.bmp`                         |
 | `pdf`        | `.pdf`                                                                            |
 
 Text previews require valid UTF-8, at most 1 MiB, and no NUL bytes. Files without

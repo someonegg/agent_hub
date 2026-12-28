@@ -26,7 +26,10 @@ const snapshot = {
   capturedAt: "now",
   truncated: false,
 };
-async function start(implementation?: SessionInteractionService["subscribePreview"]) {
+async function start(
+  implementation?: SessionInteractionService["subscribePreview"],
+  options?: { onPong?: () => void },
+) {
   const release = vi.fn();
   const subscribePreview = vi.fn<SessionInteractionService["subscribePreview"]>(
     implementation ??
@@ -35,7 +38,7 @@ async function start(implementation?: SessionInteractionService["subscribePrevie
         return release;
       }),
   );
-  const server = await startPreviewServer({ subscribePreview });
+  const server = await startPreviewServer({ subscribePreview }, undefined, options);
   return { ...server, subscribePreview, release };
 }
 function opened(socket: WebSocket): Promise<void> {
@@ -225,15 +228,21 @@ it("terminates heartbeat failures and cancels their subscriptions", async () => 
 
 it("keeps responsive idle connections alive", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  const server = await start();
+  let notifyPong: (() => void) | null = null;
+  const server = await start(undefined, {
+    onPong: () => {
+      notifyPong?.();
+      notifyPong = null;
+    },
+  });
   const client = server.connect();
   await opened(client.socket);
   for (let i = 0; i < 3; i++) {
-    const ping = new Promise<void>((resolve) => client.socket.once("ping", () => resolve()));
+    const pong = new Promise<void>((resolve) => {
+      notifyPong = resolve;
+    });
     await vi.advanceTimersByTimeAsync(30_000);
-    await ping;
-    // Let the automatically generated pong reach the server.
-    for (let j = 0; j < 4; j++) await new Promise<void>((resolve) => setImmediate(resolve));
+    await pong;
   }
   expect(client.socket.readyState).toBe(WebSocket.OPEN);
 });
