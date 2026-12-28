@@ -44,7 +44,8 @@
   color: var(--trace-color);
   text-transform: none;
 }
-.trace-event .event-label {
+.trace-event .event-label,
+.trace-event .voice-recording {
   padding-inline-start: 1.4rem;
 }
 .event-label time {
@@ -235,6 +236,9 @@
   margin-block: 0 0.75rem;
   padding-inline-start: 1.4em;
 }
+.message-content .voice-recording + .message-uploads {
+  margin-top: var(--space-small);
+}
 .message-content .message-uploads:last-child {
   margin-bottom: 0;
 }
@@ -252,6 +256,8 @@
 .message-upload-item audio {
   display: block;
   max-width: 100%;
+}
+.message-upload-link + audio {
   margin-top: 0.35rem;
 }
 .message-upload-thumbnail {

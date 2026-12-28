@@ -202,7 +202,11 @@ export const MessageItem = memo(function MessageItem({
       </p>
       <div className="message-content">
         {uploads.length && sessionId ? (
-          <MessageUploads sessionId={sessionId} uploads={uploads} />
+          <MessageUploads
+            sessionId={sessionId}
+            uploads={uploads}
+            isVoiceInstruction={isVoiceInstruction}
+          />
         ) : null}
         {body ? <MarkdownContent markdown={body} /> : null}
       </div>
@@ -213,24 +217,43 @@ export const MessageItem = memo(function MessageItem({
 function MessageUploads({
   sessionId,
   uploads,
+  isVoiceInstruction,
 }: {
   sessionId: string;
+  isVoiceInstruction: boolean;
   uploads: readonly ParsedUploadLine[];
 }) {
+  const recording = isVoiceInstruction ? uploads[0] : undefined;
+  const attachments = recording ? uploads.slice(1) : uploads;
   return (
-    <ol className="message-uploads">
-      {uploads.map((upload) => (
-        <MessageUploadItem
-          key={`${upload.ordinal}:${sessionId}:${upload.id}`}
-          sessionId={sessionId}
-          upload={upload}
-        />
-      ))}
-    </ol>
+    <>
+      {recording ? (
+        <div className="message-upload-item voice-recording" key={`${sessionId}:${recording.id}`}>
+          <MessageUploadItem sessionId={sessionId} upload={recording} isVoiceRecording />
+        </div>
+      ) : null}
+      {attachments.length ? (
+        <ol className="message-uploads">
+          {attachments.map((upload) => (
+            <li className="message-upload-item" key={`${upload.ordinal}:${sessionId}:${upload.id}`}>
+              <MessageUploadItem sessionId={sessionId} upload={upload} />
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </>
   );
 }
 
-function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: ParsedUploadLine }) {
+function MessageUploadItem({
+  sessionId,
+  upload,
+  isVoiceRecording,
+}: {
+  sessionId: string;
+  upload: ParsedUploadLine;
+  isVoiceRecording?: boolean;
+}) {
   const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
   const attachmentUrl = nodePagePath(
     `/uploads/${encodeURIComponent(sessionId)}/${encodeURIComponent(upload.id)}`,
@@ -238,29 +261,33 @@ function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: P
   const previewHref = `${attachmentUrl}/view`;
   const thumbnailUrl = `${attachmentUrl}/thumbnail`;
   const audioUrl = `${attachmentUrl}?inline=1`;
+  const showAudio = isUploadAudio(upload.type) && failedPreviewUrl !== audioUrl;
+  const showLink = !isVoiceRecording || !showAudio;
   const showThumbnail = supportsUploadThumbnail(upload.type) && failedPreviewUrl !== thumbnailUrl;
   return (
-    <li className="message-upload-item" value={upload.ordinal}>
-      <a
-        className="message-upload-link"
-        href={previewHref}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={upload.filename}
-      >
-        <span className="message-upload-name">{upload.filename}</span>
-        {showThumbnail ? (
-          <img
-            className="message-upload-thumbnail"
-            src={thumbnailUrl}
-            alt={upload.filename}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailedPreviewUrl(thumbnailUrl)}
-          />
-        ) : null}
-      </a>
-      {isUploadAudio(upload.type) && failedPreviewUrl !== audioUrl ? (
+    <>
+      {showLink ? (
+        <a
+          className="message-upload-link"
+          href={previewHref}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={upload.filename}
+        >
+          <span className="message-upload-name">{upload.filename}</span>
+          {showThumbnail ? (
+            <img
+              className="message-upload-thumbnail"
+              src={thumbnailUrl}
+              alt={upload.filename}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailedPreviewUrl(thumbnailUrl)}
+            />
+          ) : null}
+        </a>
+      ) : null}
+      {showAudio ? (
         <audio
           aria-label={upload.filename}
           controls
@@ -269,7 +296,7 @@ function MessageUploadItem({ sessionId, upload }: { sessionId: string; upload: P
           onError={() => setFailedPreviewUrl(audioUrl)}
         />
       ) : null}
-    </li>
+    </>
   );
 }
 
