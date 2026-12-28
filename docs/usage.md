@@ -67,11 +67,12 @@ navigation but reset on page refresh.
 
 ### File uploads
 
-Attach files with the paperclip (**Attach files**) button on the toolbar, by
-pasting images, or by dropping files (multiple files supported; no folders; up
-to **20 MiB** each). Use the toolbar microphone button to send a voice
-instruction with pending attachments, even when the composer is collapsed.
-Unsent text stays in the composer.
+Attach files with the paperclip (**Attach files**), by pasting images, or by
+dropping files (multiple files; no folders; up to **20 MiB** each).
+
+Use **Record audio** in the attachment menu to add a recording to the draft, or
+the toolbar microphone to send a voice instruction with pending attachments even
+when the composer is collapsed; unsent text stays in the composer.
 
 Open **Session information → Upload history** to preview, download, or delete
 uploaded files (including unsent uploads).

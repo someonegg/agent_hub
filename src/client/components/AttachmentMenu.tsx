@@ -30,13 +30,8 @@ export function AttachmentMenu({
   const imagesInput = useRef<HTMLInputElement | null>(null);
   const filesInput = useRef<HTMLInputElement | null>(null);
   const menuItems = [
-    {
-      key: "photo",
-      label: t("takePhoto"),
-      input: photoInput,
-      accept: "image/*",
-      capture: "environment",
-    },
+    ...(format ? [{ key: "audio", label: t("recordAudio"), input: null }] : []),
+    { key: "files", label: t("chooseFiles"), input: filesInput, multiple: true },
     {
       key: "images",
       label: t("chooseImages"),
@@ -44,8 +39,13 @@ export function AttachmentMenu({
       accept: "image/*",
       multiple: true,
     },
-    ...(format ? [{ key: "audio", label: t("recordAudio"), input: null }] : []),
-    { key: "files", label: t("chooseFiles"), input: filesInput, multiple: true },
+    {
+      key: "photo",
+      label: t("takePhoto"),
+      input: photoInput,
+      accept: "image/*",
+      capture: "environment",
+    },
   ] as const;
   const attachmentMenuId = useId();
   const attachDisabled = actionsDisabled || interactionSending || !!uploadProgress;

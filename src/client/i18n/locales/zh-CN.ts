@@ -198,7 +198,7 @@ export const messages: Record<keyof typeof english, string> = {
   someContentCouldNotBeFullyParsedCheckTheOriginalTextBelow:
     "部分内容未能完整解析，请查看下方原文。",
   startingAgent: "正在启动智能体",
-  recordAudio: "录音",
+  recordAudio: "录制音频",
   voiceInstruction: "语音指令",
   sendFailed: "发送失败",
   requestMic: "正在请求麦克风权限…",
@@ -211,7 +211,7 @@ export const messages: Record<keyof typeof english, string> = {
   recordAgain: "重录",
   addRecording: "添加",
   closeAudioPreview: "关闭音频预览",
-  takePhoto: "拍照",
+  takePhoto: "拍摄照片",
   inputArea: "输入",
   collapseTerminalPreview: "收起终端",
   terminalPreview: "终端",

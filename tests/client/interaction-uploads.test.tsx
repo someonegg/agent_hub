@@ -202,9 +202,9 @@ describe("image attachments", () => {
     expect(menu.style.left).toBe("72px");
     expect(menu.style.right).toBe("");
     expect(screen.queryByRole("menuitem", { name: "Upload history" })).not.toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Take photo" })).toHaveFocus();
-    await user.keyboard("{ArrowUp}");
     expect(screen.getByRole("menuitem", { name: "Choose files" })).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: "Take photo" })).toHaveFocus();
     await user.keyboard("{Home}{ArrowDown}{End}{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -432,6 +432,12 @@ it("limits active recording to six minutes and retains the clip for upload retri
   const user = userEvent.setup();
   render(<StatefulInteractionRegion {...props()} />);
   await user.click(screen.getByRole("button", { name: "Attach files" }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+    "Record audio",
+    "Choose files",
+    "Choose images",
+    "Take photo",
+  ]);
   await user.click(screen.getByRole("menuitem", { name: "Record audio" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Allow microphone");
   vi.useFakeTimers();
