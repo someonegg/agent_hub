@@ -92,12 +92,8 @@ async function capture(
     await demo.locator(".interaction-toolbar .interaction-attach").click();
     await demo.locator(".interaction-attachment-menu").waitFor();
     await demo.keyboard.press("Tab");
-    if (
-      !(await demo
-        .locator(".context-window-indicator")
-        .evaluate((el) => el === document.activeElement))
-    )
-      throw new Error("Tab from the attachment menu must focus the context window button");
+    if (!(await previewToggle.evaluate((element) => document.activeElement === element)))
+      throw new Error("Tab from the attachment menu must focus the terminal toggle");
     if ((await previewToggle.getAttribute("aria-expanded")) !== "true")
       throw new Error("Composer collapse changed preview visibility");
     await composerToggle.click();

@@ -47,11 +47,8 @@
   background: color-mix(in srgb, var(--current) 9%, transparent);
 }
 .context-window-indicator {
+  min-width: 44px;
   font-variant-numeric: tabular-nums;
-}
-button.context-window-indicator[aria-disabled="true"] {
-  opacity: 1;
-  cursor: default;
 }
 .terminal-activity {
   width: 38px;
