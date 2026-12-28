@@ -13,7 +13,6 @@ interface SessionInteractionProps {
   messageScroll?: HTMLElement | null;
   managementBusy?: boolean;
   activity?: InteractionActivity;
-  contextCommand?: string;
   contextWindow?: SessionContextWindow | null;
   sessionId: string;
   onMessagePreview?: (message: string) => () => void;
@@ -30,7 +29,6 @@ function SessionInteractionPanel({
   messageScroll,
   managementBusy,
   activity = null,
-  contextCommand,
   contextWindow = null,
   sessionId,
   onMessagePreview,
@@ -67,7 +65,6 @@ function SessionInteractionPanel({
       previewTarget={previewTarget}
       messageScroll={messageScroll}
       activity={activity}
-      onSendContextCommand={contextCommand ? () => sendPreviewCommand(contextCommand) : undefined}
       contextWindow={contextWindow}
       actionsDisabled={!!managementBusy}
       interactionSending={controller.pendingOperation === "send"}

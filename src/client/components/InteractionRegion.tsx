@@ -34,7 +34,6 @@ interface InteractionRegionProps {
   previewTarget?: HTMLElement | null;
   messageScroll?: HTMLElement | null;
   activity?: InteractionActivity;
-  onSendContextCommand?: () => Promise<void>;
   contextWindow?: SessionContextWindow | null;
   actionsDisabled: boolean;
   // Sending suppresses concurrent actions without disabling controls.
@@ -61,7 +60,6 @@ export function InteractionRegion({
   previewTarget,
   messageScroll,
   activity = null,
-  onSendContextCommand,
   contextWindow = null,
   actionsDisabled,
   interactionSending = false,
@@ -185,18 +183,11 @@ export function InteractionRegion({
       return false;
     }
   };
-  const sendContextCommand = async () => {
-    if (!onSendContextCommand || interactionBlocked) return;
-    const previousFocus = document.activeElement;
-    await onSendContextCommand();
-    onCommandSent(document.activeElement === previousFocus);
-  };
   function renderContextIndicator() {
     if (!contextWindow) return null;
     const label = `${t("contextWindow")}: ${formatContextWindowDetail(contextWindow)}`;
-    const props = { className: "context-window-indicator", title: label, "aria-label": label };
-    const indicator = (
-      <>
+    return (
+      <span className="context-window-indicator" title={label} aria-label={label} role="img">
         <svg
           className="context-window-icon"
           width="14"
@@ -214,20 +205,6 @@ export function InteractionRegion({
           <path d="m3 16.5 9 4.5 9-4.5" />
         </svg>
         <span>{formatContextWindowCompact(contextWindow)}</span>
-      </>
-    );
-    return onSendContextCommand ? (
-      <button
-        {...props}
-        type="button"
-        aria-disabled={interactionBlocked}
-        onClick={sendContextCommand}
-      >
-        {indicator}
-      </button>
-    ) : (
-      <span {...props} role="img">
-        {indicator}
       </span>
     );
   }
