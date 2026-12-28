@@ -8,9 +8,9 @@ import { RequestError } from "./RequestError";
 
 const maxDurationMs = 6 * 60 * 1000;
 const formats = [
+  { mime: "audio/ogg;codecs=opus", extension: "ogg" },
   { mime: "audio/webm;codecs=opus", extension: "weba" },
   { mime: "audio/mp4", extension: "m4a" },
-  { mime: "audio/ogg;codecs=opus", extension: "ogg" },
 ];
 
 export function recordingFormat() {

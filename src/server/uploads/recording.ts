@@ -12,7 +12,7 @@ export async function normalizeRecording(filename: string, data: Uint8Array) {
     OGG,
     EncodedAudioPacketSource,
     Output,
-    WebMOutputFormat,
+    OggOutputFormat,
     Mp4OutputFormat,
     BufferTarget,
     EncodedPacketSink,
@@ -26,10 +26,13 @@ export async function normalizeRecording(filename: string, data: Uint8Array) {
     if (codec !== "opus" && codec !== "aac") return null;
     const decoderConfig = await track.getDecoderConfig();
     if (!decoderConfig) return null;
-    const opus = codec === "opus";
+    const { format, extension, type } =
+      codec === "opus"
+        ? { format: new OggOutputFormat(), extension: ".ogg", type: "audio/ogg" }
+        : { format: new Mp4OutputFormat(), extension: ".m4a", type: "audio/mp4" };
     const source = new EncodedAudioPacketSource(codec);
     const output = new Output({
-      format: opus ? new WebMOutputFormat() : new Mp4OutputFormat(),
+      format,
       target: new BufferTarget(),
     });
     output.addAudioTrack(source);
@@ -45,8 +48,8 @@ export async function normalizeRecording(filename: string, data: Uint8Array) {
     const result = output.target.buffer;
     if (!result?.byteLength || result.byteLength > MAX_UPLOAD_BYTES) return null;
     return {
-      filename: (parse(filename).name || "recording") + (opus ? ".weba" : ".m4a"),
-      type: opus ? "audio/webm" : "audio/mp4",
+      filename: (parse(filename).name || "recording") + extension,
+      type,
       data: new Uint8Array(result),
     };
   } finally {

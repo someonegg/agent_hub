@@ -4,6 +4,7 @@ import {
   Input,
   MP4,
   Mp4OutputFormat,
+  OGG,
   OggOutputFormat,
   WEBM,
   WebMOutputFormat,
@@ -13,7 +14,7 @@ import { expect, it } from "vitest";
 import { normalizeRecording } from "../../src/server/uploads/recording.js";
 import { recordingSample } from "../helpers/recording.js";
 
-it("finalizes recorded audio with duration metadata and preserves encoded packets", async () => {
+it("finalizes recorded audio with the expected duration and preserves encoded packets", async () => {
   for (const format of [
     new WebMOutputFormat({ appendOnly: true }),
     new OggOutputFormat(),
@@ -30,16 +31,17 @@ it("finalizes recorded audio with duration metadata and preserves encoded packet
       }
     }
     const result = await normalizeRecording("clip" + format.fileExtension, bytes);
-    expect(result?.type).toBe(aac ? "audio/mp4" : "audio/webm");
-    expect(result?.filename).toBe(aac ? "clip.m4a" : "clip.weba");
+    expect(result?.type).toBe(aac ? "audio/mp4" : "audio/ogg");
+    expect(result?.filename).toBe(aac ? "clip.m4a" : "clip.ogg");
     const fallback = await normalizeRecording("/", bytes);
-    expect(fallback?.filename).toBe(aac ? "recording.m4a" : "recording.weba");
+    expect(fallback?.filename).toBe(aac ? "recording.m4a" : "recording.ogg");
     const input = new Input({
-      formats: [aac ? MP4 : WEBM],
+      formats: [aac ? MP4 : OGG],
       source: new BufferSource(result!.data),
     });
     try {
-      expect(await input.getDurationFromMetadata()).toBeCloseTo(duration * 3, 3);
+      const seconds = aac ? await input.getDurationFromMetadata() : await input.computeDuration();
+      expect(seconds).toBeCloseTo(duration * 3, 3);
       const track = await input.getPrimaryAudioTrack();
       const packets = [];
       for await (const packet of new EncodedPacketSink(track!).packets())
