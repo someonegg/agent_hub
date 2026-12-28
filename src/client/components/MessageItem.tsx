@@ -22,7 +22,11 @@ import { isSafeHostedPath } from "../../shared/workspace-path";
 import { t } from "../i18n";
 import { remarkSingleDollarMath } from "../markdown-math";
 import { nodePagePath } from "../node-path";
-import { type ParsedUploadLine, splitLeadingUploadLines } from "../upload-lines";
+import {
+  type ParsedUploadEntry,
+  type ParsedUploadLine,
+  splitLeadingUploadLines,
+} from "../upload-lines";
 import { EventTime } from "./EventTime";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 import { MarkdownLinkAddress } from "./MarkdownLinkAddress";
@@ -180,11 +184,11 @@ export const MessageItem = memo(function MessageItem({
 }: MessageItemProps) {
   useTranslation();
   const itemType = item.itemType === null ? "" : ` · ${item.itemType}`;
-  const { uploads, body, isVoiceInstruction } = useMemo(
+  const { uploads, voiceRecording, body } = useMemo(
     () =>
       item.role === "user" && sessionId
         ? splitLeadingUploadLines(item.markdown, sessionId)
-        : { uploads: [], body: item.markdown, isVoiceInstruction: false },
+        : { uploads: [], voiceRecording: null, body: item.markdown },
     [item.markdown, item.role, sessionId],
   );
   if (isPlan(item))
@@ -195,18 +199,14 @@ export const MessageItem = memo(function MessageItem({
     >
       <p className="event-label">
         {messageLabel(item)}
-        {isVoiceInstruction ? ` · ${t("voiceInstruction")}` : null}
+        {voiceRecording ? ` · ${t("voiceInstruction")}` : null}
         {preview ? ` · ${t("messagePreview")}` : null}
         {itemType}
         <EventTime timestamp={item.timestamp} />
       </p>
       <div className="message-content">
-        {uploads.length && sessionId ? (
-          <MessageUploads
-            sessionId={sessionId}
-            uploads={uploads}
-            isVoiceInstruction={isVoiceInstruction}
-          />
+        {(voiceRecording || uploads.length) && sessionId ? (
+          <MessageUploads sessionId={sessionId} uploads={uploads} voiceRecording={voiceRecording} />
         ) : null}
         {body ? <MarkdownContent markdown={body} /> : null}
       </div>
@@ -217,24 +217,25 @@ export const MessageItem = memo(function MessageItem({
 function MessageUploads({
   sessionId,
   uploads,
-  isVoiceInstruction,
+  voiceRecording,
 }: {
   sessionId: string;
-  isVoiceInstruction: boolean;
+  voiceRecording: ParsedUploadEntry | null;
   uploads: readonly ParsedUploadLine[];
 }) {
-  const recording = isVoiceInstruction ? uploads[0] : undefined;
-  const attachments = recording ? uploads.slice(1) : uploads;
   return (
     <>
-      {recording ? (
-        <div className="message-upload-item voice-recording" key={`${sessionId}:${recording.id}`}>
-          <MessageUploadItem sessionId={sessionId} upload={recording} isVoiceRecording />
+      {voiceRecording ? (
+        <div
+          className="message-upload-item voice-recording"
+          key={`${sessionId}:${voiceRecording.id}`}
+        >
+          <MessageUploadItem sessionId={sessionId} upload={voiceRecording} isVoiceRecording />
         </div>
       ) : null}
-      {attachments.length ? (
+      {uploads.length ? (
         <ol className="message-uploads">
-          {attachments.map((upload) => (
+          {uploads.map((upload) => (
             <li className="message-upload-item" key={`${upload.ordinal}:${sessionId}:${upload.id}`}>
               <MessageUploadItem sessionId={sessionId} upload={upload} />
             </li>
@@ -251,7 +252,7 @@ function MessageUploadItem({
   isVoiceRecording,
 }: {
   sessionId: string;
-  upload: ParsedUploadLine;
+  upload: ParsedUploadEntry;
   isVoiceRecording?: boolean;
 }) {
   const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
