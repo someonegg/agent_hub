@@ -1,8 +1,10 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { forbiddenDependencies } from "../../scripts/check-architecture.js";
+import { assertNoCycles, forbiddenDependencies } from "../../scripts/check-architecture.js";
+import { createTempDirectory } from "../helpers/temp-directories.js";
 
 const serverDirectory = resolve("src/server");
 const codexDirectory = resolve(serverDirectory, "adapters/codex");
@@ -10,6 +12,16 @@ const apiDirectory = resolve(serverDirectory, "api");
 const apiContract = resolve("src/shared/api-contract.js");
 
 describe("architecture dependency scanner", () => {
+  it("detects cycles through directory imports and prefers matching files", async () => {
+    const root = await createTempDirectory("architecture-");
+    await mkdir(resolve(root, "i18n"));
+    await writeFile(resolve(root, "view.tsx"), 'import "./i18n";');
+    await writeFile(resolve(root, "i18n/index.ts"), 'import "../view";');
+    await expect(assertNoCycles(root, "client")).rejects.toThrow("Circular dependency");
+    await writeFile(resolve(root, "i18n.ts"), "export {};");
+    await assertNoCycles(root, "client");
+  });
+
   it("detects static, dynamic and type-only Codex dependencies", () => {
     for (const source of [
       'import "../adapters/codex/session-manager.js";',

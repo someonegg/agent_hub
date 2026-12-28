@@ -126,14 +126,17 @@ function relativeDependencies(file: string, source: string): string[] {
   return dependencies;
 }
 
-async function assertNoCycles(directory: string, label: string): Promise<void> {
+export async function assertNoCycles(directory: string, label: string): Promise<void> {
   const files = await typescriptFiles(directory);
   const byModule = new Map(files.map((file) => [modulePath(file), file]));
   const graph = new Map<string, string[]>();
   for (const file of files) {
     const key = modulePath(file);
     const deps = relativeDependencies(file, await readFile(file, "utf8"))
-      .map(modulePath)
+      .map((path) => {
+        const dep = modulePath(path);
+        return byModule.has(dep) || dep !== path ? dep : join(dep, "index");
+      })
       .filter((dep) => byModule.has(dep));
     graph.set(key, [...new Set(deps)]);
   }
