@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { expect, it, vi } from "vitest";
 
 import { formatClaudeBindingMessage } from "../../src/server/adapters/claude/binding-message.js";
+import { DEFAULT_KEY_BINDINGS } from "../../src/server/adapters/shared/session-management.js";
 import { createAhub } from "../../src/server/create-hub.js";
 import { createApiRouter } from "../../src/server/http/api-router.js";
 import { TmuxInteractionService } from "../../src/server/interaction/tmux-service.js";
@@ -310,7 +311,9 @@ it("runs the Claude lifecycle across cold and running default servers", async ()
     expect(handoff.status).toBe(204);
     const handoffMessage = formatClaudeBindingMessage(resumeTarget!, directory, null);
     expect(sendMessage).toHaveBeenCalledOnce();
-    expect(sendMessage).toHaveBeenCalledWith(resumeTarget, handoffMessage, expect.any(Function));
+    expect(sendMessage).toHaveBeenCalledWith(resumeTarget, handoffMessage, expect.any(Function), {
+      clearInput: DEFAULT_KEY_BINDINGS.clearInput,
+    });
     await until(
       async () => (await rawJsonl()).includes(JSON.stringify(handoffMessage)),
       "handoff JSONL",

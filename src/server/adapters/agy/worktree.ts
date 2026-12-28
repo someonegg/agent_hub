@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { mkdir, realpath } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import { resolveHomeDirectory } from "../../config.js";
 import { validOperationId } from "../../domain/operation-id.js";
 
 const execute = promisify(execFile);
@@ -17,7 +17,7 @@ async function git(directory: string, args: string[]): Promise<string> {
 export async function createAgyWorktree(
   directory: string,
   operationId: string,
-  homeDirectory = join(homedir(), ".agent-hub"),
+  homeDirectory = resolveHomeDirectory(),
 ): Promise<string> {
   if (!validOperationId(operationId)) throw new Error("Invalid worktree operation ID");
 

@@ -99,6 +99,7 @@ it("classifies files at publish time and persists preview decision in metadata",
     ["gif", "image/gif"],
     ["webp", "image/webp"],
     ["avif", "image/avif"],
+    ["bmp", "image/bmp"],
     ["svg", null],
     ["html", null],
   ] as const) {

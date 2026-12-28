@@ -37,3 +37,7 @@ and current [Agent routing](../reference/sessions.md#agent-identity-and-routing)
 The surviving material establishes the implemented choice but not a complete
 historical comparison of naming and namespace alternatives; none is invented here.
 No new identity migration is introduced.
+
+Scope note (2026-12-27): Antigravity (`agy`) was later added as a third Runtime
+with a fixed configuration directory (`~/.gemini/antigravity-cli`, at most one
+`--agy-agent`); see [Agent routing](../reference/sessions.md#agent-identity-and-routing).

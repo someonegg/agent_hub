@@ -127,7 +127,7 @@ export type TerminalPreviewMessage = TerminalPreviewFrame | TerminalPreviewError
 
 export interface HubOperation {
   mode?: "new" | "resume";
-  target?: { socketPath: string; sessionName: string };
+  target?: TmuxTarget;
   phase:
     | "sending_exit"
     | "waiting_exit"

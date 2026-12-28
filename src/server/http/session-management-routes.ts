@@ -11,6 +11,7 @@ import {
 import type { ApiRouteHandler } from "./api-route-handler.js";
 import { isSameOrigin } from "./origin.js";
 import { readJsonObject, RequestBodyError } from "./request-body.js";
+import { HttpRouteError } from "./request-errors.js";
 import { sendJson } from "./router.js";
 import { SESSION_ROOT, sessionPath } from "./session-path.js";
 
@@ -30,8 +31,9 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
         const operationId = url.pathname.slice("/api/v1/operations/".length);
         const operation = await operations.get(operationId);
         if (!operation) {
-          throw new ManagementError(
+          throw new HttpRouteError(
             404,
+            "management_error",
             "Operation not found; the server may have restarted or the record expired",
           );
         }
@@ -44,10 +46,10 @@ export function createSessionManagementRoutes(operations?: OperationService): Ap
       const method = create || archive || exit ? "POST" : "DELETE";
       if (request.method !== method) return false;
       if (!isSameOrigin(request)) {
-        throw new ManagementError(
+        throw new HttpRouteError(
           403,
-          "Cross-origin management requests are not allowed",
           "forbidden",
+          "Cross-origin management requests are not allowed",
         );
       }
       const body = await readJsonObject(request);

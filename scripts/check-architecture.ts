@@ -6,6 +6,8 @@ import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 
 const serverDirectory = resolve("src/server");
+const clientDirectory = resolve("src/client");
+const sharedDirectory = resolve("src/shared");
 const agyDirectory = resolve(serverDirectory, "adapters/agy");
 const claudeDirectory = resolve(serverDirectory, "adapters/claude");
 const codexDirectory = resolve(serverDirectory, "adapters/codex");
@@ -51,7 +53,12 @@ export async function checkArchitecture() {
     resolve(serverDirectory, "http/router.js"),
     resolve(serverDirectory, "http/api-route-handler.js"),
   ]);
-  await assertNoServerCycles();
+  await assertIndependent(await typescriptFiles(sharedDirectory), [
+    serverDirectory,
+    clientDirectory,
+  ]);
+  await assertNoCycles(serverDirectory, "src/server");
+  await assertNoCycles(clientDirectory, "src/client");
   await assertAdrFrontmatter();
   await assertUsedCssTokens();
 }
@@ -110,14 +117,17 @@ function relativeDependencies(file: string, source: string): string[] {
     Object.values(node).forEach(visit);
   }
   visit(
-    parse(source, { sourceType: "module", plugins: ["typescript"], createImportExpressions: true })
-      .program,
+    parse(source, {
+      sourceType: "module",
+      plugins: file.endsWith(".tsx") ? ["typescript", "jsx"] : ["typescript"],
+      createImportExpressions: true,
+    }).program,
   );
   return dependencies;
 }
 
-async function assertNoServerCycles(): Promise<void> {
-  const files = await typescriptFiles(serverDirectory);
+async function assertNoCycles(directory: string, label: string): Promise<void> {
+  const files = await typescriptFiles(directory);
   const byModule = new Map(files.map((file) => [modulePath(file), file]));
   const graph = new Map<string, string[]>();
   for (const file of files) {
@@ -134,9 +144,9 @@ async function assertNoServerCycles(): Promise<void> {
     if (current === "visited") return;
     if (current === "visiting") {
       const cycle = [...stack.slice(stack.indexOf(node)), node].map((item) =>
-        relative(serverDirectory, byModule.get(item) ?? item),
+        relative(directory, byModule.get(item) ?? item),
       );
-      assert.fail(`Circular dependency in src/server: ${cycle.join(" -> ")}`);
+      assert.fail(`Circular dependency in ${label}: ${cycle.join(" -> ")}`);
     }
     state.set(node, "visiting");
     stack.push(node);
@@ -189,7 +199,7 @@ function modulePath(path: string): string {
 }
 
 async function typescriptFiles(directory: string): Promise<string[]> {
-  return matchingFiles(directory, (name) => name.endsWith(".ts"));
+  return matchingFiles(directory, (name) => name.endsWith(".ts") || name.endsWith(".tsx"));
 }
 
 async function matchingFiles(

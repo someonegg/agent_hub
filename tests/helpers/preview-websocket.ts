@@ -16,10 +16,11 @@ export const PREVIEW_SESSION_ID = "abcdefghijklmnopqrstuvwxyzABCDEFGH123456789";
 export async function startPreviewServer(
   interaction?: Pick<SessionInteractionService, "subscribePreview">,
   tls: ServerConfig["tls"] = { enabled: false },
+  options?: { onPong?: () => void },
 ) {
   const directory = await createTempDirectory("codex-preview-websocket-");
   await writeFile(join(directory, "index.html"), "hub");
-  const upgrades = createTerminalPreviewWebSocket(interaction);
+  const upgrades = createTerminalPreviewWebSocket(interaction, options);
   const server = createServer(
     {
       host: "127.0.0.1",

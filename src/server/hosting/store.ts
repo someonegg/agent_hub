@@ -11,14 +11,13 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
 import { ARTIFACT_ID_PATTERN } from "../../shared/workspace-path.js";
+import { resolveHomeDirectory, resolvePathOption } from "../config.js";
 import { DirectoryLock } from "../directory-lock.js";
 import { ResourceValidationError } from "./validation-error.js";
 
-const defaultHostingDirectory = join(homedir(), ".agent-hub", "hosting");
 export interface Artifact {
   id: string;
   name: string;
@@ -71,9 +70,9 @@ export function inside(child: string, parent: string): boolean {
 }
 export class HostingStore {
   readonly root: string;
-  constructor(root = defaultHostingDirectory) {
+  constructor(root = join(resolveHomeDirectory(), "hosting")) {
     if (!root.trim()) throw new ResourceValidationError("Hosting directory must not be empty");
-    this.root = resolve(root.startsWith("~/") ? join(homedir(), root.slice(2)) : root);
+    this.root = resolvePathOption("hosting", root);
   }
   async locked<T>(action: () => Promise<T>): Promise<T> {
     const lock = new DirectoryLock(this.root, ".write-lock");

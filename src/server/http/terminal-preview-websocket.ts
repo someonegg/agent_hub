@@ -23,6 +23,7 @@ const MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
 
 export function createTerminalPreviewWebSocket(
   interaction?: Pick<SessionInteractionService, "subscribePreview">,
+  options?: { onPong?: () => void },
 ): ServerUpgradeHandler {
   const server = new WebSocketServer({
     noServer: true,
@@ -99,6 +100,7 @@ export function createTerminalPreviewWebSocket(
         });
         ws.on("pong", () => {
           connection.alive = true;
+          options?.onPong?.();
         });
         ws.on("message", () => {
           stop();

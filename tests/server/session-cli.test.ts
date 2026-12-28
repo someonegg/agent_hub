@@ -67,6 +67,8 @@ it("rejects invalid arguments without I/O", () => {
       cases: [
         ["inspect", "id", "--after", "-1"],
         ["inspect", "id", "--limit", "1001"],
+        ["inspect", "id", "--before", "2", "--after", "0"],
+        ["inspect", "id", "--before", "2", "--follow"],
       ],
     },
     {
@@ -81,6 +83,20 @@ it("rejects invalid arguments without I/O", () => {
       cases: [
         ["keys", "id", "interrupt"],
         ["resume", "id", "--agent", "other"],
+        ["inspect", "id", "--all"],
+      ],
+    },
+    {
+      category: "permission flags",
+      cases: [
+        ["create", "--project", "/project", "--permission-mode", "invalid"],
+        ["create", "--project", "/project", "--yolo", "--permission-mode", "default"],
+        ["create", "--project", "/project", "--yolo", "--permission-mode", "auto"],
+        ["create", "--project", "/project", "--yolo", "--permission-mode", "yolo"],
+        ["resume", "id", "--permission-mode", "invalid"],
+        ["resume", "id", "--yolo", "--permission-mode", "default"],
+        ["resume", "id", "--yolo", "--permission-mode", "auto"],
+        ["resume", "id", "--yolo", "--permission-mode", "yolo"],
       ],
     },
     {
@@ -794,10 +810,6 @@ it("filters archived sessions based on --all", async () => {
   }
 });
 
-it("rejects all outside list", () => {
-  expect(() => parseSessionArguments(["inspect", "id", "--all"])).toThrow();
-});
-
 it("recovers an out-of-range --after or --before cursor once", async () => {
   const paths: string[] = [];
   const base = await serve((req, res) => {
@@ -830,34 +842,6 @@ it("recovers an out-of-range --after or --before cursor once", async () => {
   expect(result.code).toBe(1);
   expect(result.stderr).toContain("inspect without --after or --before");
   expect(paths).toHaveLength(2);
-});
-
-it("rejects --before with --after or --follow", () => {
-  for (const flags of [["--after", "0"], ["--follow"]]) {
-    expect(
-      () => parseSessionArguments(["inspect", "id", "--before", "2", ...flags]),
-      JSON.stringify(flags),
-    ).toThrow(CommandError);
-  }
-});
-
-it("rejects invalid permission flags", () => {
-  for (const flags of [
-    ["--permission-mode", "invalid"],
-    ["--yolo", "--permission-mode", "default"],
-    ["--yolo", "--permission-mode", "auto"],
-    ["--yolo", "--permission-mode", "yolo"],
-  ]) {
-    for (const args of [
-      ["create", "--project", "/project"],
-      ["resume", "id"],
-    ]) {
-      expect(
-        () => parseSessionArguments([...args, ...flags]),
-        JSON.stringify([...args, ...flags]),
-      ).toThrow(CommandError);
-    }
-  }
 });
 
 it("parses and forwards permission modes for create and resume", async () => {

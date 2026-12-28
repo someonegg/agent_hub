@@ -22,11 +22,6 @@ beforeEach(() => {
 
 describe("language preferences", () => {
   it("switches mounted settings to Chinese and persists without a reload", () => {
-    const values = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-    });
     updatePreferences({ language: "en" });
     render(<Settings agents={[]} />);
     fireEvent.change(screen.getByRole("combobox", { name: "Language", hidden: true }), {
@@ -115,6 +110,12 @@ it("keeps dictionaries complete with matching interpolation parameters", () => {
     for (const key of Object.keys(en) as Array<keyof typeof en>) {
       expect(messages[key].trim(), `${locale}:${key}`).not.toBe("");
       expect(placeholders(messages[key]), `${locale}:${key}`).toEqual(placeholders(en[key]));
+    }
+    for (const key of Object.keys(settingsEn) as Array<keyof typeof settingsEn>) {
+      expect(settingsMessages[key].trim(), `${locale}:settings:${key}`).not.toBe("");
+      expect(placeholders(settingsMessages[key]), `${locale}:settings:${key}`).toEqual(
+        placeholders(settingsEn[key]),
+      );
     }
   }
 });

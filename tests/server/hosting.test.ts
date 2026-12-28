@@ -202,6 +202,9 @@ it("keeps all hosting routes disabled without touching existing snapshots", asyn
 
 it("validates IDs, directory identity and metadata without following aliases", async () => {
   const { source, project, store } = await fixture();
+  await expect(store.publish(source, project, " ")).rejects.toThrow(
+    "Artifact name must not be empty",
+  );
   const artifact = await store.publish(source, project);
   expect(await store.get("../artifacts")).toBeUndefined();
   expect(await store.get("f".repeat(32))).toBeUndefined();
@@ -282,11 +285,4 @@ it("classifies malformed paths, missing files and storage failures with correlat
   } finally {
     deletion.mockRestore();
   }
-});
-
-it("rejects a blank artifact name", async () => {
-  const { source, project, store } = await fixture();
-  await expect(store.publish(source, project, " ")).rejects.toThrow(
-    "Artifact name must not be empty",
-  );
 });
