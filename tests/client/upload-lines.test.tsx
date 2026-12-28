@@ -260,9 +260,8 @@ describe("MessageItem upload rendering", () => {
   });
 
   it("plays audio on demand in the conversation and keeps the history link on failure", () => {
-    const id = "4b20b357-465d-4a00-a690-83dcc80ca956";
     const line = formatUploadLine(1, {
-      path: `/tmp/uploads/${SESSION_ID}/${id}.webm`,
+      path: `/tmp/uploads/${SESSION_ID}/${AUDIO_ID}.webm`,
       filename: "recording.webm",
       type: "audio/webm",
     });
@@ -270,17 +269,18 @@ describe("MessageItem upload rendering", () => {
       <MessageItem item={userMessage(line + "\n\n测试")} sessionId={SESSION_ID} />,
     );
     const audio = container.querySelector("audio")!;
-    expect(audio).toHaveAttribute("src", `/uploads/${SESSION_ID}/${id}?inline=1`);
+    expect(audio).toHaveAttribute("src", `/uploads/${SESSION_ID}/${AUDIO_ID}?inline=1`);
     expect(audio.controls).toBe(true);
     expect(audio.preload).toBe("none");
     expect(audio.autoplay).toBe(false);
     expect(audio.closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "recording.webm" })).toBeInTheDocument();
     expect(screen.getByText("测试")).toBeInTheDocument();
     fireEvent.error(audio);
     expect(audio).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "recording.webm" })).toHaveAttribute(
       "href",
-      `/uploads/${SESSION_ID}/${id}/view`,
+      `/uploads/${SESSION_ID}/${AUDIO_ID}/view`,
     );
   });
 
@@ -291,14 +291,21 @@ describe("MessageItem upload rendering", () => {
     );
     expect(container.querySelector(".event-label")?.textContent).toContain("Voice instruction");
     expect(screen.queryByText(VOICE_RECORDING_INSTRUCTION)).not.toBeInTheDocument();
-    expect(container.querySelector("audio")).toHaveAttribute(
-      "src",
-      `/uploads/${SESSION_ID}/${AUDIO_ID}?inline=1`,
-    );
+    const audio = container.querySelector("audio")!;
+    expect(audio).toHaveAttribute("src", `/uploads/${SESSION_ID}/${AUDIO_ID}?inline=1`);
+    expect(audio.closest("ol")).toBeNull();
+    const attachment = screen.getByRole("listitem");
+    expect(attachment).toHaveTextContent("schedule.png");
+    expect(attachment).not.toHaveAttribute("value");
+    expect(screen.queryByRole("link", { name: RECORDING.filename })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "schedule.png" })).toHaveAttribute(
       "href",
       `/uploads/${SESSION_ID}/${PNG_ID}/view`,
     );
+    fireEvent.error(audio);
+    const fallback = screen.getByRole("link", { name: RECORDING.filename });
+    expect(fallback.closest("ol")).toBeNull();
+    expect(fallback).toHaveAttribute("href", `/uploads/${SESSION_ID}/${AUDIO_ID}/view`);
   });
 
   it("prefixes URLs under multi-node routes and resets thumbnail errors when upload changes", () => {
