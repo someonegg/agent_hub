@@ -1,13 +1,11 @@
 import {
   ATTACHMENT_ID_SOURCE,
-  extractVoiceInstructionEntry,
-  isUploadAudio,
+  audioMimeTypeForPath,
+  extractVoiceInstructionPath,
+  formatVoiceInstruction,
   UPLOAD_EXTENSION_SOURCE,
-  VOICE_INSTRUCTION_PREFIX,
-  VOICE_RECORDING_INSTRUCTION,
+  VOICE_INSTRUCTION_TITLE,
 } from "../shared/uploads";
-
-export { VOICE_RECORDING_INSTRUCTION };
 
 const MIME_TYPE_PATTERN =
   /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+(?:;\s*[^\r\n)\u2028\u2029]*)?$/;
@@ -44,10 +42,6 @@ export function formatUploadLine(ordinal: number, attachment: UploadLineInput): 
   return `${ordinal}. ${formatUploadEntry(attachment)}`;
 }
 
-export function formatVoiceInstructionLine(recording: UploadLineInput): string {
-  return `${VOICE_INSTRUCTION_PREFIX}${formatUploadEntry(recording)}`;
-}
-
 export function formatAttachmentMessage(
   attachments: readonly UploadLineInput[],
   message: string,
@@ -57,13 +51,10 @@ export function formatAttachmentMessage(
 }
 
 export function formatVoiceInstructionMessage(
-  recording: UploadLineInput,
+  recording: Pick<UploadLineInput, "path">,
   attachments: readonly UploadLineInput[],
 ): string {
-  return formatAttachmentMessage(
-    attachments,
-    `${formatVoiceInstructionLine(recording)}\n${VOICE_RECORDING_INSTRUCTION}`,
-  );
+  return formatAttachmentMessage(attachments, formatVoiceInstruction(recording.path));
 }
 
 export function interactionMessageBytes(message: string): number {
@@ -118,10 +109,14 @@ export function parseUploadLine(line: string, sessionId: string): ParsedUploadLi
 }
 
 function parseVoiceInstructionBody(body: string, sessionId: string): ParsedUploadEntry | null {
-  const entry = extractVoiceInstructionEntry(body);
-  if (!entry) return null;
-  const parsed = parseUploadEntry(entry, sessionId);
-  return parsed && isUploadAudio(parsed.type) ? parsed : null;
+  const path = extractVoiceInstructionPath(body);
+  if (!path) return null;
+  const type = audioMimeTypeForPath(path);
+  if (!type) return null;
+  const id = extractAttachmentId(path, sessionId);
+  if (!id) return null;
+  const filename = path.split(/[/\\]/).pop() || VOICE_INSTRUCTION_TITLE;
+  return { id, path, filename, type };
 }
 
 export function splitLeadingUploadLines(

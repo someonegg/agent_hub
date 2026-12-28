@@ -3,15 +3,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { MessageItem as Message } from "../../src/shared/domain";
+import { formatVoiceInstruction, VOICE_INSTRUCTION_PROMPT_PREFIX } from "../../src/shared/uploads";
 
 import { MessageItem } from "../../src/client/components/MessageItem";
 import {
   formatUploadLine,
-  formatVoiceInstructionLine,
   formatVoiceInstructionMessage,
   parseUploadLine,
   splitLeadingUploadLines,
-  VOICE_RECORDING_INSTRUCTION,
 } from "../../src/client/upload-lines";
 
 const SESSION_ID = "x-session-123";
@@ -158,16 +157,20 @@ describe("upload-lines", () => {
     });
   });
 
-  it("recognizes voice instruction messages only for a trailing audio voice line with the template prompt", () => {
-    const quotedRecording = {
+  it("recognizes voice instruction messages only for a trailing audio voice prompt", () => {
+    const spacedRecording = {
       ...RECORDING,
       path: `/Users/my user/uploads/${SESSION_ID}/${AUDIO_ID}.weba`,
+    };
+    const backtickRecording = {
+      ...RECORDING,
+      path: `/Users/my\`dir/uploads/${SESSION_ID}/${AUDIO_ID}.weba`,
     };
     const otherSessionRecording = {
       ...RECORDING,
       path: `/tmp/uploads/other-session/${AUDIO_ID}.weba`,
     };
-    const invalidVoiceBody = `${formatVoiceInstructionLine(SCREENSHOT)}\n${VOICE_RECORDING_INSTRUCTION}`;
+    const invalidVoiceBody = formatVoiceInstruction(SCREENSHOT.path);
     const cases = [
       {
         markdown: formatVoiceInstructionMessage(RECORDING, []),
@@ -176,20 +179,20 @@ describe("upload-lines", () => {
         expectedUploads: [],
       },
       {
-        markdown: formatVoiceInstructionMessage(quotedRecording, [SCREENSHOT]),
+        markdown: formatVoiceInstructionMessage(spacedRecording, [SCREENSHOT]),
         expectedBody: "",
         expectedVoiceId: AUDIO_ID,
         expectedUploads: [[1, PNG_ID]],
       },
       {
-        markdown: `${formatUploadLine(1, RECORDING)}\n\nPlease transcribe this`,
-        expectedBody: "Please transcribe this",
-        expectedVoiceId: null,
-        expectedUploads: [[1, AUDIO_ID]],
+        markdown: formatVoiceInstructionMessage(backtickRecording, []),
+        expectedBody: "",
+        expectedVoiceId: AUDIO_ID,
+        expectedUploads: [],
       },
       {
-        markdown: `${formatUploadLine(1, RECORDING)}\n\n${VOICE_RECORDING_INSTRUCTION}`,
-        expectedBody: VOICE_RECORDING_INSTRUCTION,
+        markdown: `${formatUploadLine(1, RECORDING)}\n\nPlease transcribe this`,
+        expectedBody: "Please transcribe this",
         expectedVoiceId: null,
         expectedUploads: [[1, AUDIO_ID]],
       },
@@ -207,7 +210,7 @@ describe("upload-lines", () => {
       },
       {
         markdown: formatVoiceInstructionMessage(otherSessionRecording, [SCREENSHOT]),
-        expectedBody: `${formatVoiceInstructionLine(otherSessionRecording)}\n${VOICE_RECORDING_INSTRUCTION}`,
+        expectedBody: formatVoiceInstruction(otherSessionRecording.path),
         expectedVoiceId: null,
         expectedUploads: [[1, PNG_ID]],
       },
@@ -320,20 +323,20 @@ describe("MessageItem upload rendering", () => {
       <MessageItem item={userMessage(markdown)} sessionId={SESSION_ID} />,
     );
     expect(container.querySelector(".event-label")?.textContent).toContain("Voice instruction");
-    expect(screen.queryByText(VOICE_RECORDING_INSTRUCTION)).not.toBeInTheDocument();
+    expect(screen.queryByText(VOICE_INSTRUCTION_PROMPT_PREFIX, { exact: false })).toBeNull();
     const audio = container.querySelector("audio")!;
     expect(audio).toHaveAttribute("src", `/uploads/${SESSION_ID}/${AUDIO_ID}?inline=1`);
     expect(audio.closest("ol")).toBeNull();
     const attachment = screen.getByRole("listitem");
     expect(attachment).toHaveTextContent("schedule.png");
     expect(attachment).not.toHaveAttribute("value");
-    expect(screen.queryByRole("link", { name: RECORDING.filename })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Voice instruction" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "schedule.png" })).toHaveAttribute(
       "href",
       `/uploads/${SESSION_ID}/${PNG_ID}/view`,
     );
     fireEvent.error(audio);
-    const fallback = screen.getByRole("link", { name: RECORDING.filename });
+    const fallback = screen.getByRole("link", { name: "Voice instruction" });
     expect(fallback.closest("ol")).toBeNull();
     expect(fallback).toHaveAttribute("href", `/uploads/${SESSION_ID}/${AUDIO_ID}/view`);
 

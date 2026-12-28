@@ -43,10 +43,9 @@ and unconfirmed deletion retain uploads.
 Attachment messages prepend absolute paths as 1-based ordered Markdown list items
 (`1. <path> (upload: "<filename>", <mime>)`), separated from optional text by a
 blank line; formatted lines count toward message limits. Direct voice
-instructions from the toolbar instead use
-`Voice instruction: <path> (upload: "<filename>", <mime>)` followed by the
-recording instruction line (after any numbered attachment lines separated by a
-blank line). Removing draft attachments retains stored files. See
+instructions from the toolbar instead use a single-line prompt referencing the
+uploaded audio path in backticks (after any numbered attachment lines separated
+by a blank line). Removing draft attachments retains stored files. See
 [Usage](../usage.md#file-uploads).
 
 ## Optional hosting

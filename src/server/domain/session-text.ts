@@ -3,8 +3,8 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
 
 import {
-  extractVoiceInstructionEntry,
-  isUploadAudio,
+  audioMimeTypeForPath,
+  extractVoiceInstructionPath,
   VOICE_INSTRUCTION_TITLE,
 } from "../../shared/uploads.js";
 
@@ -57,10 +57,8 @@ export function sessionTitleFromMarkdown(value: string): string | null {
 }
 
 function isVoiceInstructionBody(value: string): boolean {
-  const entry = extractVoiceInstructionEntry(value);
-  if (!entry) return false;
-  const match = /^.+\(upload:\s*"(?:[^"\\]|\\.)+",\s*([^)\r\n]+)\)$/.exec(entry);
-  return match !== null && isUploadAudio(match[1]!);
+  const path = extractVoiceInstructionPath(value);
+  return path !== null && audioMimeTypeForPath(path) !== null;
 }
 
 function firstTitleHeading(node: Nodes, depth: number): string | null {
