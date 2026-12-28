@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { UploadAttachment } from "../../src/shared/uploads";
 
+import { recordingFormat } from "../../src/client/components/AudioRecorder";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 import {
   getPreviewBody,
@@ -22,6 +23,17 @@ beforeEach(() => {
     value: vi.fn(() => "blob:preview"),
   });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+});
+
+it("prefers Ogg Opus, then WebM Opus, then MP4 for recording", () => {
+  mockAudioRecorder();
+  const supported = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/mp4"];
+  vi.spyOn(MediaRecorder, "isTypeSupported").mockImplementation((mime) => supported.includes(mime));
+  while (supported.length) {
+    expect(recordingFormat()?.mime).toBe(supported[0]);
+    supported.shift();
+  }
+  expect(recordingFormat()).toBeUndefined();
 });
 
 describe("composer uploads", () => {
@@ -426,7 +438,7 @@ it("limits active recording to six minutes and retains the clip for upload retri
   const upload = vi
     .spyOn(api, "upload")
     .mockReturnValueOnce(firstAttempt)
-    .mockResolvedValue({ ...uploadResult("/tmp/clip.weba"), type: "audio/webm" });
+    .mockResolvedValue({ ...uploadResult("/tmp/clip.ogg"), type: "audio/ogg" });
   const { getUserMedia, stop } = mockAudioRecorder();
   getUserMedia.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
   const user = userEvent.setup();
@@ -483,7 +495,7 @@ it("limits active recording to six minutes and retains the clip for upload retri
   expect(upload.mock.calls[1][0]).toBe(upload.mock.calls[0][0]);
   expect(dialog).not.toBeInTheDocument();
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
-  await user.click(await screen.findByRole("button", { name: "Preview clip.weba" }));
+  await user.click(await screen.findByRole("button", { name: "Preview clip.ogg" }));
   expect(screen.getByRole("dialog").querySelector("audio")).toBeInTheDocument();
 });
 
@@ -491,7 +503,7 @@ it("sends voice instructions directly from the toolbar without expanding the com
   const { api } = await import("../../src/client/api/client");
   const upload = vi
     .spyOn(api, "upload")
-    .mockResolvedValue({ ...uploadResult("/tmp/voice.weba"), type: "audio/webm" });
+    .mockResolvedValue({ ...uploadResult("/tmp/voice.ogg"), type: "audio/ogg" });
   vi.stubGlobal("isSecureContext", false);
   const unsupported = render(<StatefulInteractionRegion {...props()} />);
   expect(screen.queryByRole("button", { name: "Voice instruction" })).not.toBeInTheDocument();
@@ -547,7 +559,7 @@ it("sends voice instructions directly from the toolbar without expanding the com
   const expected = [
     '1. /tmp/report.txt (upload: "report.txt", text/plain)',
     "",
-    "Use your built-in audio capability to read the voice instruction at `/tmp/voice.weba` and follow the user's instructions. If you cannot read audio directly, transcribe it if possible or let the user know.",
+    "Use your built-in audio capability to read the voice instruction at `/tmp/voice.ogg` and follow the user's instructions. If you cannot read audio directly, transcribe it if possible or let the user know.",
   ].join("\n");
   expect(handlers.onSendMessage).toHaveBeenCalledWith(expected, { reportError: false });
   // Retrying send reuses the uploaded attachment without re-uploading.

@@ -237,11 +237,7 @@ body:has(.hub) {
 }
 @media (width >= 768px) {
   .hub-sidebar-footer {
-    block-size: calc(
-      1px + var(--control-height) + var(--space-small) +
-        max(var(--space-small), env(safe-area-inset-bottom))
-    );
-    padding-block: 0;
+    padding-block: var(--space-small) max(var(--space-small), env(safe-area-inset-bottom));
     border-color: var(--notice-border);
   }
 }

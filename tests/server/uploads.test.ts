@@ -4,7 +4,7 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import { createServer, request as httpRequest } from "node:http";
 import { isAbsolute, join } from "node:path";
 
-import { OggOutputFormat } from "mediabunny";
+import { WebMOutputFormat } from "mediabunny";
 import { describe, expect, it, vi } from "vitest";
 
 import { MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
@@ -872,13 +872,13 @@ it("skips BMP thumbnail generation while preserving inline originals and downloa
 
 it("remuxes only built-in recordings and keeps the original on parse failure", async () => {
   const { origin } = await fixture();
-  const { bytes } = await recordingSample(new OggOutputFormat());
+  const { bytes } = await recordingSample(new WebMOutputFormat());
   const upload = async (body: Uint8Array<ArrayBuffer>, recording: boolean) => {
     const response = await fetch(
-      origin + uploadApiPath + "?filename=recording.ogg" + (recording ? "&source=recording" : ""),
+      origin + uploadApiPath + "?filename=recording.weba" + (recording ? "&source=recording" : ""),
       {
         method: "POST",
-        headers: { "Content-Type": "audio/ogg" },
+        headers: { "Content-Type": "audio/webm" },
         body,
       },
     );
@@ -890,17 +890,17 @@ it("remuxes only built-in recordings and keeps the original on parse failure", a
   };
   const plain = await upload(bytes, false);
   expect(plain.stored).toEqual(Buffer.from(bytes));
-  expect(plain.attachment.filename).toBe("recording.ogg");
+  expect(plain.attachment.filename).toBe("recording.weba");
   const clip = await upload(bytes, true);
   expect(clip.attachment).toMatchObject({
-    type: "audio/webm",
-    filename: "recording.weba",
-    path: expect.stringMatching(/\.weba$/),
+    type: "audio/ogg",
+    filename: "recording.ogg",
+    path: expect.stringMatching(/\.ogg$/),
   });
-  expect(clip.stored.readUInt32BE()).toBe(0x1a45dfa3);
+  expect(clip.stored.toString("ascii", 0, 4)).toBe("OggS");
   const invalid = bytes.slice(0, 3);
   const fallback = await upload(invalid, true);
-  expect(fallback.attachment).toMatchObject({ type: "audio/ogg", filename: "recording.ogg" });
+  expect(fallback.attachment).toMatchObject({ type: "audio/webm", filename: "recording.weba" });
   expect(fallback.stored).toEqual(Buffer.from(invalid));
 });
 
