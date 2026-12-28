@@ -5,7 +5,7 @@ import {
   sessionTitleFromMarkdown,
   truncateText,
 } from "../../src/server/domain/session-text.js";
-import { VOICE_INSTRUCTION_TITLE, VOICE_RECORDING_INSTRUCTION } from "../../src/shared/uploads.js";
+import { formatVoiceInstruction, VOICE_INSTRUCTION_TITLE } from "../../src/shared/uploads.js";
 
 describe("session title text", () => {
   it("does not split a UTF-16 surrogate pair at the code-unit limit", () => {
@@ -50,6 +50,8 @@ describe("session title text", () => {
   });
 
   it("skips leading lists before extracting the title and falls back when nothing follows", () => {
+    const voicePrompt = formatVoiceInstruction("/tmp/uploads/session/uuid.weba");
+    const nonAudioPrompt = formatVoiceInstruction("/tmp/uploads/session/uuid.png");
     const cases: readonly [string, string | null][] = [
       [
         '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\nInvestigate login error',
@@ -65,34 +67,18 @@ describe("session title text", () => {
         '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
         '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
       ],
+      [voicePrompt, VOICE_INSTRUCTION_TITLE],
+      [formatVoiceInstruction("/tmp/my uploads/session/uuid.weba"), VOICE_INSTRUCTION_TITLE],
       [
-        `Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
+        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n${voicePrompt}`,
         VOICE_INSTRUCTION_TITLE,
       ],
+      [`  ${voicePrompt}`, voicePrompt.slice(0, MAX_SESSION_TITLE_CHARS)],
       [
-        `Voice instruction: "/tmp/my uploads/session/uuid.weba" (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
-        VOICE_INSTRUCTION_TITLE,
+        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n  ${voicePrompt}`,
+        voicePrompt.slice(0, MAX_SESSION_TITLE_CHARS),
       ],
-      [
-        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\nVoice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm;codecs=opus)\n${VOICE_RECORDING_INSTRUCTION}`,
-        VOICE_INSTRUCTION_TITLE,
-      ],
-      [
-        `  Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
-        'Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", aud',
-      ],
-      [
-        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n  Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
-        'Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", aud',
-      ],
-      [
-        `Voice instruction: /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n${VOICE_RECORDING_INSTRUCTION}`,
-        'Voice instruction: /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
-      ],
-      [
-        `1. /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n\n${VOICE_RECORDING_INSTRUCTION}`,
-        VOICE_RECORDING_INSTRUCTION.slice(0, MAX_SESSION_TITLE_CHARS),
-      ],
+      [nonAudioPrompt, nonAudioPrompt.slice(0, MAX_SESSION_TITLE_CHARS)],
       ["- # Heading in list-only message", "Heading in list-only message"],
     ];
     for (const [markdown, expected] of cases) {

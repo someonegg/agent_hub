@@ -489,7 +489,6 @@ it("limits active recording to six minutes and retains the clip for upload retri
 
 it("sends voice instructions directly from the toolbar without expanding the composer or re-uploading on send retry", async () => {
   const { api } = await import("../../src/client/api/client");
-  const { VOICE_RECORDING_INSTRUCTION } = await import("../../src/client/upload-lines");
   const upload = vi
     .spyOn(api, "upload")
     .mockResolvedValue({ ...uploadResult("/tmp/voice.weba"), type: "audio/webm" });
@@ -548,8 +547,7 @@ it("sends voice instructions directly from the toolbar without expanding the com
   const expected = [
     '1. /tmp/report.txt (upload: "report.txt", text/plain)',
     "",
-    'Voice instruction: /tmp/voice.weba (upload: "voice.weba", audio/webm)',
-    VOICE_RECORDING_INSTRUCTION,
+    "Use your built-in audio capability to read the voice instruction at `/tmp/voice.weba` and follow the user's instructions. If you cannot read audio directly, transcribe it if possible or let the user know.",
   ].join("\n");
   expect(handlers.onSendMessage).toHaveBeenCalledWith(expected, { reportError: false });
   // Retrying send reuses the uploaded attachment without re-uploading.

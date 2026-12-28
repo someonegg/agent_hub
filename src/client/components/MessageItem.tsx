@@ -265,6 +265,7 @@ function MessageUploadItem({
   const showAudio = isUploadAudio(upload.type) && failedPreviewUrl !== audioUrl;
   const showLink = !isVoiceRecording || !showAudio;
   const showThumbnail = supportsUploadThumbnail(upload.type) && failedPreviewUrl !== thumbnailUrl;
+  const label = isVoiceRecording ? t("voiceInstruction") : upload.filename;
   return (
     <>
       {showLink ? (
@@ -273,14 +274,14 @@ function MessageUploadItem({
           href={previewHref}
           target="_blank"
           rel="noreferrer"
-          aria-label={upload.filename}
+          aria-label={label}
         >
-          <span className="message-upload-name">{upload.filename}</span>
+          <span className="message-upload-name">{label}</span>
           {showThumbnail ? (
             <img
               className="message-upload-thumbnail"
               src={thumbnailUrl}
-              alt={upload.filename}
+              alt={label}
               loading="lazy"
               decoding="async"
               onError={() => setFailedPreviewUrl(thumbnailUrl)}
@@ -290,7 +291,7 @@ function MessageUploadItem({
       ) : null}
       {showAudio ? (
         <audio
-          aria-label={upload.filename}
+          aria-label={label}
           controls
           preload="none"
           src={audioUrl}
