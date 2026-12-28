@@ -15,7 +15,6 @@ export function codexInteraction(
 ): DomainAgentInteraction {
   return {
     transport: "tmux",
-    contextCommand: "/status",
     bindingCommand: codexBindingCommand(undefined, projectDirectory, taskName),
     keyBindings: DEFAULT_KEY_BINDINGS,
     interruptSteps,

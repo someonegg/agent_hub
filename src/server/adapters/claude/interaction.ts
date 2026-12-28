@@ -12,7 +12,6 @@ export function claudeInteraction(
 ): DomainAgentInteraction {
   return {
     transport: "tmux",
-    contextCommand: "/context",
     bindingCommand: (target) => formatClaudeBindingMessage(target, projectDirectory, taskName),
     interruptSteps,
     keyBindings: DEFAULT_KEY_BINDINGS,
