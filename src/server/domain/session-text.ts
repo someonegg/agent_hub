@@ -3,8 +3,8 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString } from "mdast-util-to-string";
 
 import {
+  extractVoiceInstructionEntry,
   isUploadAudio,
-  isVoiceRecordingInstruction,
   VOICE_INSTRUCTION_TITLE,
 } from "../../shared/uploads.js";
 
@@ -35,27 +35,31 @@ export function normalizeSessionTitle(value: string | null): string | null {
 export function sessionTitleFromMarkdown(value: string): string | null {
   const tree = fromMarkdown(value);
   const firstNonListIndex = tree.children.findIndex((node) => node.type !== "list");
-  if (firstNonListIndex > 0) {
+  if (firstNonListIndex >= 0) {
     const restNodes = tree.children.slice(firstNonListIndex);
     const restOffset = restNodes[0]?.position?.start.offset;
-    const restFallback = restOffset === undefined ? null : value.slice(restOffset);
-    if (
-      restFallback !== null &&
-      isVoiceRecordingInstruction(restFallback) &&
-      hasLeadingAudioUpload(value)
-    ) {
-      return VOICE_INSTRUCTION_TITLE;
+    if (restOffset !== undefined) {
+      const lineStart = restOffset === 0 ? 0 : value.lastIndexOf("\n", restOffset - 1) + 1;
+      if (isVoiceInstructionBody(value.slice(lineStart))) {
+        return VOICE_INSTRUCTION_TITLE;
+      }
     }
-    const restTitle = normalizeSessionTitle(firstTitleHeadingInNodes(restNodes, 1) ?? restFallback);
-    if (restTitle !== null) return restTitle;
+    if (firstNonListIndex > 0) {
+      const restFallback = restOffset === undefined ? null : value.slice(restOffset);
+      const restTitle = normalizeSessionTitle(
+        firstTitleHeadingInNodes(restNodes, 1) ?? restFallback,
+      );
+      if (restTitle !== null) return restTitle;
+    }
   }
   const heading = firstTitleHeading(tree, 0);
   return normalizeSessionTitle(heading ?? value);
 }
 
-function hasLeadingAudioUpload(value: string): boolean {
-  const firstLine = value.trimStart().split(/\r?\n/, 1)[0] ?? "";
-  const match = /^1\.\s+.+\(upload:\s*"(?:[^"\\]|\\.)+",\s*([^)\r\n]+)\)$/.exec(firstLine);
+function isVoiceInstructionBody(value: string): boolean {
+  const entry = extractVoiceInstructionEntry(value);
+  if (!entry) return false;
+  const match = /^.+\(upload:\s*"(?:[^"\\]|\\.)+",\s*([^)\r\n]+)\)$/.exec(entry);
   return match !== null && isUploadAudio(match[1]!);
 }
 

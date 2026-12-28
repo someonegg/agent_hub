@@ -1,8 +1,9 @@
 import {
   ATTACHMENT_ID_SOURCE,
+  extractVoiceInstructionEntry,
   isUploadAudio,
-  isVoiceRecordingInstruction,
   UPLOAD_EXTENSION_SOURCE,
+  VOICE_INSTRUCTION_PREFIX,
   VOICE_RECORDING_INSTRUCTION,
 } from "../shared/uploads";
 
@@ -18,22 +19,33 @@ export interface UploadLineInput {
   type: string;
 }
 
-export interface ParsedUploadLine {
-  ordinal: number;
+export interface ParsedUploadEntry {
   id: string;
   path: string;
   filename: string;
   type: string;
 }
 
-export function formatUploadLine(ordinal: number, attachment: UploadLineInput): string {
+export interface ParsedUploadLine extends ParsedUploadEntry {
+  ordinal: number;
+}
+
+function formatUploadEntry(attachment: UploadLineInput): string {
   const formattedPath = /[\s"'\\\u2028\u2029]/.test(attachment.path)
     ? encodeJsonString(attachment.path)
     : attachment.path;
   const filename = attachment.filename.trim() ? attachment.filename : "file";
   const trimmedType = attachment.type.trim();
   const type = MIME_TYPE_PATTERN.test(trimmedType) ? trimmedType : "application/octet-stream";
-  return `${ordinal}. ${formattedPath}${UPLOAD_MARKER}${encodeJsonString(filename)}, ${type})`;
+  return `${formattedPath}${UPLOAD_MARKER}${encodeJsonString(filename)}, ${type})`;
+}
+
+export function formatUploadLine(ordinal: number, attachment: UploadLineInput): string {
+  return `${ordinal}. ${formatUploadEntry(attachment)}`;
+}
+
+export function formatVoiceInstructionLine(recording: UploadLineInput): string {
+  return `${VOICE_INSTRUCTION_PREFIX}${formatUploadEntry(recording)}`;
 }
 
 export function formatAttachmentMessage(
@@ -48,34 +60,30 @@ export function formatVoiceInstructionMessage(
   recording: UploadLineInput,
   attachments: readonly UploadLineInput[],
 ): string {
-  return formatAttachmentMessage([recording, ...attachments], VOICE_RECORDING_INSTRUCTION);
+  return formatAttachmentMessage(
+    attachments,
+    `${formatVoiceInstructionLine(recording)}\n${VOICE_RECORDING_INSTRUCTION}`,
+  );
 }
 
 export function interactionMessageBytes(message: string): number {
   return new TextEncoder().encode(message.replace(/\r\n?/g, "\n")).byteLength;
 }
 
-export function parseUploadLine(line: string, sessionId: string): ParsedUploadLine | null {
-  if (!sessionId) return null;
-  const ordinalMatch = /^(\d+)\.\s+([\s\S]*)$/.exec(line);
-  if (!ordinalMatch) return null;
-  const ordinal = Number(ordinalMatch[1]);
-  if (!Number.isSafeInteger(ordinal) || ordinal < 1) return null;
-
-  const rest = ordinalMatch[2]!;
+function parseUploadEntry(entry: string, sessionId: string): ParsedUploadEntry | null {
   let path: string;
   let afterPath: string;
-  if (rest.startsWith('"')) {
-    const parsed = parseJsonStringPrefix(rest);
+  if (entry.startsWith('"')) {
+    const parsed = parseJsonStringPrefix(entry);
     if (!parsed) return null;
     path = parsed.value;
     afterPath = parsed.rest;
   } else {
-    const markerIndex = rest.indexOf(UPLOAD_MARKER);
+    const markerIndex = entry.indexOf(UPLOAD_MARKER);
     if (markerIndex <= 0) return null;
-    path = rest.slice(0, markerIndex);
+    path = entry.slice(0, markerIndex);
     if (/\s/.test(path)) return null;
-    afterPath = rest.slice(markerIndex);
+    afterPath = entry.slice(markerIndex);
   }
 
   if (!afterPath.startsWith(UPLOAD_MARKER) || !afterPath.endsWith(")")) return null;
@@ -90,7 +98,6 @@ export function parseUploadLine(line: string, sessionId: string): ParsedUploadLi
   if (!attachmentId) return null;
 
   return {
-    ordinal,
     id: attachmentId,
     path,
     filename: parsedFilename.value,
@@ -98,11 +105,30 @@ export function parseUploadLine(line: string, sessionId: string): ParsedUploadLi
   };
 }
 
+export function parseUploadLine(line: string, sessionId: string): ParsedUploadLine | null {
+  if (!sessionId) return null;
+  const ordinalMatch = /^(\d+)\.\s+([\s\S]*)$/.exec(line);
+  if (!ordinalMatch) return null;
+  const ordinal = Number(ordinalMatch[1]);
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1) return null;
+
+  const parsed = parseUploadEntry(ordinalMatch[2]!, sessionId);
+  if (!parsed) return null;
+  return { ordinal, ...parsed };
+}
+
+function parseVoiceInstructionBody(body: string, sessionId: string): ParsedUploadEntry | null {
+  const entry = extractVoiceInstructionEntry(body);
+  if (!entry) return null;
+  const parsed = parseUploadEntry(entry, sessionId);
+  return parsed && isUploadAudio(parsed.type) ? parsed : null;
+}
+
 export function splitLeadingUploadLines(
   markdown: string,
   sessionId: string,
-): { uploads: ParsedUploadLine[]; body: string; isVoiceInstruction: boolean } {
-  const unchanged = { uploads: [], body: markdown, isVoiceInstruction: false };
+): { uploads: ParsedUploadLine[]; voiceRecording: ParsedUploadEntry | null; body: string } {
+  const unchanged = { uploads: [], voiceRecording: null, body: markdown };
   if (!sessionId || !markdown) return unchanged;
   const lines = markdown.split(/\r?\n/);
   const uploads: ParsedUploadLine[] = [];
@@ -113,15 +139,15 @@ export function splitLeadingUploadLines(
     uploads.push(parsed);
     index++;
   }
-  if (!uploads.length || lines[index]?.trim()) return unchanged;
+  if (uploads.length > 0 && lines[index]?.trim()) return unchanged;
   while (index < lines.length && lines[index]!.trim() === "") index++;
   const rawBody = lines.slice(index).join("\n");
-  const isVoiceInstruction =
-    isUploadAudio(uploads[0]!.type) && isVoiceRecordingInstruction(rawBody);
+  const voiceRecording = parseVoiceInstructionBody(rawBody, sessionId);
+  if (!uploads.length && !voiceRecording) return unchanged;
   return {
     uploads,
-    body: isVoiceInstruction ? "" : rawBody,
-    isVoiceInstruction,
+    voiceRecording,
+    body: voiceRecording ? "" : rawBody,
   };
 }
 

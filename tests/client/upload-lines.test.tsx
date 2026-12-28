@@ -7,6 +7,7 @@ import type { MessageItem as Message } from "../../src/shared/domain";
 import { MessageItem } from "../../src/client/components/MessageItem";
 import {
   formatUploadLine,
+  formatVoiceInstructionLine,
   formatVoiceInstructionMessage,
   parseUploadLine,
   splitLeadingUploadLines,
@@ -152,43 +153,72 @@ describe("upload-lines", () => {
     expect(splitLeadingUploadLines(`${line1}\n2. regular item`, SESSION_ID).uploads).toEqual([]);
     expect(splitLeadingUploadLines(line1, SESSION_ID)).toEqual({
       uploads: [expect.objectContaining({ ordinal: 1, id: PNG_ID })],
+      voiceRecording: null,
       body: "",
-      isVoiceInstruction: false,
     });
   });
 
-  it("recognizes voice instruction messages only for leading audio with the template prompt", () => {
+  it("recognizes voice instruction messages only for a trailing audio voice line with the template prompt", () => {
+    const quotedRecording = {
+      ...RECORDING,
+      path: `/Users/my user/uploads/${SESSION_ID}/${AUDIO_ID}.weba`,
+    };
+    const otherSessionRecording = {
+      ...RECORDING,
+      path: `/tmp/uploads/other-session/${AUDIO_ID}.weba`,
+    };
+    const invalidVoiceBody = `${formatVoiceInstructionLine(SCREENSHOT)}\n${VOICE_RECORDING_INSTRUCTION}`;
     const cases = [
       {
         markdown: formatVoiceInstructionMessage(RECORDING, []),
         expectedBody: "",
-        expectedVoice: true,
-        expectedUploads: 1,
+        expectedVoiceId: AUDIO_ID,
+        expectedUploads: [],
       },
       {
-        markdown: formatVoiceInstructionMessage(RECORDING, [SCREENSHOT]),
+        markdown: formatVoiceInstructionMessage(quotedRecording, [SCREENSHOT]),
         expectedBody: "",
-        expectedVoice: true,
-        expectedUploads: 2,
+        expectedVoiceId: AUDIO_ID,
+        expectedUploads: [[1, PNG_ID]],
       },
       {
         markdown: `${formatUploadLine(1, RECORDING)}\n\nPlease transcribe this`,
         expectedBody: "Please transcribe this",
-        expectedVoice: false,
-        expectedUploads: 1,
+        expectedVoiceId: null,
+        expectedUploads: [[1, AUDIO_ID]],
       },
       {
-        markdown: `${formatUploadLine(1, SCREENSHOT)}\n\n${VOICE_RECORDING_INSTRUCTION}`,
+        markdown: `${formatUploadLine(1, RECORDING)}\n\n${VOICE_RECORDING_INSTRUCTION}`,
         expectedBody: VOICE_RECORDING_INSTRUCTION,
-        expectedVoice: false,
-        expectedUploads: 1,
+        expectedVoiceId: null,
+        expectedUploads: [[1, AUDIO_ID]],
+      },
+      {
+        markdown: invalidVoiceBody,
+        expectedBody: invalidVoiceBody,
+        expectedVoiceId: null,
+        expectedUploads: [],
+      },
+      {
+        markdown: `${formatUploadLine(1, SCREENSHOT)}\n\n${invalidVoiceBody}`,
+        expectedBody: invalidVoiceBody,
+        expectedVoiceId: null,
+        expectedUploads: [[1, PNG_ID]],
+      },
+      {
+        markdown: formatVoiceInstructionMessage(otherSessionRecording, [SCREENSHOT]),
+        expectedBody: `${formatVoiceInstructionLine(otherSessionRecording)}\n${VOICE_RECORDING_INSTRUCTION}`,
+        expectedVoiceId: null,
+        expectedUploads: [[1, PNG_ID]],
       },
     ];
     for (const testCase of cases) {
       const result = splitLeadingUploadLines(testCase.markdown, SESSION_ID);
-      expect(result.uploads).toHaveLength(testCase.expectedUploads);
+      expect(result.uploads.map((item) => [item.ordinal, item.id])).toEqual(
+        testCase.expectedUploads,
+      );
+      expect(result.voiceRecording?.id ?? null).toBe(testCase.expectedVoiceId);
       expect(result.body).toBe(testCase.expectedBody);
-      expect(result.isVoiceInstruction).toBe(testCase.expectedVoice);
     }
   });
 });
@@ -306,6 +336,18 @@ describe("MessageItem upload rendering", () => {
     const fallback = screen.getByRole("link", { name: RECORDING.filename });
     expect(fallback.closest("ol")).toBeNull();
     expect(fallback).toHaveAttribute("href", `/uploads/${SESSION_ID}/${AUDIO_ID}/view`);
+
+    const standalone = render(
+      <MessageItem
+        item={userMessage(formatVoiceInstructionMessage(RECORDING, []))}
+        sessionId={SESSION_ID}
+      />,
+    );
+    expect(standalone.container.querySelector(".voice-recording audio")).toHaveAttribute(
+      "src",
+      `/uploads/${SESSION_ID}/${AUDIO_ID}?inline=1`,
+    );
+    expect(standalone.container.querySelector("ol.message-uploads")).toBeNull();
   });
 
   it("prefixes URLs under multi-node routes and resets thumbnail errors when upload changes", () => {

@@ -32,7 +32,7 @@ function extractPlainText(
   text: string;
   attachmentFallback: string;
 } {
-  const { uploads, body, isVoiceInstruction } = splitLeadingUploadLines(markdown, sessionId);
+  const { uploads, voiceRecording, body } = splitLeadingUploadLines(markdown, sessionId);
   const sample = body.trimStart().slice(0, MAX_EXTRACT_INPUT_LENGTH);
   const blockCleaned = sample
     .replace(/```[\s\S]*?(?:```|$)/g, " [code] ")
@@ -46,11 +46,13 @@ function extractPlainText(
     .join("")
     .replace(/\s+/g, " ")
     .trim();
-  const firstUploadLabel = isVoiceInstruction ? voiceInstructionLabel : uploads[0]?.filename;
-  const extraCount = uploads.length > 1 ? ` +${uploads.length - 1}` : "";
+  const firstUploadLabel = voiceRecording ? voiceInstructionLabel : uploads[0]?.filename;
+  const extraCount = voiceRecording ? uploads.length : uploads.length - 1;
   return {
     text: cleaned,
-    attachmentFallback: firstUploadLabel ? `[${firstUploadLabel}${extraCount}]` : "",
+    attachmentFallback: firstUploadLabel
+      ? `[${firstUploadLabel}${extraCount > 0 ? ` +${extraCount}` : ""}]`
+      : "",
   };
 }
 

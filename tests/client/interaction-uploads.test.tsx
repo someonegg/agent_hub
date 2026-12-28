@@ -546,9 +546,9 @@ it("sends voice instructions directly from the toolbar without expanding the com
 
   expect(screen.getByText("report.txt")).toBeVisible();
   const expected = [
-    '1. /tmp/voice.weba (upload: "voice.weba", audio/webm)',
-    '2. /tmp/report.txt (upload: "report.txt", text/plain)',
+    '1. /tmp/report.txt (upload: "report.txt", text/plain)',
     "",
+    'Voice instruction: /tmp/voice.weba (upload: "voice.weba", audio/webm)',
     VOICE_RECORDING_INSTRUCTION,
   ].join("\n");
   expect(handlers.onSendMessage).toHaveBeenCalledWith(expected, { reportError: false });

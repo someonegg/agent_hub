@@ -66,15 +66,31 @@ describe("session title text", () => {
         '1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
       ],
       [
+        `Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
+        VOICE_INSTRUCTION_TITLE,
+      ],
+      [
+        `Voice instruction: "/tmp/my uploads/session/uuid.weba" (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
+        VOICE_INSTRUCTION_TITLE,
+      ],
+      [
+        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\nVoice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm;codecs=opus)\n${VOICE_RECORDING_INSTRUCTION}`,
+        VOICE_INSTRUCTION_TITLE,
+      ],
+      [
+        `  Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
+        'Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", aud',
+      ],
+      [
+        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n  Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n${VOICE_RECORDING_INSTRUCTION}`,
+        'Voice instruction: /tmp/uploads/session/uuid.weba (upload: "recording.weba", aud',
+      ],
+      [
+        `Voice instruction: /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n${VOICE_RECORDING_INSTRUCTION}`,
+        'Voice instruction: /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)',
+      ],
+      [
         `1. /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm)\n\n${VOICE_RECORDING_INSTRUCTION}`,
-        VOICE_INSTRUCTION_TITLE,
-      ],
-      [
-        `1. /tmp/uploads/session/uuid.weba (upload: "recording.weba", audio/webm;codecs=opus)\n2. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n${VOICE_RECORDING_INSTRUCTION}`,
-        VOICE_INSTRUCTION_TITLE,
-      ],
-      [
-        `1. /tmp/uploads/session/uuid.png (upload: "shot.png", image/png)\n\n${VOICE_RECORDING_INSTRUCTION}`,
         VOICE_RECORDING_INSTRUCTION.slice(0, MAX_SESSION_TITLE_CHARS),
       ],
       ["- # Heading in list-only message", "Heading in list-only message"],
