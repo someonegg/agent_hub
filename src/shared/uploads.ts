@@ -4,9 +4,9 @@ export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 export const ATTACHMENT_ID_SOURCE = UUID_V4_SOURCE;
 export const UPLOAD_EXTENSION_SOURCE = "(?:\\.[a-zA-Z0-9]{1,16})?";
 export const VOICE_INSTRUCTION_PROMPT_PREFIX =
-  "Use your built-in audio capability to read the voice instruction at ";
+  "Use your built-in audio capability to listen to my voice instruction at ";
 export const VOICE_INSTRUCTION_PROMPT_SUFFIX =
-  " and follow the user's instructions. If you cannot read audio directly, transcribe it if possible or let the user know.";
+  " and follow it. If unavailable, try transcribing it or let me know.";
 export const VOICE_INSTRUCTION_TITLE = "Voice instruction";
 
 const AUDIO_EXTENSION_MIME_TYPES: Record<string, string> = {
