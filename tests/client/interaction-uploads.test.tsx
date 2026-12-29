@@ -559,7 +559,7 @@ it("sends voice instructions directly from the toolbar without expanding the com
   const expected = [
     '1. /tmp/report.txt (upload: "report.txt", text/plain)',
     "",
-    "Use your built-in audio capability to read the voice instruction at `/tmp/voice.ogg` and follow the user's instructions. If you cannot read audio directly, transcribe it if possible or let the user know.",
+    "Use your built-in audio capability to listen to my voice instruction at `/tmp/voice.ogg` and follow it. If unavailable, try transcribing it or let me know.",
   ].join("\n");
   expect(handlers.onSendMessage).toHaveBeenCalledWith(expected, { reportError: false });
   // Retrying send reuses the uploaded attachment without re-uploading.
