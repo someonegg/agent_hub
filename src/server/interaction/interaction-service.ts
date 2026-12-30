@@ -21,7 +21,7 @@ import { TerminalActivityService } from "./terminal-activity-service.js";
 import { TerminalPreviewService } from "./terminal-preview-service.js";
 import { attachCommand } from "./tmux-launcher.js";
 import { createTmuxPreviewListener, type PreviewListener } from "./tmux-preview-listener.js";
-import { validTmuxSessionName } from "./tmux-target.js";
+import { validTmuxSessionName, validTmuxSocketPath } from "./tmux-target.js";
 import {
   type InteractionTransport,
   InteractionTransportError,
@@ -325,7 +325,7 @@ export class SessionInteractionService {
       );
     }
     this.#assertOwner(sessionId, attempt);
-    if (!attempt.socketPath.startsWith("/") || !validTmuxSessionName(attempt.sessionName))
+    if (!validTmuxSocketPath(attempt.socketPath) || !validTmuxSessionName(attempt.sessionName))
       throw new SessionInteractionError("interaction_not_connected", "Invalid tmux binding");
     return {
       binding: { socketPath: attempt.socketPath, sessionName: attempt.sessionName },

@@ -1,11 +1,9 @@
-import { isAbsolute } from "node:path";
-
 import { TASK_NAME_ERROR, validTaskName } from "../../../shared/task-name.js";
 import { validOperationId } from "../../domain/operation-id.js";
 import { validProjectDirectory } from "../../domain/project-directory.js";
 import type { InteractionBindingAttempt } from "../../domain/session-domain.js";
 import { shellQuote } from "../../interaction/tmux-launcher.js";
-import { validTmuxSessionName } from "../../interaction/tmux-target.js";
+import { validTmuxSessionName, validTmuxSocketPath } from "../../interaction/tmux-target.js";
 
 export const BINDING_MARKER = "AHUB_TMUX_BIND_V3";
 
@@ -39,7 +37,7 @@ export function bindingAttempts(
       /* Optional metadata cannot invalidate a binding. */
     }
     if (
-      !isAbsolute(socketPath) ||
+      !validTmuxSocketPath(socketPath) ||
       !validTmuxSessionName(sessionName) ||
       (operationId && !validOperationId(operationId))
     ) {

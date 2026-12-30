@@ -6,7 +6,12 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import type { InteractionBindingAttempt, InteractionKeyStep } from "../domain/session-domain.js";
 import { normalizeMessage } from "./message.js";
-import { ownedSocket, tmuxTarget, validTmuxSessionName } from "./tmux-target.js";
+import {
+  ownedSocket,
+  tmuxTarget,
+  validTmuxSessionName,
+  validTmuxSocketPath,
+} from "./tmux-target.js";
 import {
   type InteractionTransport,
   InteractionTransportError,
@@ -53,7 +58,7 @@ export class TmuxInteractionService implements InteractionTransport {
   resolveTarget(attempt: InteractionBindingAttempt): Promise<TmuxBinding | null> {
     if (
       !attempt.valid ||
-      !attempt.socketPath.startsWith("/") ||
+      !validTmuxSocketPath(attempt.socketPath) ||
       !validTmuxSessionName(attempt.sessionName)
     )
       return Promise.resolve(null);

@@ -27,6 +27,11 @@ diagnostics are also capped at 50 while valid files continue to be processed. Id
 conflicts remain explicit state even when diagnostics are full. Diagnostics
 appear in logs only.
 
+Explicit titles use the first nonempty trimmed line (up to 80 characters).
+User-derived titles skip leading Markdown lists when later content exists
+(falling back to the full message otherwise), resolve toolbar voice instruction
+messages to `Voice instruction`, and share Markdown heading extraction.
+
 ## Codex
 
 `user_message` and `agent_message` events publish nonempty message text.
@@ -96,11 +101,7 @@ one; execution uses the latest valid `cwd` (see the
 [binding protocol](session-interaction.md#binding-format-and-ownership)).
 
 Titles prefer the latest nonempty `custom-title`, then first ordinary user text;
-otherwise the title is `Untitled session`, matching Codex. Explicit titles use
-the first nonempty trimmed line (up to 80 characters); user titles skip leading
-Markdown lists when later content exists (falling back to the full message
-otherwise), resolve toolbar voice instruction messages to `Voice instruction`,
-and share Markdown heading extraction.
+otherwise the title is `Untitled session`, matching Codex.
 
 The timeline and first-user title fallback unwrap native `<pasted_content>`
 only when it wraps the entire user text block. Embedded wrappers stay intact.

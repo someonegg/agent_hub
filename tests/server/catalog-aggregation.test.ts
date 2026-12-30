@@ -35,13 +35,6 @@ describe("catalog source aggregation", () => {
     expect(snapshot.sessions.size).toBe(1);
   });
 
-  it("rejects duplicate local identities within a source", async () => {
-    const entry = sourceEntry("same", "Duplicate");
-    await expect(
-      new CatalogSnapshotStore([testSource("broken", [entry, entry])]).current(),
-    ).rejects.toThrow("Session source contract violation");
-  });
-
   it("allows the same local identity in different sources", async () => {
     const entry = sourceEntry("same", "Session");
     const snapshot = await new CatalogSnapshotStore([
@@ -51,14 +44,17 @@ describe("catalog source aggregation", () => {
     expect(snapshot.sessions.size).toBe(2);
   });
 
-  it("trusts source identities regardless of NODE_ENV", async () => {
-    for (const environment of ["production", undefined] as const) {
+  it("rejects duplicate local identities only in development and test", async () => {
+    const entry = sourceEntry("same", "Session");
+    for (const environment of ["development", "test", "production", undefined] as const) {
       vi.stubEnv("NODE_ENV", environment);
       try {
-        const entry = sourceEntry("same", "Session");
-        await expect(
-          new CatalogSnapshotStore([testSource("source", [entry, entry])]).current(),
-        ).resolves.toBeDefined();
+        const snapshot = new CatalogSnapshotStore([testSource("source", [entry, entry])]).current();
+        if (environment === "development" || environment === "test") {
+          await expect(snapshot).rejects.toThrow("Session source contract violation");
+        } else {
+          await expect(snapshot).resolves.toBeDefined();
+        }
       } finally {
         vi.unstubAllEnvs();
       }

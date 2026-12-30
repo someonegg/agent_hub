@@ -67,7 +67,7 @@ navigation but reset on page refresh.
 
 ### File uploads
 
-Attach files with the paperclip (**Attach files**), by pasting images, or by
+Attach files with the **+** button (**Attach files**), by pasting images, or by
 dropping files (multiple files; no folders; up to **20 MiB** each).
 
 Use **Record audio** in the attachment menu to add a recording to the draft, or
@@ -141,9 +141,10 @@ Stopping the client does not cancel a submitted operation, and lifecycle command
 
 ## Publish pages, files, and diffs
 
-Start Hub with `--hosting` to view published resources. Publishing commands read
-local files on the Hub machine and work even while the server is stopped.
-They print a relative URL and Markdown link; open the URL on your Hub server.
+Publish locally on the machine serving the files, even when the server is stopped.
+Enable `--hosting` there. On a single machine, open the returned path on Hub.
+With [multiple nodes](reference/multi-node.md#hub-routes), publish on the target Node
+and prefix the path with `/nodes/<id>` when opening it on Hub, e.g. `/nodes/Mac/files/<uuid>/view`.
 
 Storage defaults to `~/.agent-hub/hosting`. If using a custom data root, pass the
 same `--home-dir /path` to both the commands and server.
@@ -190,7 +191,7 @@ git diff HEAD > /tmp/review.diff
 ahub-cli diff publish /tmp/review.diff --title "Review changes"
 ```
 
-Open the returned `/diffs/<uuid>` URL. Diffs do not expire: manage them with
+Diffs do not expire: manage them with
 `ahub-cli diff list` and `ahub-cli diff delete <uuid>`. See the
 [diff reference](reference/files-and-hosting.md#temporary-diffs) and
 [desktop](images/ahub-diff.png) / [mobile](images/ahub-diff-mobile.png) previews.
