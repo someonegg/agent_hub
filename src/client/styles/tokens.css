@@ -31,6 +31,7 @@
   --space-xl: 2rem;
   --reader-max-width: 60rem;
   --content-inline-padding: clamp(1.25rem, 4.5vw, 4rem);
+  --bottom-bar-padding: 3px max(6px, env(safe-area-inset-bottom));
   --surface: #fff;
   --current-hover: #105d66;
 

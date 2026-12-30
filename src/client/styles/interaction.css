@@ -2,7 +2,7 @@
   width: 100%;
   max-width: var(--reader-max-width);
   margin: 0;
-  padding: var(--space-small) 0 max(var(--space-small), env(safe-area-inset-bottom));
+  padding-block: var(--bottom-bar-padding);
 }
 .interaction-toolbar,
 .toolbar-session {

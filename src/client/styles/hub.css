@@ -229,7 +229,8 @@ body:has(.hub) {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0.75rem var(--space-medium);
+  padding-inline: 18px var(--space-medium);
+  padding-block: var(--bottom-bar-padding);
   border-top: 1px solid var(--mist);
   color: var(--ink-soft);
   font-size: var(--text-small);
@@ -237,7 +238,6 @@ body:has(.hub) {
 }
 @media (width >= 768px) {
   .hub-sidebar-footer {
-    padding-block: var(--space-small) max(var(--space-small), env(safe-area-inset-bottom));
     border-color: var(--notice-border);
   }
 }
@@ -248,8 +248,7 @@ body:has(.hub) {
   border-left: 1px solid var(--mist);
   margin-right: 12px;
 }
-.hub-sidebar-footer > a,
-.hub-sidebar-footer > button {
+.hub-sidebar-footer > :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -263,15 +262,14 @@ body:has(.hub) {
   white-space: nowrap;
   text-decoration: none;
 }
-.hub-sidebar-footer > a:hover,
-.hub-sidebar-footer > a:focus-visible,
-.hub-sidebar-footer > button:hover,
-.hub-sidebar-footer > button:focus-visible {
+.hub-sidebar-footer > button:hover {
+  background: transparent;
+}
+.hub-sidebar-footer > :is(a, button):is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.hub-sidebar-footer > a:focus-visible,
-.hub-sidebar-footer > button:focus-visible {
+.hub-sidebar-footer > :is(a, button):focus-visible {
   outline: none;
   text-decoration-thickness: 2px;
 }
@@ -377,9 +375,6 @@ body:has(.hub) {
     min-width: 44px;
     height: 44px;
     min-height: 44px;
-  }
-  .hub-sidebar-footer {
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 }
 
