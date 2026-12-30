@@ -48,8 +48,9 @@ npm run format:check
 ```
 
 Use `npm run format` to format files and `npm run lint -- --fix` to fix supported
-lint issues. Lint also checks server import boundaries; see the
-[lint toolchain](../tools/client-lint/README.md) for rules.
+lint issues. Lint checks import boundaries and circular dependencies via
+[check-architecture.ts](../scripts/check-architecture.ts); see the
+[lint toolchain](../tools/client-lint/README.md) for ESLint rules.
 
 Run additional checks for the affected area:
 

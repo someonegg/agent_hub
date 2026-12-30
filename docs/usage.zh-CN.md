@@ -61,7 +61,7 @@ agent-hub
 
 ### 文件上传
 
-通过工具栏的回形针（**添加附件**）、粘贴图片或拖放文件添加附件（支持多文件，不支持文件夹，单个文件最大 **20 MiB**）。
+通过工具栏的 **+** 按钮（**添加附件**）、粘贴图片或拖放文件添加附件（支持多文件，不支持文件夹，单个文件最大 **20 MiB**）。
 
 附件菜单中的**录制音频**可将录音添加到草稿；工具栏的麦克风按钮会连同待发附件直接发送语音指令，即使输入框处于折叠状态也可使用，未发送的文本会保留在输入框中。
 
@@ -127,8 +127,8 @@ ahub-cli session inspect <id> --follow
 
 ## 发布网页、文件与差异
 
-用 `--hosting` 启动 Hub 以查看发布资源。发布命令读取 Hub 所在机器的本地文件，服务器停止时也可执行。
-命令输出相对 URL 和 Markdown 链接，请在 Hub 服务器地址下打开。
+在托管资源的机器上运行发布命令，服务器停止时也可执行。启动该服务器时加上 `--hosting`。
+单机模式下，直接在 Hub 打开返回的路径。[多节点模式](reference/multi-node.md#hub-routes)下，在目标节点发布，在 Hub 打开时加上 `/nodes/<id>` 前缀，例如 `/nodes/Mac/files/<uuid>/view`。
 
 默认存储在 `~/.agent-hub/hosting`。自定义数据目录时，命令与服务器必须使用相同的 `--home-dir /path`。
 
@@ -174,7 +174,6 @@ git diff HEAD > /tmp/review.diff
 ahub-cli diff publish /tmp/review.diff --title "Review changes"
 ```
 
-打开返回的 `/diffs/<uuid>` 地址。
 差异不会过期，通过 `ahub-cli diff list` 和 `ahub-cli diff delete <uuid>` 管理。
 参阅[差异参考（英文）](reference/files-and-hosting.md#temporary-diffs)及
 [桌面](images/zh-CN/ahub-diff.png) / [手机](images/zh-CN/ahub-diff-mobile.png)预览。

@@ -1,6 +1,13 @@
+import { isAbsolute } from "node:path";
+
 /** Hub sessions have exactly one window and pane; topology is a user contract. */
 export function validTmuxSessionName(value: string): boolean {
   return /^ahub-[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}$/.test(value);
+}
+
+/** tmux socket paths must be absolute and free of control characters. */
+export function validTmuxSocketPath(value: unknown): value is string {
+  return typeof value === "string" && isAbsolute(value) && !/[\0\r\n]/.test(value);
 }
 
 /** A trailing colon disambiguates session names for both session and pane commands. */

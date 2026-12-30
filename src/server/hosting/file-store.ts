@@ -114,7 +114,7 @@ export class FileStore {
     const { preview } = metadata;
     if (!isTextPreview(preview)) return { ...metadata, preview, content: null };
     try {
-      return { ...metadata, preview, content: await readFile(filePath, "utf8") };
+      return { ...metadata, preview, content: new TextDecoder().decode(await readFile(filePath)) };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;

@@ -1,9 +1,8 @@
 import { execFile } from "node:child_process";
-import { isAbsolute } from "node:path";
 import { promisify } from "node:util";
 
 import { SessionLaunchError } from "../management/session-manager.js";
-import { tmuxTarget, validTmuxSessionName } from "./tmux-target.js";
+import { tmuxTarget, validTmuxSessionName, validTmuxSocketPath } from "./tmux-target.js";
 import type { TmuxBinding } from "./transport.js";
 
 const execute = promisify(execFile);
@@ -94,10 +93,7 @@ export class TmuxLauncher {
     const sessionName = `ahub-${id}`;
     if (!validTmuxSessionName(sessionName))
       throw new SessionLaunchError("not_started", "Invalid tmux session name", null);
-    if (
-      this.socketPath !== undefined &&
-      (!isAbsolute(this.socketPath) || /[\0\r\n]/.test(this.socketPath))
-    )
+    if (this.socketPath !== undefined && !validTmuxSocketPath(this.socketPath))
       throw new SessionLaunchError("not_started", "Invalid tmux socket path", null);
     return sessionName;
   }
@@ -143,7 +139,7 @@ export class TmuxLauncher {
       );
     }
     const socketPath = stdout.replace(/\n$/, "");
-    if (!isAbsolute(socketPath) || /[\0\r\n]/.test(socketPath)) {
+    if (!validTmuxSocketPath(socketPath)) {
       throw new SessionLaunchError("unknown", "Invalid launched tmux target", fallbackAttach);
     }
     return { socketPath, sessionName };

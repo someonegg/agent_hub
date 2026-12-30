@@ -2,7 +2,7 @@ import { TASK_NAME_ERROR, validTaskName } from "../../../shared/task-name.js";
 import { validOperationId } from "../../domain/operation-id.js";
 import { validProjectDirectory } from "../../domain/project-directory.js";
 import type { InteractionBindingAttempt } from "../../domain/session-domain.js";
-import { validTmuxSessionName } from "../../interaction/tmux-target.js";
+import { validTmuxSessionName, validTmuxSocketPath } from "../../interaction/tmux-target.js";
 import type { TmuxBinding } from "../../interaction/transport.js";
 import { isObject } from "./jsonl-decoder.js";
 
@@ -42,7 +42,7 @@ export function formatBindingMessage({
   taskName,
   operationId,
 }: FormatBindingMessageInput): string {
-  if (!validProjectDirectory(target.socketPath) || !validTmuxSessionName(target.sessionName)) {
+  if (!validTmuxSocketPath(target.socketPath) || !validTmuxSessionName(target.sessionName)) {
     throw new Error(`Invalid ${label} binding target`);
   }
   if (operationId !== undefined && !validOperationId(operationId)) {
@@ -85,7 +85,7 @@ export function parseBindingMessage(
   const { socketPath, sessionName, operationId, projectDirectory, workingDirectory, taskName } =
     value;
   if (
-    !validProjectDirectory(socketPath) ||
+    !validTmuxSocketPath(socketPath) ||
     typeof sessionName !== "string" ||
     !validTmuxSessionName(sessionName) ||
     (operationId !== undefined &&

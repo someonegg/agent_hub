@@ -58,7 +58,8 @@ HTTP resources inherit configured HTTPS/mTLS/proxy authentication.
 Malformed URLs/encodings return `400`, missing resources `404`, unexpected
 storage/metadata/deletion errors `500 internal_error` with `requestId`. Logs
 correlate method/path/error without bodies; post-header failures terminate responses.
-Publish and delete share a file lock with stale-PID recovery.
+Publish and delete share a file lock with stale-PID recovery. Session Markdown
+accepts canonical `/web/<id>/`, `/files/<uuid>/view`, and `/diffs/<uuid>` links.
 
 ### Web pages
 
@@ -86,7 +87,6 @@ Serving reads disk metadata, so offline changes are visible. Responses use
 `private, no-store`; redirects preserve queries and root-relative assets are not
 rewritten. Pages execute trusted same-origin code with Hub authority, without the
 Hub UI's restrictive CSP; external resources require connectivity/provider permission.
-Session Markdown accepts canonical `/web/<id>/` links.
 
 ### Hosted files
 

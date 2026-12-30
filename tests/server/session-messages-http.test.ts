@@ -31,7 +31,9 @@ it("serves messages from the reader snapshot, with validated pagination and miss
   expect(first.interaction).toEqual({ supported: false, attachCommand: null });
   expect(first).not.toHaveProperty("interactionSession");
   expect(first.revision).toMatch(/^[\w-]{43}$/);
+  expect(first.total).toBeGreaterThan(1);
   const tail = await (await fetch(`${root}?after=${first.items.at(-1)!.ordinal}`)).json();
+  expect(tail.items[0].ordinal).toBe(first.items[0].ordinal + 1);
   expect(
     tail.items.every((item: { ordinal: number }) => item.ordinal > first.items.at(-1)!.ordinal),
   ).toBe(true);

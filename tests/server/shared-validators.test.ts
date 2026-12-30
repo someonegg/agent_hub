@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { HttpQueryError, invalid, only, optional } from "../../src/server/http/query-params.js";
+import { validTmuxSocketPath } from "../../src/server/interaction/tmux-target.js";
 import { isPermissionMode, PERMISSION_MODES } from "../../src/shared/permission-mode.js";
 import {
   parseLaunchOverrides,
@@ -45,6 +46,15 @@ describe("shared launch and query validators", () => {
       [undefined, "HIGH"],
     ] as const) {
       expect(() => parseLaunchOverrides(model, effort), JSON.stringify([model, effort])).toThrow();
+    }
+  });
+
+  it("validates tmux socket paths", () => {
+    for (const value of ["/tmp/tmux-1000/default", "/private/tmp/tmux-501/default"]) {
+      expect(validTmuxSocketPath(value), JSON.stringify(value)).toBe(true);
+    }
+    for (const value of ["", "tmp/socket", "/tmp/a\0b", "/tmp/a\nb", "/tmp/a\rb", null, 42]) {
+      expect(validTmuxSocketPath(value), JSON.stringify(value)).toBe(false);
     }
   });
 

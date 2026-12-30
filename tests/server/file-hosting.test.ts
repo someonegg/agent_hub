@@ -43,13 +43,15 @@ it("classifies files at publish time and persists preview decision in metadata",
   });
 
   const json = join(root, "data.json");
-  await writeFile(json, '{"ok":true}');
+  await writeFile(json, '\uFEFF{"ok":true}');
   const jsonEntry = await store.publish(json);
   expect(jsonEntry).toMatchObject({
     filename: "data.json",
     preview: "json",
     url: `/files/${jsonEntry.id}/view`,
   });
+
+  expect((await store.getPreview(jsonEntry.id))?.content).toBe('{"ok":true}');
 
   const txt = join(root, "output.log");
   await writeFile(txt, "line 1\nline 2\n");
