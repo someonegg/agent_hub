@@ -8,7 +8,7 @@ import { currentNode, nodeStorageKey, subscribeNode } from "../node-path";
 export interface Preferences {
   language: Language;
   defaultAgent: string;
-  theme: "mist" | "warm";
+  theme: "cold" | "warm";
   showModelOptions: boolean;
   worktree: boolean;
   permissionMode: PermissionMode;
@@ -18,7 +18,7 @@ const key = "ahub.preferences.v1";
 const defaults: Preferences = {
   language: "en",
   defaultAgent: "",
-  theme: "mist",
+  theme: "cold",
   showModelOptions: false,
   worktree: false,
   permissionMode: "default",

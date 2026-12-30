@@ -1,16 +1,25 @@
 :root {
   --code-surface: #f6f8fa;
   --code-ink: #1f2328;
-  --code-border: #d0d7de80;
-  --terminal-surface: #213138;
-  --terminal-output-surface: #18262c;
-  --terminal-ink: #dce8e8;
-  --terminal-border: #62777d;
-  --terminal-muted: #9fb3b7;
+  --code-border: #d1d9e0;
+  --terminal-surface: #161b22;
+  --terminal-output-surface: #0d1117;
+  --terminal-ink: #e6edf3;
+  --terminal-border: #30363d;
+  --terminal-muted: #8b949e;
+  --terminal-accent: var(--current);
+  --terminal-accent-border: #4ea39b;
+  --terminal-accent-ink: #fff;
   --error-ink: #1f2328;
   --error-surface: #fff8c5;
   --error-border: #d4a72c66;
-  --scrollbar-thumb: #8fa6ab;
+  --scrollbar-thumb: #afb8c1;
+  --shadow-rgb: 31 35 40;
+  --scrim: rgb(var(--shadow-rgb) / 48%);
+  --scrim-soft: rgb(var(--shadow-rgb) / 28%);
+  --shadow-sm: 0 2px 8px rgb(var(--shadow-rgb) / 8%);
+  --shadow-lg: 0 12px 32px rgb(var(--shadow-rgb) / 14%), 0 2px 6px rgb(var(--shadow-rgb) / 8%);
+  --shadow-terminal: 0 0.75rem 2rem rgb(var(--shadow-rgb) / 20%);
 
   --weight-regular: 400;
   --weight-medium: 500;
@@ -37,22 +46,23 @@
 
   --radius-control: 6px;
   --radius-panel: 8px;
-  --hover-surface: #e3eded;
-  --selected-surface: #dfeaea;
-  --panel-surface: #e2eaeb;
+  --hover-surface: #f3f4f6;
+  --selected-surface: #eaeef2;
+  --selection-surface: #dbe8ea;
+  --panel-surface: #f6f8fa;
   --answer-ink: #31545a;
   --answer-border: #c6d8da;
-  --notice-border: #bdcccf;
+  --notice-border: #c8d1da;
   --archive-ink: var(--ink-soft);
   --unavailable-ink: #704727;
   --unavailable-surface: #f4e5d4;
   --unavailable-border: #d6b995;
 
-  --paper: #f7fafa;
-  --paper-deep: #eef4f4;
-  --ink: #18262d;
-  --ink-soft: #52636a;
-  --mist: #dce6e8;
+  --paper: #fff;
+  --paper-deep: #f6f8fa;
+  --ink: #1f2328;
+  --ink-soft: #59636e;
+  --mist: #d1d9e0;
   --current: #176b75;
   --assistant: #1a7d89;
   --human: #c04d34;
@@ -60,8 +70,8 @@
   --title-font: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
   --body-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   --mono-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --body-ink: #48545b;
-  --quote-border: #6d9198;
+  --body-ink: #2b3137;
+  --quote-border: #d1d9e0;
   font-size: 16px;
   line-height: var(--leading-ui);
   color: var(--ink);
@@ -71,20 +81,20 @@
 
 :root[data-theme="warm"] {
   --body-ink: #48554d;
-  --quote-border: #6d9481;
+  --quote-border: #c7cec0;
   --paper: #f9f8f3;
   --paper-deep: #f5f6ee;
   --surface: #fffefb;
   --ink: #263d36;
-  --ink-soft: #626e62;
+  --ink-soft: #5f6b5f;
   --mist: #dddeda;
   --current: #3e7563;
   --current-hover: #2c594a;
   --assistant: #427d6a;
   --human: #b8532a;
-  --signal: #f0a202;
-  --hover-surface: #f5f6ee;
-  --selected-surface: #edf1e9;
+  --hover-surface: #eef1e9;
+  --selected-surface: #e6ebe0;
+  --selection-surface: #dbe7d7;
   --panel-surface: #edf1e9;
   --answer-ink: #385a43;
   --answer-border: #cbd6bd;
@@ -92,12 +102,15 @@
   --code-surface: #f5f6ee;
   --code-ink: #354239;
   --code-border: #dddeda;
-  --terminal-surface: #29352e;
-  --terminal-output-surface: #202b24;
+  --terminal-surface: #232925;
+  --terminal-output-surface: #1b201d;
   --terminal-ink: #e4e9db;
-  --terminal-border: #74816e;
-  --terminal-muted: #b2bba6;
+  --terminal-border: #3d4740;
+  --terminal-muted: #9ea89a;
+  --terminal-accent-border: #6d9e8e;
   --scrollbar-thumb: #a0ad93;
+  --shadow-rgb: 38 61 54;
+  --scrim: rgb(var(--shadow-rgb) / 44%);
 }
 
 @media (width < 768px) {

@@ -111,7 +111,7 @@
   color: var(--ink);
 }
 .markdown-link-dialog::backdrop {
-  background: #13282c40;
+  background: var(--scrim-soft, rgb(31 35 40 / 28%));
 }
 .markdown-link-dialog-header,
 .markdown-link-address {

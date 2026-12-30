@@ -229,7 +229,7 @@
   overflow-wrap: anywhere;
 }
 .truncated {
-  color: #7a4f2d;
+  color: var(--unavailable-ink);
   font-size: var(--text-small);
 }
 .message-content .message-uploads {

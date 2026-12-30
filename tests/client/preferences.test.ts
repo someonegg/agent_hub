@@ -13,7 +13,7 @@ it.each(["unavailable", "write-failure"])(
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const storage = mockLocalStorage();
     const key = "ahub.preferences.v1";
-    localStorage.setItem(key, JSON.stringify({ language: "en", theme: "mist" }));
+    localStorage.setItem(key, JSON.stringify({ language: "en", theme: "cold" }));
     localStorage.setItem(`${key}.node.local`, JSON.stringify({ defaultAgent: "old" }));
     const fail = () => {
       throw new Error("Storage unavailable");
@@ -43,7 +43,7 @@ it.each(["unavailable", "write-failure"])(
   },
 );
 
-it("persists new preferences over invalid JSON", () => {
+it("persists new preferences over invalid JSON and falls back unknown themes to cold", () => {
   mockLocalStorage();
   const key = "ahub.preferences.v1";
   localStorage.setItem(key, "{broken");
@@ -52,4 +52,8 @@ it("persists new preferences over invalid JSON", () => {
     language: "zh-TW",
     theme: "warm",
   });
+  expect(document.documentElement.dataset.theme).toBe("warm");
+  localStorage.setItem(key, JSON.stringify({ theme: "unknown" }));
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+  expect(document.documentElement.dataset.theme).toBe("cold");
 });

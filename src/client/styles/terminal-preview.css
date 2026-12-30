@@ -6,7 +6,7 @@
   background: var(--terminal-surface);
   overflow: hidden;
   border-radius: var(--radius-panel);
-  box-shadow: 0 0.75rem 2rem rgb(24 38 45 / 22%);
+  box-shadow: var(--shadow-terminal);
   pointer-events: auto;
 }
 .terminal-preview[hidden] {
@@ -16,6 +16,10 @@
   position: relative;
   min-height: 12rem;
   background: var(--terminal-output-surface);
+}
+.terminal-preview ::selection {
+  background: var(--terminal-accent);
+  color: var(--terminal-accent-ink);
 }
 .terminal-preview pre {
   height: min(28rem, max(60px, calc(100dvh - 320px)));
@@ -85,7 +89,7 @@
   display: grid;
   grid-template: repeat(2, 40px) / repeat(3, 1fr);
   gap: 0.14rem;
-  background: rgb(33 49 56 / 86%);
+  background: color-mix(in srgb, var(--terminal-surface) 88%, transparent);
   border: 1px solid var(--terminal-border);
   border-radius: var(--radius-control);
   box-shadow: 0 0.35rem 0.9rem rgb(0 0 0 / 22%);
@@ -97,8 +101,8 @@
   padding: 0;
   place-items: center;
   color: var(--terminal-ink);
-  background: rgb(33 49 56 / 58%);
-  border: 1px solid #758b90;
+  background: color-mix(in srgb, var(--terminal-surface) 64%, transparent);
+  border: 1px solid var(--terminal-border);
   border-radius: var(--radius-control);
   cursor: pointer;
   font-family: var(--mono-font);
@@ -113,9 +117,9 @@
   font-weight: var(--weight-semibold);
 }
 .terminal-key:active:not([aria-disabled="true"]) {
-  color: #fff;
-  background: #27727b;
-  border-color: #8eb4b8;
+  color: var(--terminal-accent-ink);
+  background: var(--terminal-accent);
+  border-color: var(--terminal-accent-border);
   transform: translateY(1px);
 }
 .terminal-key[aria-disabled="true"] {
@@ -206,9 +210,9 @@
     background: color-mix(in srgb, var(--terminal-ink) 12%, transparent);
   }
   .terminal-key:hover:not([aria-disabled="true"]) {
-    color: #fff;
-    background: #27727b;
-    border-color: #8eb4b8;
+    color: var(--terminal-accent-ink);
+    background: var(--terminal-accent);
+    border-color: var(--terminal-accent-border);
   }
 }
 .terminal-preview-action:active:not([aria-disabled="true"]) {

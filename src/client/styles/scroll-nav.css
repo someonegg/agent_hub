@@ -15,7 +15,7 @@
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
   border: 1px solid color-mix(in srgb, var(--mist) 85%, transparent);
-  box-shadow: 0 2px 8px rgba(24, 38, 45, 0.08);
+  box-shadow: var(--shadow-sm);
   padding: 2px;
   gap: 2px;
   max-width: 100%;
@@ -90,7 +90,7 @@
   inset: 0;
   z-index: 40;
   touch-action: none;
-  background: rgba(24, 38, 45, 0.35);
+  background: var(--scrim-soft);
   backdrop-filter: blur(1px);
 }
 
@@ -102,9 +102,7 @@
   background: var(--surface);
   border: 1px solid var(--mist);
   border-radius: var(--radius-panel);
-  box-shadow:
-    0 12px 32px rgba(24, 38, 45, 0.14),
-    0 2px 6px rgba(24, 38, 45, 0.08);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;

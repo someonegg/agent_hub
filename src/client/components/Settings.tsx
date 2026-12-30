@@ -54,11 +54,11 @@ export function Settings({ agents }: { agents?: readonly SessionAgent[] }) {
             <select
               value={preferences.theme}
               onChange={(event) =>
-                updatePreferences({ theme: event.target.value === "warm" ? "warm" : "mist" })
+                updatePreferences({ theme: event.target.value === "warm" ? "warm" : "cold" })
               }
             >
-              <option value="mist">{t("mist")}</option>
-              <option value="warm">{t("paper")}</option>
+              <option value="cold">{t("cold")}</option>
+              <option value="warm">{t("warm")}</option>
             </select>
           </label>
           {agents && (
