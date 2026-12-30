@@ -236,9 +236,6 @@
   border-radius: var(--radius-panel);
   font-variant-numeric: tabular-nums;
 }
-.audio-recorder::backdrop {
-  background: rgb(0 0 0 / 38%);
-}
 .audio-recorder canvas {
   display: block;
   width: 100%;

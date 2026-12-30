@@ -154,10 +154,10 @@ dialog.create-session {
   border-radius: var(--radius-panel);
   background: var(--surface);
   padding: 1.25rem;
-  box-shadow: 0 20px 80px #0002;
+  box-shadow: var(--shadow-lg);
 }
 dialog::backdrop {
-  background: #13282c88;
+  background: var(--scrim, rgb(31 35 40 / 48%));
 }
 .dialog-close {
   position: absolute;

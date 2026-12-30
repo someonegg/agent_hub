@@ -12,6 +12,10 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+::selection {
+  background: var(--selection-surface);
+  color: var(--ink);
+}
 button,
 input,
 select {
@@ -171,7 +175,7 @@ button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--paper);
   border: 1px solid var(--mist);
   border-radius: var(--radius-control);
-  box-shadow: 0 4px 16px #0002;
+  box-shadow: var(--shadow-lg);
 }
 :is(.interaction-attachment-menu, .session-action-menu) > button {
   display: block;
