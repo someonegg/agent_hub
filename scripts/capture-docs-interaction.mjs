@@ -1098,6 +1098,7 @@ async function capture(
     await demo.reload();
     const plans = demo.locator(".plan-toggle");
     await plans.nth(1).waitFor();
+    await previewToggle.and(demo.locator('[aria-expanded="true"]')).waitFor();
     await setPreviewState("false");
     if (
       (await plans.nth(0).getAttribute("aria-expanded")) !== "false" ||

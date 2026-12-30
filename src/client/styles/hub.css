@@ -437,7 +437,7 @@ body:has(.hub) {
 }
 
 .hub-with-header {
-  --hub-header-height: 44px;
+  --hub-header-height: 45px;
 }
 .hub-header {
   position: fixed;
@@ -449,7 +449,7 @@ body:has(.hub) {
   gap: var(--space-small);
   padding-inline: var(--space-medium);
   height: var(--hub-header-height);
-  overflow-x: auto;
+  overflow: hidden;
   border-bottom: 1px solid var(--mist);
   background: var(--paper-deep);
   color: var(--ink-soft);
@@ -458,9 +458,6 @@ body:has(.hub) {
 .hub-brand-label {
   color: var(--ink);
   font-weight: var(--weight-semibold);
-}
-.hub-node-tabs {
-  overflow: hidden;
 }
 .hub-node-tabs .hub-brand-icon {
   position: relative;
