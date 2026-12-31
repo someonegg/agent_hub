@@ -30,6 +30,7 @@ import {
 import { EventTime } from "./EventTime";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 import { MarkdownLinkAddress } from "./MarkdownLinkAddress";
+import { MarkdownMermaidBlock } from "./MarkdownMermaidBlock";
 
 const SAFE_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
 const LINE_BREAK_HTML = /^<br\s*\/?>$/i;
@@ -112,6 +113,13 @@ const MARKDOWN_COMPONENTS = {
   ),
   pre: ({ node, children, ...props }: ComponentProps<"pre"> & ExtraProps) => {
     const info = node && codeBlocks.get(node);
+    if (info?.language?.toLowerCase() === "mermaid") {
+      return (
+        <MarkdownMermaidBlock code={info.code} preProps={props}>
+          {children}
+        </MarkdownMermaidBlock>
+      );
+    }
     return (
       <MarkdownCodeBlock code={info?.code} language={info?.language} preProps={props}>
         {children}

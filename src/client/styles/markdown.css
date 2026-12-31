@@ -202,13 +202,20 @@
 }
 .markdown-code-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.35rem 0.5rem;
   min-height: 2rem;
   padding: 0.2rem 0.35rem 0.2rem 0.75rem;
   border-bottom: 1px solid var(--code-border);
   background: color-mix(in srgb, var(--code-border) 22%, var(--code-surface));
+}
+.markdown-code-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 .markdown-code-lang {
   min-width: 0;
@@ -222,11 +229,14 @@
 }
 .markdown-code-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  flex-shrink: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
 }
-.markdown-code-feedback {
+.markdown-code-feedback,
+.markdown-mermaid-status {
   color: var(--ink-soft);
   font-size: var(--text-status);
   line-height: 1.2;
@@ -234,14 +244,83 @@
 .markdown-code-feedback:empty {
   display: none;
 }
-.markdown-code-block .markdown-scroll-code {
+.markdown-code-block .markdown-scroll-code,
+.markdown-code-block .markdown-scroll-diagram {
   margin-block: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.markdown-code-block .markdown-scroll-code:focus-visible {
+.markdown-code-block .markdown-scroll-code:focus-visible,
+.markdown-code-block .markdown-scroll-diagram:focus-visible {
   outline-offset: -2px;
+}
+.markdown-code-block .markdown-scroll-diagram {
+  padding: var(--space-medium);
+  background: var(--surface);
+}
+.markdown-mermaid-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.markdown-mermaid-image.is-zoomed {
+  max-width: none;
+}
+.markdown-mermaid-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.markdown-code-toggle,
+.markdown-code-copy {
+  height: 28px;
+  min-height: 28px;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-soft);
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.markdown-code-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem;
+  border: 1px solid var(--code-border);
+  font-family: inherit;
+  font-size: var(--text-status);
+}
+.markdown-code-copy {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+  border: 0;
+}
+.markdown-code-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.markdown-code-toggle[data-view="code"] {
+  color: var(--code-ink);
+  background: color-mix(in srgb, var(--code-ink) 8%, transparent);
+}
+.markdown-mermaid-zoom-btn {
+  justify-content: center;
+  min-width: 28px;
+  padding-inline: 0.35rem;
+}
+.markdown-mermaid-zoom-reset {
+  justify-content: center;
+  min-width: 3.1rem;
+  font-family: var(--mono-font);
 }
 .markdown-scroll-code pre {
   width: max-content;
@@ -260,36 +339,24 @@
 .markdown-scroll-code code {
   overflow-wrap: normal;
 }
-.markdown-code-copy {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ink-soft);
-  cursor: pointer;
-  line-height: 1;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
-}
 @media (hover: hover) and (pointer: fine) {
+  .markdown-code-toggle:hover:not(:disabled),
   .markdown-code-copy:hover {
     color: var(--code-ink);
     background: color-mix(in srgb, var(--code-ink) 8%, transparent);
   }
 }
 @media (width < 768px) {
+  .markdown-code-toggle,
   .markdown-code-copy {
-    width: 36px;
     height: 36px;
     min-height: 36px;
+  }
+  .markdown-code-toggle {
+    padding-inline: 0.6rem;
+  }
+  .markdown-code-copy {
+    width: 36px;
   }
 }
 
