@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionMessagesResponse } from "../../src/shared/api-contract";
@@ -28,11 +27,12 @@ const reader = (context = page) => (
 );
 const preview = () => screen.queryByRole("list", { name: "Pending" });
 async function send(message = "Show this immediately") {
-  const user = userEvent.setup();
   const toggle = screen.getByRole("button", { name: "Input" });
-  if (toggle.getAttribute("aria-expanded") !== "true") await user.click(toggle);
-  await user.type(screen.getByRole("textbox", { name: "Message to agent" }), message);
-  await user.click(screen.getByRole("button", { name: "Send" }));
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  fireEvent.change(screen.getByRole("textbox", { name: "Message to agent" }), {
+    target: { value: message },
+  });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
 }
 
 beforeEach(() => {

@@ -64,7 +64,7 @@ describe("incremental Codex derivation", () => {
     const normalizer = new DefaultSessionNormalizer();
     const first = normalizer.append(normalizer.create(descriptor), [record(1, {})], []);
     const before = normalizer.materialize(first, sessionMetadata(), origin);
-    const decoderDiagnostics = Array.from({ length: 50 }, (_, index) => ({
+    const decoderDiagnostics = Array.from({ length: 60 }, (_, index) => ({
       code: `decoder_${index}`,
       severity: "warning" as const,
       message: `Decoder warning ${index}`,
@@ -74,7 +74,7 @@ describe("incremental Codex derivation", () => {
     const after = normalizer.materialize(second, sessionMetadata(), origin);
 
     expect(before.session.diagnostics.map(({ code }) => code)).toEqual(["unknown_record"]);
-    expect(after.session.diagnostics).toEqual(decoderDiagnostics);
+    expect(after.session.diagnostics).toEqual(decoderDiagnostics.slice(0, 50));
     expect(after.session.warningCount).toBe(50);
     expect(first.normalizerDiagnostics.map(({ code }) => code)).toEqual(["unknown_record"]);
     expect(normalizer.append(second, [], decoderDiagnostics)).toBe(second);

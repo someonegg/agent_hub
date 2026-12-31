@@ -7,7 +7,7 @@ import { vi } from "vitest";
 
 import { cleanupAfterEach } from "./cleanup.js";
 
-export interface CliResult {
+interface CliResult {
   readonly code: number | null;
   readonly stdout: string;
   readonly stderr: string;

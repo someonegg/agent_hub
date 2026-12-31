@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -20,8 +21,6 @@ import { SessionReader } from "../../src/client/components/SessionReader";
 import { SessionDraftProvider } from "../../src/client/state/session-drafts";
 import { formatUploadLine, formatVoiceInstructionMessage } from "../../src/client/upload-lines";
 import { baseSession, UPDATE_REVISION } from "./session.fixtures";
-
-// @vitest-environment jsdom
 
 function createScrollContainer({
   scrollHeight = 3_000,

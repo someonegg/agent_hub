@@ -12,6 +12,7 @@ import {
   runSessionCommand,
   validateSendMessage,
 } from "../../src/server/cli/session.js";
+import { cleanupAfterEach } from "../helpers/cleanup.js";
 import { captureCliOutput, runCliSubprocess, startMockHttpServer } from "../helpers/cli-runner.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 import { TEST_CA, TEST_SERVER_CERTIFICATE, TEST_SERVER_KEY } from "../helpers/tls-fixtures.js";
@@ -658,6 +659,9 @@ it("stops follow normally on SIGINT without mutating the session", async () => {
     base,
     "--json",
   ]);
+  cleanupAfterEach(() => {
+    if (child.exitCode === null) child.kill("SIGKILL");
+  });
   let stdout = "",
     stderr = "";
   child.stdout.on("data", (chunk) => {

@@ -397,13 +397,19 @@ it("checks Origin on API writes, Web writes, and upgrades and omits it upstream"
 });
 
 it("closes the upstream request on gateway timeout", async () => {
-  const { url, upstreams } = await fixture(350);
-  const seen = once(upstreams[0]!.server, "request");
-  const result = fetch(url + "/api/nodes/local/v1/hanging");
-  const [, response] = await seen;
-  const closed = once(response, "close");
-  expect((await result).status).toBe(504);
-  await closed;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const { url, upstreams } = await fixture(350);
+    const seen = once(upstreams[0]!.server, "request");
+    const result = fetch(url + "/api/nodes/local/v1/hanging");
+    const [, response] = await seen;
+    const closed = once(response, "close");
+    await vi.advanceTimersByTimeAsync(350);
+    expect((await result).status).toBe(504);
+    await closed;
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("releases upstream requests on client cancellation and Hub shutdown", async () => {
@@ -506,9 +512,9 @@ it("forwards an early upload rejection and releases the unfinished upstream requ
     const chunks: Buffer[] = [];
     for await (const chunk of response) chunks.push(chunk);
     expect(Buffer.concat(chunks).toString()).toBe("Upload too large");
-    await expect(Promise.race([upstreamClosed.then(() => true), delay(1000, false)])).resolves.toBe(
-      true,
-    );
+    await expect(
+      Promise.race([upstreamClosed.then(() => true), delay(1000, false, { ref: false })]),
+    ).resolves.toBe(true);
   } finally {
     upload.destroy();
   }
@@ -543,9 +549,9 @@ it("closes a refused WebSocket upstream without waiting for the downstream to cl
     await finished;
     expect(Buffer.concat(chunks).toString()).toMatch(/^HTTP\/1\.1 403 Forbidden\r\n/);
     expect(downstream.destroyed).toBe(false);
-    await expect(Promise.race([upstreamClosed.then(() => true), delay(1000, false)])).resolves.toBe(
-      true,
-    );
+    await expect(
+      Promise.race([upstreamClosed.then(() => true), delay(1000, false, { ref: false })]),
+    ).resolves.toBe(true);
   } finally {
     downstream.destroy();
   }

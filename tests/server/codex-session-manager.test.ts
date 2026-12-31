@@ -113,10 +113,8 @@ it("uses one literal executable for launch, archive, and delete", async () => {
   const output = join(directory, "calls");
   await writeFile(
     command,
-    `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
-const call = { args: process.argv.slice(2), home: process.env.CODEX_HOME, test: process.env.TEST };
-appendFileSync(${JSON.stringify(output)}, JSON.stringify(call) + "\\n");
+    `#!/bin/sh
+printf '%s\\t%s\\t%s\\n' "$CODEX_HOME" "$TEST" "$*" >> ${JSON.stringify(output)}
 `,
   );
   await chmod(command, 0o755);
@@ -141,14 +139,9 @@ appendFileSync(${JSON.stringify(output)}, JSON.stringify(call) + "\\n");
     expect(configOverrides(args)).toEqual(["tui.show_tooltips=false"]);
   await manager.archive(nativeId);
   await manager.delete(nativeId);
-  expect(
-    (await readFile(output, "utf8"))
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line)),
-  ).toEqual([
-    { args: ["archive", nativeId], home: configDirectory, test: "from-env" },
-    { args: ["delete", nativeId, "--force"], home: configDirectory, test: "from-env" },
+  expect((await readFile(output, "utf8")).trim().split("\n")).toEqual([
+    `${configDirectory}\tfrom-env\tarchive ${nativeId}`,
+    `${configDirectory}\tfrom-env\tdelete ${nativeId} --force`,
   ]);
 });
 

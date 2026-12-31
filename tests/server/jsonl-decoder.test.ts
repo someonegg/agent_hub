@@ -284,19 +284,20 @@ async function jsonlFile(name: string, contents: string | Uint8Array) {
 }
 
 it("continues the same parser after head reads of varying sizes", async () => {
+  const content = Buffer.from(
+    "{}\r\n\n[]\ninvalid\n" +
+      JSON.stringify({ text: "界".repeat(30000) }) +
+      "\r\n" +
+      JSON.stringify({ text: "x".repeat(MAX_JSONL_LINE_BYTES + 1) }) +
+      "\n" +
+      '{"last":true}\n{"unfinished":',
+  );
+  const { descriptor } = await jsonlFile("head-state", content);
+  const decoder = new CheckpointedJsonlDecoder();
+  const full = await decoder.decode(descriptor);
+
   for (const maxBytes of [1, 7, 17, 18, 65536, 2000000]) {
     const label = `maxBytes=${maxBytes}`;
-    const content = Buffer.from(
-      "{}\r\n\n[]\ninvalid\n" +
-        JSON.stringify({ text: "界".repeat(30000) }) +
-        "\r\n" +
-        JSON.stringify({ text: "x".repeat(MAX_JSONL_LINE_BYTES + 1) }) +
-        "\n" +
-        '{"last":true}\n{"unfinished":',
-    );
-    const { descriptor } = await jsonlFile("head-state", content);
-    const decoder = new CheckpointedJsonlDecoder();
-    const full = await decoder.decode(descriptor);
     let inspections = 0;
     const checked = await decoder.decode(descriptor, undefined, {
       maxBytes,

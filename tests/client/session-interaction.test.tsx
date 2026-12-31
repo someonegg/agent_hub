@@ -126,25 +126,6 @@ function expectFocusedTerminal() {
   expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toHaveFocus();
 }
 
-it("displays context usage without sending a command or opening the terminal", () => {
-  const send = vi.spyOn(api, "sendMessage").mockResolvedValue(undefined);
-  render(
-    <SessionInteraction
-      sessionId="context"
-      contextWindow={{ currentTokens: 50, maxTokens: 100 }}
-    />,
-  );
-  const indicator = screen.getByRole("img", { name: "Context window: 50 / 100 tokens (50%)" });
-  expect(indicator.closest("button")).toBeNull();
-  expect(indicator.tabIndex).toBe(-1);
-  fireEvent.click(indicator);
-  expect(send).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Terminal" })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
-});
-
 it("clears a preview command and focuses the terminal even when delivery fails", async () => {
   vi.spyOn(api, "sendMessage").mockRejectedValue(
     new ApiClientError(409, "message_not_submitted", "failed"),

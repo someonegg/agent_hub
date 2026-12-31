@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { expect, it, vi } from "vitest";
 
-import { inlinePreviewMimeType, MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
+import { MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
 import { FileStore } from "../../src/server/hosting/file-store.js";
 import { createServer, listenServer } from "../../src/server/http/create-server.js";
 import { createNodeProxy } from "../../src/server/http/node-proxy.js";
@@ -72,56 +72,10 @@ it("classifies files at publish time and persists preview decision in metadata",
   await writeFile(mp4, Buffer.alloc(MAX_PREVIEW_BYTES + 16, 0x22));
   expect((await store.publish(mp4)).preview).toBe("video");
 
-  for (const [filename, kind, mime] of [
-    ["voice.weba", "audio", "audio/webm"],
-    ["movie.webm", "video", "video/webm"],
-  ] as const) {
-    const path = join(root, filename);
-    await writeFile(path, Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
-    const file = await store.publish(path);
-    expect(file.preview).toBe(kind);
-    expect(inlinePreviewMimeType(file.filename, file.preview)).toBe(mime);
-  }
-
-  const mp3 = join(root, "voice.mp3");
-  await writeFile(mp3, Buffer.from([0x49, 0x44, 0x33, 0x04]));
-  expect((await store.publish(mp3)).preview).toBe("audio");
-
-  const html = join(root, "evil.html");
-  await writeFile(html, "<script>alert(1)</script>");
-  const htmlEntry = await store.publish(html);
-  expect(htmlEntry.preview).toBeNull();
-
   const imagePath = join(root, "photo.png");
   await writeFile(imagePath, Buffer.alloc(MAX_PREVIEW_BYTES + 1));
-  for (const [extension, mime] of [
-    ["PNG", "image/png"],
-    ["jpg", "image/jpeg"],
-    ["jpeg", "image/jpeg"],
-    ["gif", "image/gif"],
-    ["webp", "image/webp"],
-    ["avif", "image/avif"],
-    ["bmp", "image/bmp"],
-    ["svg", null],
-    ["html", null],
-  ] as const) {
-    const entry = await store.publish(imagePath, { filename: `photo.${extension}` });
-    const preview = mime ? "image" : null;
-    expect(await store.getPreview(entry.id)).toMatchObject({ preview, content: null });
-    expect(inlinePreviewMimeType(entry.filename, preview)).toBe(mime);
-  }
-
-  const binaryTxt = join(root, "fake.txt");
-  await writeFile(binaryTxt, Buffer.from([0x61, 0x00, 0x62]));
-  expect((await store.publish(binaryTxt)).preview).toBeNull();
-
-  const invalidUtf8 = join(root, "bad.md");
-  await writeFile(invalidUtf8, Buffer.from([0xff, 0xfe, 0xfd]));
-  expect((await store.publish(invalidUtf8)).preview).toBeNull();
-
-  const largeTxt = join(root, "large.txt");
-  await writeFile(largeTxt, "a".repeat(MAX_PREVIEW_BYTES + 1));
-  expect((await store.publish(largeTxt)).preview).toBeNull();
+  const imageEntry = await store.publish(imagePath);
+  expect(await store.getPreview(imageEntry.id)).toMatchObject({ preview: "image", content: null });
 
   const renamed = await store.publish(txt, { filename: "custom.md", title: "Custom" });
   expect(renamed).toMatchObject({

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -5,8 +6,6 @@ import { api, ApiClientError } from "../../src/client/api/client";
 import { SessionInteraction } from "../../src/client/components/SessionInteraction";
 import { useSessionInteraction } from "../../src/client/state/use-session-interaction";
 import { openComposer } from "./interaction-region.fixtures";
-
-// @vitest-environment jsdom
 
 function deferred() {
   let resolve!: () => void;
