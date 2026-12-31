@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,8 +10,6 @@ import {
   resetMermaidRendererForTests,
 } from "../../src/client/markdown-mermaid";
 import { resetPreferencesForTests, updatePreferences } from "../../src/client/state/preferences";
-
-// @vitest-environment jsdom
 
 const { initializeMock, renderMock } = vi.hoisted(() => ({
   initializeMock: vi.fn(),

@@ -1,11 +1,10 @@
+// @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { UserInputItem, UserInputRequestItem } from "../../src/shared/domain";
 
 import { Timeline } from "../../src/client/components/Timeline";
-
-// @vitest-environment jsdom
 
 const REQUEST: UserInputRequestItem = {
   kind: "user_input",

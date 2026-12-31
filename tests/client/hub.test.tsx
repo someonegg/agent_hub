@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,8 +11,6 @@ import { navigateNode } from "../../src/client/node-path";
 import { browserStorage } from "../../src/client/state/browser-storage";
 import { flushClientTimers as flush } from "./client-test-state";
 import { baseSession, firstPage, listBody, OTHER_SESSION_ID, SESSION_ID } from "./session.fixtures";
-
-// @vitest-environment jsdom
 
 const archiveId = "archivedabcdefghijklmnop";
 const catalog: SessionListResponse = {

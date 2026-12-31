@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   computeRms,
@@ -7,11 +7,6 @@ import {
   smoothWaveformLevel,
   visualize,
 } from "../../src/client/components/AudioRecorder";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 describe("AudioRecorder waveform helpers", () => {
   it("computes RMS, maps perceptual dBFS levels safely, and smooths with faster attack than release", () => {

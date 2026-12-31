@@ -1,10 +1,9 @@
+// @vitest-environment jsdom
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ProjectDirectory } from "../../src/client/components/ProjectDirectory";
-
-// @vitest-environment jsdom
 
 function Field({
   projects = [{ project: "/projects/atlas" }, { project: "/projects/reader" }],

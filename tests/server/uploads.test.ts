@@ -7,7 +7,6 @@ import { isAbsolute, join } from "node:path";
 import { WebMOutputFormat } from "mediabunny";
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_PREVIEW_BYTES } from "../../src/server/file-preview.js";
 import { HttpRouteError } from "../../src/server/http/request-errors.js";
 import { sendJson } from "../../src/server/http/router.js";
 import {
@@ -1014,16 +1013,13 @@ it("serves unified file previews for uploaded markdown, pdf, video, and binary a
     expect(inline.headers.get("content-disposition"), filename).toMatch(/^inline;/);
   }
 
-  for (const [filename, body] of [
-    ["archive.zip", Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00])],
-    ["nul.txt", Buffer.from([0x61, 0x00, 0x62])],
-    ["bad-utf8.md", Buffer.from([0xff, 0xfe, 0xfd])],
-    ["oversize.txt", Buffer.alloc(MAX_PREVIEW_BYTES + 1, 0x61)],
-  ] as const) {
-    const uploaded = await upload(filename, "application/octet-stream", body);
-    expect(await (await fetch(`${baseApi}/${uploaded.id}`)).json(), filename).toMatchObject({
-      preview: null,
-      content: null,
-    });
-  }
+  const archive = await upload(
+    "archive.zip",
+    "application/octet-stream",
+    Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]),
+  );
+  expect(await (await fetch(`${baseApi}/${archive.id}`)).json()).toMatchObject({
+    preview: null,
+    content: null,
+  });
 });

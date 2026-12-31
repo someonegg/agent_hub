@@ -506,9 +506,9 @@ it("forwards an early upload rejection and releases the unfinished upstream requ
     const chunks: Buffer[] = [];
     for await (const chunk of response) chunks.push(chunk);
     expect(Buffer.concat(chunks).toString()).toBe("Upload too large");
-    await expect(Promise.race([upstreamClosed.then(() => true), delay(1000, false)])).resolves.toBe(
-      true,
-    );
+    await expect(
+      Promise.race([upstreamClosed.then(() => true), delay(1000, false, { ref: false })]),
+    ).resolves.toBe(true);
   } finally {
     upload.destroy();
   }
@@ -543,9 +543,9 @@ it("closes a refused WebSocket upstream without waiting for the downstream to cl
     await finished;
     expect(Buffer.concat(chunks).toString()).toMatch(/^HTTP\/1\.1 403 Forbidden\r\n/);
     expect(downstream.destroyed).toBe(false);
-    await expect(Promise.race([upstreamClosed.then(() => true), delay(1000, false)])).resolves.toBe(
-      true,
-    );
+    await expect(
+      Promise.race([upstreamClosed.then(() => true), delay(1000, false, { ref: false })]),
+    ).resolves.toBe(true);
   } finally {
     downstream.destroy();
   }

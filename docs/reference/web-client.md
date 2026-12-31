@@ -2,9 +2,12 @@
 
 ## Browser state
 
-`ahub.preferences.v1` localStorage synchronizes same-origin preferences;
-`ahub.browser-state.v1` sessionStorage holds tab-local browsing. Recovery and drafts
-have independent lifecycles. Storage failures preserve in-memory behavior.
+`ahub.preferences.v1` localStorage synchronizes same-origin preferences
+(`ahub.preferences.v1.node.<id>` stores per-Node `defaultAgent`);
+`ahub.browser-state.v1` sessionStorage holds tab-local browsing, and
+`ahub.operation.<scope>` (or `ahub.operation.<scope>.node.<id>`) holds
+sessionStorage recovery markers. Recovery and drafts have independent
+lifecycles. Storage failures preserve in-memory behavior.
 
 ## Requests and recovery
 

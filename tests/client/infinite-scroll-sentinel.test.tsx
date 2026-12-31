@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { StrictMode } from "react";
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -8,8 +9,6 @@ import {
   intersectLatest,
   latestObserverOptions,
 } from "./intersection-observer";
-
-// @vitest-environment jsdom
 
 describe("infinite scroll sentinel", () => {
   it("claims each cursor once and observes 300px ahead of the viewport", () => {
