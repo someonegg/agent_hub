@@ -1,7 +1,8 @@
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { t } from "../i18n";
+import { canHighlightCode, highlightCode, highlightCodeSync } from "../markdown-code-highlight";
 import { CheckIcon, CopyIcon } from "./CopyIcon";
 import { useCopyFeedback } from "./use-copy-feedback";
 
@@ -19,6 +20,36 @@ export function MarkdownCodeBlock({
   useTranslation();
   const { feedback, copy } = useCopyFeedback();
   const preRef = useRef<HTMLPreElement>(null);
+  const resolvedLanguage = useMemo(
+    () => (code !== undefined ? canHighlightCode(code, language) : null),
+    [code, language],
+  );
+  const syncHighlighted = useMemo(
+    () =>
+      code !== undefined && resolvedLanguage ? highlightCodeSync(code, resolvedLanguage) : null,
+    [code, resolvedLanguage],
+  );
+  const [asyncResult, setAsyncResult] = useState<{
+    readonly code: string;
+    readonly language: string;
+    readonly html: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (code === undefined || !resolvedLanguage || syncHighlighted !== null) return;
+    const controller = new AbortController();
+    void highlightCode(code, resolvedLanguage, controller.signal).then((html) => {
+      if (controller.signal.aborted || html === null) return;
+      setAsyncResult({ code, language: resolvedLanguage, html });
+    });
+    return () => controller.abort();
+  }, [code, resolvedLanguage, syncHighlighted]);
+
+  const highlightedHtml =
+    syncHighlighted ??
+    (asyncResult && asyncResult.code === code && asyncResult.language === resolvedLanguage
+      ? asyncResult.html
+      : null);
 
   function handleCopy() {
     copy(code ?? (preRef.current?.textContent ?? "").replace(/\n$/, ""));
@@ -39,7 +70,14 @@ export function MarkdownCodeBlock({
         tabIndex={0}
       >
         <pre {...preProps} ref={preRef}>
-          {children}
+          {highlightedHtml !== null && resolvedLanguage ? (
+            <code
+              className={`hljs language-${resolvedLanguage}`}
+              dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+            />
+          ) : (
+            children
+          )}
         </pre>
       </div>
     </div>

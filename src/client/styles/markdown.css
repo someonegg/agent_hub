@@ -339,6 +339,41 @@
 .markdown-scroll-code code {
   overflow-wrap: normal;
 }
+.markdown-scroll-code :is(.hljs-comment, .hljs-quote, .hljs-doctag) {
+  color: var(--code-syn-comment);
+  font-style: italic;
+}
+.markdown-scroll-code
+  :is(.hljs-keyword, .hljs-selector-tag, .hljs-template-tag, .hljs-name, .hljs-section) {
+  color: var(--code-syn-keyword);
+}
+.markdown-scroll-code :is(.hljs-string, .hljs-regexp, .hljs-template-variable) {
+  color: var(--code-syn-string);
+}
+.markdown-scroll-code
+  :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet, .hljs-variable.constant_) {
+  color: var(--code-syn-number);
+}
+.markdown-scroll-code :is(.hljs-title, .hljs-type, .hljs-built_in) {
+  color: var(--code-syn-title);
+}
+.markdown-scroll-code :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-meta, .hljs-params) {
+  color: var(--code-syn-attr);
+}
+.markdown-scroll-code .hljs-emphasis {
+  font-style: italic;
+}
+.markdown-scroll-code .hljs-strong {
+  font-weight: var(--weight-semibold);
+}
+.markdown-scroll-code .hljs-addition {
+  color: var(--code-syn-addition);
+  background: var(--code-syn-addition-bg);
+}
+.markdown-scroll-code .hljs-deletion {
+  color: var(--code-syn-deletion);
+  background: var(--code-syn-deletion-bg);
+}
 @media (hover: hover) and (pointer: fine) {
   .markdown-code-toggle:hover:not(:disabled),
   .markdown-code-copy:hover {
