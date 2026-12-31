@@ -52,7 +52,7 @@
   color: var(--ink-soft);
   font-weight: var(--weight-regular);
 }
-.trace-event article button:not(:where(.markdown-code-copy)) {
+.trace-event article button:not(:where(.markdown-code-copy, .markdown-code-toggle)) {
   padding: 0.48rem 0.72rem;
   color: var(--current);
   background: transparent;

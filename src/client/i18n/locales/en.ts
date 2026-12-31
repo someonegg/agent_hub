@@ -176,6 +176,7 @@ export const messages = {
   retryStatusCheck: "Retry status check",
   right: "Right",
   scrollableCodeBlock: "Scrollable code block",
+  scrollableDiagram: "Scrollable diagram",
   scrollableMathFormula: "Scrollable math formula",
   scrollableTable: "Scrollable table",
   selectAnAgent: "Select an agent",
@@ -194,6 +195,13 @@ export const messages = {
   sessionNotFound: "Session not found",
   sessionTimeline: "Session timeline",
   show: "Show",
+  showMermaidCode: "Code",
+  showMermaidDiagram: "Diagram",
+  mermaidDiagram: "Mermaid diagram",
+  mermaidRenderFailed: "Diagram preview unavailable",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  resetZoom: "Reset zoom",
   showArchivedSessions: "Show archived sessions",
 
   someContentCouldNotBeFullyParsedCheckTheOriginalTextBelow:

@@ -175,6 +175,7 @@ export const messages: Record<keyof typeof english, string> = {
   retryStatusCheck: "重试状态检查",
   right: "向右",
   scrollableCodeBlock: "可滚动代码块",
+  scrollableDiagram: "可滚动图表",
   scrollableMathFormula: "可滚动数学公式",
   scrollableTable: "可滚动表格",
   selectAnAgent: "选择智能体",
@@ -193,6 +194,13 @@ export const messages: Record<keyof typeof english, string> = {
   sessionNotFound: "会话不存在",
   sessionTimeline: "会话时间线",
   show: "显示",
+  showMermaidCode: "源码",
+  showMermaidDiagram: "图表",
+  mermaidDiagram: "Mermaid 图表",
+  mermaidRenderFailed: "图表渲染失败",
+  zoomIn: "放大",
+  zoomOut: "缩小",
+  resetZoom: "重置缩放",
   showArchivedSessions: "显示已归档会话",
 
   someContentCouldNotBeFullyParsedCheckTheOriginalTextBelow:
