@@ -397,13 +397,19 @@ it("checks Origin on API writes, Web writes, and upgrades and omits it upstream"
 });
 
 it("closes the upstream request on gateway timeout", async () => {
-  const { url, upstreams } = await fixture(350);
-  const seen = once(upstreams[0]!.server, "request");
-  const result = fetch(url + "/api/nodes/local/v1/hanging");
-  const [, response] = await seen;
-  const closed = once(response, "close");
-  expect((await result).status).toBe(504);
-  await closed;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const { url, upstreams } = await fixture(350);
+    const seen = once(upstreams[0]!.server, "request");
+    const result = fetch(url + "/api/nodes/local/v1/hanging");
+    const [, response] = await seen;
+    const closed = once(response, "close");
+    await vi.advanceTimersByTimeAsync(350);
+    expect((await result).status).toBe(504);
+    await closed;
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("releases upstream requests on client cancellation and Hub shutdown", async () => {

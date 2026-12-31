@@ -8,6 +8,7 @@ import { createClaudeSessionSource } from "../../src/server/adapters/claude/clau
 import { ClaudeSessionManager } from "../../src/server/adapters/claude/session-manager.js";
 import {
   appendClaudeRecords,
+  type ClaudeState,
   createClaudeState,
 } from "../../src/server/adapters/claude/session-normalizer.js";
 import { PROBE_BYTES } from "../../src/server/adapters/shared/jsonl-decoder.js";
@@ -17,13 +18,29 @@ import {
   MAX_SESSION_DIAGNOSTICS,
 } from "../../src/server/adapters/shared/limits.js";
 import { TmuxLauncher } from "../../src/server/interaction/tmux-launcher.js";
-import { appendClaudeLines } from "../helpers/claude-normalizer.js";
 import { createTempDirectory } from "../helpers/temp-directories.js";
 
 const id = "11111111-2222-4333-8444-555555555555";
 const fixture = join(import.meta.dirname, "../fixtures/claude-home");
 const relative = `projects/project/${id}.jsonl`;
 const lines = async () => (await readFile(join(fixture, relative), "utf8")).trimEnd().split("\n");
+
+function appendClaudeLines(previous: ClaudeState, rawLines: readonly string[]): ClaudeState {
+  const records = rawLines.flatMap((raw, offset) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    return [
+      {
+        ordinal: previous.line + offset + 1,
+        value: JSON.parse(trimmed) as Record<string, unknown>,
+      },
+    ];
+  });
+  return {
+    ...appendClaudeRecords(previous, records, previous.decoderDiagnostics),
+    line: previous.line + rawLines.length,
+  };
+}
 
 async function createSessionAgent(prefix: string) {
   const agent = await createTempDirectory(prefix);
@@ -33,7 +50,7 @@ async function createSessionAgent(prefix: string) {
 
 describe("Claude JSONL adapter", () => {
   it("maps line evidence, preserves block order and hides native shell, API copies and subagents", async () => {
-    const state = await appendClaudeLines(createClaudeState(id), await lines());
+    const state = appendClaudeLines(createClaudeState(id), await lines());
     expect(
       state.timeline.map((item) =>
         item.kind === "message" ? item.markdown : `${item.stage}:${item.callId}`,
@@ -67,11 +84,11 @@ describe("Claude JSONL adapter", () => {
 
   it("produces identical immutable timelines for every incremental split", async () => {
     const input = await lines();
-    const full = await appendClaudeLines(createClaudeState(id), input);
+    const full = appendClaudeLines(createClaudeState(id), input);
     for (let split = 0; split <= input.length; split++) {
-      const before = await appendClaudeLines(createClaudeState(id), input.slice(0, split));
+      const before = appendClaudeLines(createClaudeState(id), input.slice(0, split));
       const serialized = JSON.stringify(before.timeline);
-      const after = await appendClaudeLines(before, input.slice(split));
+      const after = appendClaudeLines(before, input.slice(split));
       expect(after).toEqual(full);
       expect(JSON.stringify(before.timeline)).toBe(serialized);
       before.timeline.forEach((item, index) => expect(after.timeline[index]).toBe(item));
@@ -81,8 +98,8 @@ describe("Claude JSONL adapter", () => {
     );
   });
 
-  it("does not infer a final phase from missing or nonfinal stop reasons", async () => {
-    const state = await appendClaudeLines(
+  it("does not infer a final phase from missing or nonfinal stop reasons", () => {
+    const state = appendClaudeLines(
       createClaudeState(id),
       [undefined, "max_tokens", "unknown"].map((stop_reason) =>
         JSON.stringify({
